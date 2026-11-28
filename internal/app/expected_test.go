@@ -152,6 +152,10 @@ func kindOf(identity string) model.NodeKind {
 		return model.KindS3Bucket
 	case strings.Contains(identity, ":role/"):
 		return model.KindIAMRole
+	case strings.Contains(identity, ":user/"):
+		return model.KindIAMUser
+	case strings.HasPrefix(identity, "arn:aws:iam::") && strings.HasSuffix(identity, ":root"):
+		return model.KindAccountRoot
 	}
 	return model.KindKMSKey
 }
@@ -364,6 +368,7 @@ func TestExpectedFindings(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		checkCutSteps(t, name, a) // one analysis per variant serves both checks
 		for _, d := range compareExpected(t, &exp, a) {
 			report = append(report, name+": "+d)
 		}
