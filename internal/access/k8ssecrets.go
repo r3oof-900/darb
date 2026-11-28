@@ -33,19 +33,76 @@ func (b *builder) k8sSecretReads(j *model.Resource) {
 		case !readsSecret(g.Rules, name):
 			continue
 		}
-		from, known := b.rbacSubject(g)
-		if !known {
-			continue
+		for _, from := range b.grantSubjects(g) {
+			b.edge(from, j.ID(), graph.CanReadPlaintext, "k8s", &eval.Decision{Verdict: verdict}, func(e *graph.Edge) {
+				e.Evidence = []string{"RBAC " + g.Source.String()}
+				e.Fixes = []graph.Fix{{
+					Side: graph.SideRBAC, Kind: graph.FixRevoke, Policy: "RBAC " + g.Source.String(),
+					Cost: scoring.FixCost(graph.CanReadPlaintext, "k8s", graph.SideRBAC, graph.FixRevoke),
+				}}
+				inferredToken(j, e)
+			})
 		}
-		b.edge(from, j.ID(), graph.CanReadPlaintext, "k8s", &eval.Decision{Verdict: verdict}, func(e *graph.Edge) {
-			e.Evidence = []string{"RBAC " + g.Source.String()}
-			e.Fixes = []graph.Fix{{
-				Side: graph.SideRBAC, Kind: graph.FixRevoke, Policy: "RBAC " + g.Source.String(),
-				Cost: scoring.FixCost(graph.CanReadPlaintext, "k8s", graph.SideRBAC, graph.FixRevoke),
-			}}
-		})
 	}
 	b.mounts(j, cluster, ns, name)
+	b.tokenHolder(j, cluster, ns)
+}
+
+// grantSubjects: the nodes an RBAC grant applies to: its subject, and,
+// for a group every service account of a namespace is in
+// (system:serviceaccounts[:<ns>], system:authenticated), those accounts.
+func (b *builder) grantSubjects(g *model.RBACGrant) []model.ID {
+	var out []model.ID
+	if from, known := b.rbacSubject(g); known {
+		out = append(out, from)
+	}
+	if g.SubjectKind == "Group" {
+		for _, sa := range b.inv.ServiceAccounts {
+			if model.GrantCovers(g, sa.Cluster, sa.Namespace, sa.Name) {
+				out = append(out, sa.ID)
+			}
+		}
+	}
+	return out
+}
+
+// tokenHolder: whoever reads a service account's legacy token Secret acts
+// as that account in the Kubernetes API (CAN_ESCALATE[sa-token], item 15):
+// RBAC only, no cloud identity (a legacy token's issuer and audience are
+// the API server's, which STS does not accept as an IRSA web identity).
+// Its fix: delete the legacy Secret and use projected tokens (workload,
+// revoke, 5; manual, the command shown, never run).
+func (b *builder) tokenHolder(j *model.Resource, cluster, ns string) {
+	t, ok := j.Token()
+	if !ok {
+		return
+	}
+	sa := saID(cluster, ns, t.Account)
+	if _, known := b.g.Lookup(sa); !known {
+		return
+	}
+	_, _, name, _ := splitSecretIdentity(j.ARN())
+	b.edge(j.ID(), sa, graph.CanEscalate, "sa-token", &eval.Decision{Verdict: eval.Allow}, func(e *graph.Edge) {
+		e.Evidence = []string{"Secret " + ns + "/" + name + " holds the legacy token of " + ns + "/" + t.Account}
+		e.Fixes = []graph.Fix{{
+			Side: graph.SideWorkload, Kind: graph.FixRevoke, Cost: tokenSecretCost,
+			Policy: "Secret " + ns + "/" + name + ": delete the legacy token (kubectl delete secret " + name + " -n " + ns +
+				"; use projected service account tokens)",
+		}}
+		inferredToken(j, e)
+	})
+}
+
+// tokenSecretCost: deleting a legacy token Secret may break a client that
+// still uses it: a revoke at the price of the other Kubernetes revokes.
+const tokenSecretCost = 5
+
+// inferredToken: an edge into or out of a Secret known as a token only by
+// its annotation has medium confidence (the severity is the worst case).
+func inferredToken(j *model.Resource, e *graph.Edge) {
+	if t, ok := j.Token(); ok && !t.ByType && e.Confidence == graph.High {
+		e.Confidence = graph.Medium
+	}
 }
 
 // mounts adds the reads of a Secret that need no RBAC read of it (DESIGN.md
@@ -74,17 +131,16 @@ func (b *builder) mounts(j *model.Resource, cluster, ns, name string) {
 		if g.Cluster != cluster || g.Namespace != "" && g.Namespace != ns || g.Unresolved != "" || !createsPods(g.Rules) {
 			continue
 		}
-		from, known := b.rbacSubject(g)
-		if !known {
-			continue
+		for _, from := range b.grantSubjects(g) {
+			b.edge(from, j.ID(), graph.CanReadPlaintext, graph.SubPodCreate, &eval.Decision{Verdict: eval.Allow}, func(e *graph.Edge) {
+				e.Evidence = []string{"RBAC " + g.Source.String() + " may create pods in " + ns}
+				e.Fixes = []graph.Fix{{
+					Side: graph.SideRBAC, Kind: graph.FixRevoke, Policy: "RBAC " + g.Source.String(),
+					Cost: scoring.FixCost(graph.CanReadPlaintext, graph.SubPodCreate, graph.SideRBAC, graph.FixRevoke),
+				}}
+				inferredToken(j, e)
+			})
 		}
-		b.edge(from, j.ID(), graph.CanReadPlaintext, graph.SubPodCreate, &eval.Decision{Verdict: eval.Allow}, func(e *graph.Edge) {
-			e.Evidence = []string{"RBAC " + g.Source.String() + " may create pods in " + ns}
-			e.Fixes = []graph.Fix{{
-				Side: graph.SideRBAC, Kind: graph.FixRevoke, Policy: "RBAC " + g.Source.String(),
-				Cost: scoring.FixCost(graph.CanReadPlaintext, graph.SubPodCreate, graph.SideRBAC, graph.FixRevoke),
-			}}
-		})
 	}
 }
 

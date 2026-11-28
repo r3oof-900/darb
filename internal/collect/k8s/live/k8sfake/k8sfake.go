@@ -6,20 +6,33 @@ package k8sfake
 import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
 	metafake "k8s.io/client-go/metadata/fake"
+	k8stesting "k8s.io/client-go/testing"
 
 	"github.com/r3oof-900/darb/internal/collect/k8s/live"
 )
 
 // Clients serves objs: Secrets as their metadata, everything else typed.
-func Clients(objs ...runtime.Object) *live.Clients {
+// A list of Secrets with the field selector type=<type> returns those of
+// that type, as the API server does.
+func Clients(objs ...runtime.Object) *live.Clients { return clients(false, objs) }
+
+// ClientsWithoutTypeFilter is Clients on an API server that rejects the
+// Secret type field selector.
+func ClientsWithoutTypeFilter(objs ...runtime.Object) *live.Clients { return clients(true, objs) }
+
+func clients(rejectTypeFilter bool, objs []runtime.Object) *live.Clients {
 	var typed, secrets []runtime.Object
+	byType := map[string][]metav1.PartialObjectMetadata{}
 	for _, o := range objs {
 		if s, ok := o.(*corev1.Secret); ok {
-			secrets = append(secrets, &metav1.PartialObjectMetadata{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Secret"}, ObjectMeta: s.ObjectMeta})
+			m := metav1.PartialObjectMetadata{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Secret"}, ObjectMeta: s.ObjectMeta}
+			secrets = append(secrets, &m)
+			byType[string(s.Type)] = append(byType[string(s.Type)], m)
 			continue
 		}
 		typed = append(typed, o)
@@ -28,7 +41,26 @@ func Clients(objs ...runtime.Object) *live.Clients {
 	if err := metav1.AddMetaToScheme(scheme); err != nil {
 		panic(err) // registering the meta types into a new scheme cannot fail
 	}
-	return &live.Clients{Typed: fake.NewClientset(typed...), Metadata: metafake.NewSimpleMetadataClient(scheme, secrets...)}
+	md := metafake.NewSimpleMetadataClient(scheme, secrets...)
+	md.PrependReactor("list", "secrets", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		l, ok := action.(k8stesting.ListAction)
+		if !ok {
+			return false, nil, nil
+		}
+		want, found := l.GetListRestrictions().Fields.RequiresExactMatch("type")
+		if !found {
+			return false, nil, nil // an ordinary list: the tracker answers
+		}
+		if rejectTypeFilter {
+			return true, nil, apierrors.NewBadRequest("field label not supported: type")
+		}
+		out := &metav1.List{} // the fake metadata client's list form
+		for i := range byType[want] {
+			out.Items = append(out.Items, runtime.RawExtension{Object: &byType[want][i]})
+		}
+		return true, out, nil
+	})
+	return &live.Clients{Typed: fake.NewClientset(typed...), Metadata: md}
 }
 
 // Workload is a namespace, a service account annotated with an IRSA role

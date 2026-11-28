@@ -160,15 +160,18 @@ type Finding struct {
 	Jewel     string   `json:"jewel,omitempty"`
 	// JewelClassification: path findings, the jewel's classification;
 	// "unclassified" for a data store no rule classifies.
-	JewelClassification string   `json:"jewel_classification,omitempty"`
-	Resource            string   `json:"resource,omitempty"`
-	Path                []string `json:"path,omitempty"`
-	PathsFound          int      `json:"paths_found,omitempty"`
-	PathsTruncated      bool     `json:"paths_truncated,omitempty"`
-	Chokepoints         []string `json:"chokepoints,omitempty"`
-	CutCost             int64    `json:"cut_cost,omitempty"`
-	NoFix               bool     `json:"no_fix_within_constraints,omitempty"`
-	AlternativeFix      []string `json:"alternative_fix,omitempty"`
+	JewelClassification string `json:"jewel_classification,omitempty"`
+	// JewelClassifiedBy: what classified the jewel (item 15: a reader sees
+	// why a Secret is sensitive).
+	JewelClassifiedBy string   `json:"jewel_classified_by,omitempty"`
+	Resource          string   `json:"resource,omitempty"`
+	Path              []string `json:"path,omitempty"`
+	PathsFound        int      `json:"paths_found,omitempty"`
+	PathsTruncated    bool     `json:"paths_truncated,omitempty"`
+	Chokepoints       []string `json:"chokepoints,omitempty"`
+	CutCost           int64    `json:"cut_cost,omitempty"`
+	NoFix             bool     `json:"no_fix_within_constraints,omitempty"`
+	AlternativeFix    []string `json:"alternative_fix,omitempty"`
 	// Fix: the side of each chokepoint edge the cut chose (its cheapest fix);
 	// OtherSideFix: the other sides that also break it.
 	Fix          []FixStep `json:"fix,omitempty"`

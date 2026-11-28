@@ -147,3 +147,67 @@ func credentialEntries(inv *model.Inventory) []EntryPoint {
 	}
 	return out
 }
+
+// ByTokenHeuristic is the classified_by of a token Secret the heuristic
+// classified (item 15).
+const ByTokenHeuristic = "heuristic:sa-token" //nolint:gosec // G101: a classification source, not a credential.
+
+// TokenSecrets classifies secret every Kubernetes Secret holding the
+// legacy token of a privileged service account: one with an RBAC grant
+// (directly, or through a group every service account of its namespace is
+// in) that controls service accounts or is cluster-admin (DESIGN.md §5,
+// item 15). It runs after CrownJewels: an explicit or a tag classification
+// is kept (returned in kept, for a note); the heuristic replaces "tagged
+// sensitive" and unclassified.
+func TokenSecrets(inv *model.Inventory) (out, kept []*model.Resource) {
+	out = make([]*model.Resource, 0, len(inv.Resources))
+	for _, r := range inv.Resources {
+		t, ok := r.Token()
+		if !ok || !privileged(inv, r, t) {
+			out = append(out, r)
+			continue
+		}
+		_, by := r.Classification()
+		if strings.HasPrefix(by, "config:") || strings.HasPrefix(by, "tag:") {
+			kept = append(kept, r)
+			out = append(out, r)
+			continue
+		}
+		out = append(out, r.WithClassification("secret", ByTokenHeuristic))
+	}
+	return out, kept
+}
+
+func privileged(inv *model.Inventory, secret *model.Resource, t model.ServiceAccountToken) bool {
+	cluster, ns, ok := secretScope(secret)
+	if !ok {
+		return false
+	}
+	for _, g := range inv.RBAC {
+		if g.Unresolved == "" && model.GrantCovers(g, cluster, ns, t.Account) && (g.Namespace == "" || g.Namespace == ns) &&
+			(model.ControlsServiceAccounts(g.Rules) || model.ClusterAdmin(g.Rules)) {
+			return true
+		}
+	}
+	return false
+}
+
+// secretScope: the cluster key and namespace of a Kubernetes Secret, from
+// the service accounts of the inventory (a Secret's identity is
+// k8s:{cluster}/{namespace}/Secret/{name}).
+func secretScope(secret *model.Resource) (cluster, ns string, ok bool) {
+	rest, found := strings.CutPrefix(secret.ARN(), "k8s:")
+	if !found {
+		return "", "", false
+	}
+	i := strings.LastIndex(rest, "/Secret/")
+	if i < 0 {
+		return "", "", false
+	}
+	head := rest[:i]
+	j := strings.LastIndex(head, "/")
+	if j < 0 {
+		return "", "", false
+	}
+	return head[:j], head[j+1:], true
+}

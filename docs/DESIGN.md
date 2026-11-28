@@ -446,7 +446,14 @@ endpoint that is not on the runner.
   `Limit`/`Continue`. A list that fails, even part-way, keeps nothing of that
   kind and is a coverage gap.
 - **Secrets:** listed as **metadata only** (`PartialObjectMetadataList`: the
-  API server never sends their data).
+  API server never sends their data). Metadata has no `type`, so a second
+  metadata-only list filters on `type=kubernetes.io/service-account-token`
+  (a field selector the API server supports for Secrets): each Secret in it
+  is a legacy token, every other one is not (item 15). When the server
+  rejects that list, the annotation `kubernetes.io/service-account.name`
+  alone marks a token, at the worst case with lower confidence, and the
+  `Service account tokens by annotation` note names those Secrets; it is no
+  gap, since no decision is lost.
 - **ConfigMaps:** only `kube-system/aws-auth` is read.
 - **Owned objects:** those a workload controller owns are skipped, since the
   owner's template is analysed, as in a manifest scan. Objects owned by any
@@ -660,6 +667,30 @@ leaked key (the worst case, §6.2). A Terraform input's IAM users and groups
 are not analysed (a configuration does not say which keys are active): the
 `IAM users in Terraform` note names them. `DARB-POST-009` reports an active
 access key of the root (critical).
+
+*Service account token Secrets (item 15; found by the live EKS test, where
+a path to a cluster-admin token scored INFO 84).* A Kubernetes Secret that
+holds a service account's legacy token (type
+`kubernetes.io/service-account-token`, or the account's annotation alone,
+§4.5) is classified **`secret`** (1000), `classified_by:
+heuristic:sa-token`, when the account is privileged: an RBAC grant that
+controls service accounts (create pods, pods/exec, serviceaccounts/token,
+impersonate) or is cluster-admin (`*` verbs on `*` resources of `*` groups),
+to the account directly or to a group every account of its namespace is in
+(`system:serviceaccounts`, `system:serviceaccounts:<ns>`,
+`system:authenticated`; Kubernetes › Authenticating). Precedence: an
+explicit classification, then tags, then this heuristic, then "tagged
+sensitive", then `unclassified`; an explicit or tag classification is kept,
+and the `Classification kept over the sa-token heuristic` note says the
+heuristic would have raised it. Reading the Secret is acting as the account
+in the Kubernetes API (`CAN_ESCALATE[sa-token]`, §7.2), so reaching a
+cluster-admin's token reaches, through the graph, every jewel its RBAC
+reaches (every account's IRSA role, every Secret). Every finding states its
+jewel's `classified_by`. RBAC grants to those groups now apply to their
+member accounts for every edge (escalations and Secret reads). Not yet
+modelled: the `bind` and `escalate` verbs (item 22), and a created pod's
+`hostNetwork` route to the node role (only existing workloads have
+`NODE_ROLE`).
 
 ---
 
@@ -1113,6 +1144,7 @@ is `DARB-PATH-001`.
 | `CAN_READ_PLAINTEXT[k8s]` | Kubernetes subject (service account, user, group, or an IAM principal by EKS access policy) → Kubernetes Secret | RBAC lets the subject `get`, `list` or `watch` the Secret: core API group, `secrets` or `*`, its namespace (or cluster-wide), and no `resourceNames` or its name. `list` and `watch` return the data too. The API returns the value decoded, so there is no decrypt step. A role that is not in the input makes the edge UNKNOWN. **The path search allows it only after `RUNS_AS[k8s-token]`, a `MAPS_TO` or an RBAC escalation**, never with the cloud identity alone (`paths.allowed`). A read with the pod's own token is direct access: `DARB-PATH-001` (scenario 21); its severity comes from the Secret's classification (§5), as for any target | 5 (rbac, revoke) |
 | `CAN_READ_PLAINTEXT[mount]` | workload → Kubernetes Secret of its namespace (Phase 7) | the pod spec names the Secret: a `secret` volume, a `secret` source of a `projected` volume, or `env[].valueFrom.secretKeyRef` / `envFrom[].secretRef` of any container, init or ephemeral container. The kubelet gives it to the pod with no RBAC check on its service account (Kubernetes › Secrets, "Using Secrets as files from a Pod", "Using Secrets as environment variables"). `imagePullSecrets` go to the kubelet, not the containers, and are not edges | 5 (workload, revoke: stop naming the Secret; the generator removes the volume, its mounts and the env entries) |
 | `CAN_READ_PLAINTEXT[pod-create]` | Kubernetes subject → each Kubernetes Secret of a namespace where it may create pods (Phase 7) | RBAC `create` on `pods` (core group, every name; a cluster-wide grant counts in every namespace): a pod it creates may name any Secret of the namespace (Kubernetes › RBAC Good Practices, "Workload creation"). An RBAC right, so a path reaches it after `RUNS_AS[k8s-token]` (§7.4 modes); `pods/exec` is not counted (it enters an existing pod, whose Secrets are its `[mount]` edges). A grant whose role is not in the input already gives an unknown `[k8s]` read and adds no second edge | 5 (rbac, revoke) |
+| `CAN_ESCALATE[sa-token]` | Kubernetes Secret → the service account whose legacy token it holds (item 15) | the Secret is of type `kubernetes.io/service-account-token` and names the account in `kubernetes.io/service-account.name`; whoever reads it authenticates to the API server as the account. It leads into the account's **Kubernetes** credentials only (§7.4 modes: `k8s`): a legacy token is no IRSA web identity: `sts:AssumeRoleWithWebIdentity` accepts a token whose issuer is the IAM OIDC provider's URL and whose audience is one of its client IDs (IAM User Guide › Create an OpenID Connect identity provider; EKS User Guide › IAM roles for service accounts: the pod receives a projected token for `sts.amazonaws.com` from the cluster's OIDC issuer), while a legacy token's issuer is `kubernetes/serviceaccount` with no audience (Kubernetes › Service account tokens; legacy tokens). After it, the account's RBAC (a cluster-admin's creates pods as any account, whose IRSA roles follow) | 5 (workload, revoke): delete the legacy Secret and use projected tokens, a manual step with its `kubectl delete secret` shown, never run; the RBAC read of the Secret (5) is the alternative |
 
 ### 7.3 Encrypted data access
 
@@ -2090,6 +2122,7 @@ anywhere else in the documents belongs here first.
 | An AWS managed policy missing from the vendored snapshot | `gap: managed policy document not available` | no: its grants are UNKNOWN, so paths through it are reported as unconfirmed, never dropped | `19_secrets_manager/unknown_managed_policy` |
 | IAM users and groups in a Terraform input are not analysed (a configuration does not say which access keys are active; item 4) | `note: IAM users in Terraform` | **yes**: a user with a key is an entry only from a snapshot or a live scan; the note names the users, groups and keys | `inline:terraform-iam-user` |
 | A user's access keys not in a snapshot (no credential report, no `ListAccessKeys`) | `gap: the access keys of` | no: the user is an entry at the worst case (700), unconfirmed | `29_credential_leak/credential_unknown` |
+| A Secret's type not known (a live list that could not filter on it, or a manifest that does not state it) | `note: Service account tokens by annotation` | no: a Secret carrying the service-account annotation is a token at the worst case, with lower confidence | `30_sa_token_secret/annotation_only` |
 
 These notes do not change the exit code; a coverage gap counts against the
 tolerance (§11). *After v0.1.0-rc.1 (phase 2 of the limits):* KMS grants are
@@ -2186,6 +2219,7 @@ Encryption type of every jewel bucket is stated explicitly in the fixture
 | 26 | (after v0.1.0-rc.1) A PII bucket with Object Ownership `ObjectWriter` and a `public-read` bucket ACL; Block Public Access blocks public policies but not public ACLs; no bucket policy; fixed: `BucketOwnerEnforced` | bucket ACL `READ` to AllUsers (lists objects) | no `DARB-PATH-003` (a bucket ACL does not read the data), one `not-modelled` gap for the object ACLs naming the public bucket ACL, the `S3 ACLs` note, exit 3; fixed: no gap, no note, exit 0 |
 | 27 | (review of darb#4) The PII bucket and key in account A, the key policy naming only `role/key-admin`; `role/reader` in account B (the cluster's IRSA role) may read the objects (its identity policy and the bucket policy) and has no kms permission; an `aws_kms_grant` gives it `Decrypt`; fixed: reader's identity policy denies `kms:Decrypt` | grant `Decrypt` across accounts | `DARB-PATH-001` unconfirmed (the documentation does not settle a cross-account grant without an IAM allow), worst case 729 critical, `undecided` names the grant; cut the read (identity, revoke, 3; other side the bucket policy, 4), alternative the grant (4); fixed: no path |
 | 28 | (after the real-account test) `payments/api` (public LoadBalancer) reads the PII bucket through its own role `payments-api` (trust pinned to `payments:api`), `etl/etl-job` through `etl-reader`; both declared `intended_access` on the whole bucket; `etl-reader`'s trust checks `:aud` only | api's token also assumes `etl-reader` | `DARB-PATH-001` api → `etl-reader` → PII, 729 critical, and an `intended-access-other-route` note; cut `ASSUMES` api's SA → `etl-reader` (trust, narrow, 5: pin `:sub`), never the LoadBalancer; both intended accesses verified; fixed: `:sub` pinned, no path, no note |
+| 30 | (after the live EKS test) `ci/runner` may get secrets in `kube-system`; `kube-system/cspm-scanner` is cluster-admin and its legacy token Secret `cspm-scanner-admin-token` is in the namespace; `payments/api` reads the PII bucket through IRSA; variants: `fixed` (the account only views), `annotation_only` (no type), `group_grant` (cluster-admin to `system:serviceaccounts:kube-system`), `other_namespace` (get secrets in `tools`), `explicit_internal` | the token Secret is classified `secret` by `heuristic:sa-token`, and reading it is acting as the account | `DARB-PATH-001` runner → token, 360 medium; `DARB-PATH-002` runner → token → cspm-scanner → payments/api → IRSA → PII, 233 low; api → PII 291 medium; `annotation_only` the same at medium confidence with a note; `group_grant` the same; `other_namespace` no path from runner; `explicit_internal` keeps internal (158) with a note; `fixed` the token unclassified (144), no path to PII |
 
 Fixed variants remove exactly the cause the scenario tests (e.g. scenario 1 scopes
 `s3:GetObject` and `kms:Decrypt` to the workload's legitimate bucket and key, with an
