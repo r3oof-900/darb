@@ -1614,6 +1614,37 @@ E["30_sa_token_secret/explicit_internal"] = {
         api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])] + POSTURE_30,
     "notes": [{"subject": "Classification kept over the sa-token heuristic", "contains": [TOKEN_30, "heuristic:sa-token", "secret"]}]}
 
+# secret_through_token (review of #10: the 5 <-> 5 tie). As vulnerable, plus
+# payments/db (DataClass secret), which only cluster-admin (cspm-scanner)
+# reads: CAN_READ_PLAINTEXT[k8s] and [pod-create] from the same
+# ClusterRoleBinding (one change, one unit). runner now reaches three
+# classified jewels: blast radius 1000 + 100 x floor(log2 3) = 1100.
+#   runner -> db (PATH-002): RUNS_AS[k8s-token], CAN_READ_PLAINTEXT token,
+#     CAN_ESCALATE cspm-scanner, CAN_READ_PLAINTEXT db: 4 edges: path
+#     factor 729; entry 400 x 729 = 291; impact secret 1000 x 1100, capped
+#     at 1000; 291 x 1000 = 291, medium. Every edge costs 5: the mount
+#     (workload, revoke), the RBAC read of the token (rbac, revoke),
+#     deleting the legacy Secret (CAN_ESCALATE[sa-token], workload,
+#     revoke) and cluster-admin's read of db (rbac, revoke). A tie: the cut
+#     closest to the entry wins (SCORING.md 4.3): the mount. The alternative
+#     (sharing no edge with it) is again the closest: the RBAC read of the
+#     token, before deleting the Secret. The mount also breaks the PATH-001
+#     to the token.
+# runner -> token and runner -> PII as in vulnerable (the token read's cut
+# now also breaks the db path).
+DB_30 = f"k8s:{PROD}/payments/Secret/db"
+E["30_sa_token_secret/secret_through_token"] = {
+    "derived_from": "review of #10: a tie between deleting the legacy Secret and the RBAC read", "findings": [
+        token_read(360, "medium", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII},
+                                              {"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": DB_30}]),
+        token_to_pii(), api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}]),
+        path_finding("DARB-PATH-002", RUNNER, DB_30, [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}",
+                                                     f"CAN_ESCALATE {SA_CSPM}", f"CAN_READ_PLAINTEXT {DB_30}"],
+                     291, "medium", [MOUNT_30], [READ_TOKEN_30], defaults=[AUTOMOUNT_DEFAULT],
+                     fix=[step(MOUNT_30, "workload", "revoke", 5)], other_side=[],
+                     alternative_detail=[step(READ_TOKEN_30, "rbac", "revoke", 5)],
+                     also_fixes=[{"rule": "DARB-PATH-001", "entry": RUNNER, "jewel": TOKEN_30}])] + POSTURE_30}
+
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:
 # a node ID is sha256("darb/v1" NUL kind NUL canonical identity); a path
