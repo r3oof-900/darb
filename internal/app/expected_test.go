@@ -368,6 +368,7 @@ func TestExpectedFindings(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		checkCutSteps(t, name, a) // one analysis per variant serves both checks
 		for _, d := range compareExpected(t, &exp, a) {
 			report = append(report, name+": "+d)
 		}
