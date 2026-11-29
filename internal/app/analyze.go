@@ -97,7 +97,7 @@ func analyze(l *Loaded, cfg *config.Config, failOn string, edit func(*graph.Grap
 			targets = append(targets, r)
 		}
 	}
-	built := access.Build(inv, &access.Options{Partition: partition(cfg), Jewels: targets, Assume: cfg.Assume, Now: l.Now, KeepDominated: l.keepDominated})
+	built := access.Build(inv, &access.Options{Partition: partition(cfg), Jewels: targets, Assume: cfg.Assume, Now: l.Now, Unoptimized: l.unoptimized})
 	g := built.Graph
 	if edit != nil {
 		g = edit(g)

@@ -1327,7 +1327,16 @@ Three prefilters skip evaluations that can only deny (no Allow statement can
 match the action; an assume whose trust names only accounts needs the source's
 own `sts:AssumeRole`; `iam:PassRole` on no statement), each role's service trust
 is evaluated once, the documented-keys table is built once, and a request context
-(read-only) is built once per principal, action and region. 10 x 500: 32 505
+(read-only) is built once per principal, action and region. That context depends
+on nothing else: the documented keys read the resource only for its region (IAM
+actions are fixed to us-east-1), and every key that depends on the resource (an
+encryption context, `kms:ViaService`, which makes the request a forward access
+session, `iam:PassedToService`) is stated by the caller, and a request stating any
+key is never served from the cache; no resource tag is set in a context (a tag
+condition stays unknown for every resource). `TestContextCacheIsResourceIndependent`
+checks two buckets of one region that differ in encryption context and tags, and the
+equivalence tests compare the build with every shortcut off (`Options.Unoptimized`),
+including random roles reading by tag and decrypting under one bucket's context. 10 x 500: 32 505
 edges, 1.4 s; 20 x 1000: 5.1 s. `TestPerformanceAdminsRoles` (CI, without
 `-race`) bounds the edges at 50 000 and the time at 4 s; `TestPruningChangesNoGolden`
 and `TestPruningChangesNoRandomCase` check that the pruning changes no finding,

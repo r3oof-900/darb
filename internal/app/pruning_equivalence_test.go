@@ -54,7 +54,7 @@ func samePruned(t interface {
 		if edit != nil {
 			edit(l)
 		}
-		l.keepDominated = true
+		l.unoptimized = true
 	}, nil)
 	a, b := outcomes(pruned), outcomes(kept)
 	if len(a) != len(b) {
@@ -110,12 +110,47 @@ func TestPruningChangesNoRandomCase(t *testing.T) {
 			rt.Skip("no role or user")
 		}
 		admins := rapid.SliceOfNDistinct(rapid.SampledFrom(who), 1, min(2, len(who)), func(p *model.Principal) model.ID { return p.ID() }).Draw(rt, "admins")
+		var buckets []string
+		for _, r := range lv.l.Inventory.Resources {
+			if r.Kind() == model.KindS3Bucket {
+				buckets = append(buckets, r.ARN())
+			}
+		}
+		// Review of the context cache: one principal, one action, one
+		// region, resources that differ in encryption context or tags.
+		conditioned := len(buckets) > 0 && rapid.Bool().Draw(rt, "conditions")
+		docs := make([]*model.PolicyDocument, len(admins)) // drawn once: the edit runs for both analyses
+		for i := range admins {
+			docs[i] = adminPolicy(rt, "darb-test-admin-"+string(rune('a'+i)))
+			if conditioned {
+				docs[i] = conditionedPolicy(rt, "darb-test-conditions-"+string(rune('a'+i)), rapid.SampledFrom(buckets).Draw(rt, "bucket"))
+			}
+		}
 		samePruned(rt, v, lv, func(l *Loaded) {
 			pols := slices.Clone(l.Inventory.Policies)
 			for i, p := range admins {
-				pols = append(pols, &model.AttachedPolicy{Target: p.ID(), Doc: adminPolicy(rt, "darb-test-admin-"+string(rune('a'+i)))})
+				pols = append(pols, &model.AttachedPolicy{Target: p.ID(), Doc: docs[i]})
 			}
 			l.Inventory.Policies = pols
 		})
 	})
+}
+
+// conditionedPolicy: reads only of resources tagged DataClass=pii, decrypts
+// only under one bucket's encryption context.
+func conditionedPolicy(t interface{ Fatal(...any) }, id, bucket string) *model.PolicyDocument {
+	d, err := model.NewPolicyDocument(&model.PolicyInput{ID: id, Kind: model.PolicyIdentity, Statements: []*model.StatementInput{
+		{
+			Effect: model.EffectAllow, Action: []string{"s3:GetObject"}, Resource: []string{"*"},
+			Conditions: []model.Condition{model.NewCondition("StringEquals", "aws:ResourceTag/DataClass", []string{"pii"})},
+		},
+		{
+			Effect: model.EffectAllow, Action: []string{"kms:Decrypt"}, Resource: []string{"*"},
+			Conditions: []model.Condition{model.NewCondition("StringEquals", "kms:EncryptionContext:aws:s3:arn", []string{bucket})},
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
 }

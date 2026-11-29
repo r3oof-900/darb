@@ -297,7 +297,7 @@ func either(a, b eval.Verdict) eval.Verdict {
 // it depends on dst alone, so it is evaluated once per role and service.
 func (b *builder) serviceTrust(dst *model.Principal, trust *model.PolicyDocument, name, principal string) (*eval.Request, eval.Decision) {
 	key := string(dst.ID()) + "|" + name
-	if t, ok := b.trusted[key]; ok {
+	if t, ok := b.trusted[key]; ok && !b.opts.Unoptimized {
 		return t.req, t.d
 	}
 	service := &eval.Request{

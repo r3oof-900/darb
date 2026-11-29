@@ -174,6 +174,9 @@ func namesDirectly(trust *model.PolicyDocument, principal string) bool {
 // identityMay: mayAllow on src's identity policies, once per principal and
 // action.
 func (b *builder) identityMay(src *model.Principal, action string) bool {
+	if b.opts.Unoptimized {
+		return true // evaluate everything (the equivalence test)
+	}
 	key := string(src.ID()) + "|" + action
 	if v, ok := b.may[key]; ok {
 		return v
@@ -186,6 +189,9 @@ func (b *builder) identityMay(src *model.Principal, action string) bool {
 // trustNames: namesDirectly, with a trust that names only accounts (most
 // do: the account root) known once for every principal.
 func (b *builder) trustNames(trust *model.PolicyDocument, principal string) bool {
+	if b.opts.Unoptimized {
+		return true
+	}
 	accountsOnly, ok := b.accountsOnly[trust]
 	if !ok {
 		accountsOnly = !namesDirectly(trust, "") && !slices.ContainsFunc(trust.Statements(), namesNonAccount)

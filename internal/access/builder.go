@@ -25,9 +25,10 @@ type Options struct {
 	// Now is the scan time, the value of aws:CurrentTime and aws:EpochTime;
 	// zero leaves them unknown (DESIGN.md §6.2).
 	Now time.Time
-	// KeepDominated builds the escalations dominated.go prunes; for the
-	// equivalence test only (pruning must change no result).
-	KeepDominated bool
+	// Unoptimized turns off every shortcut of item 25 (the pruning of
+	// dominated escalations, the prefilters, the context and service-trust
+	// caches); for the equivalence test only: they must change no result.
+	Unoptimized bool
 }
 
 // Note is a coverage note about something the graph could not analyse.
@@ -108,7 +109,7 @@ func Build(inv *model.Inventory, opts *Options) *Result {
 		may: map[string]bool{}, accountsOnly: map[*model.PolicyDocument]bool{}, contexts: map[string]*condition.Context{},
 	}
 	b.index()
-	if !opts.KeepDominated {
+	if !opts.Unoptimized {
 		b.plain = plainPrincipals(inv)
 	}
 	b.accessKeys()
@@ -300,7 +301,7 @@ func (b *builder) context(role *model.Principal, action, resource string, presen
 	// keys, eval.DocumentedKeys): one per principal, action and region
 	// (item 25; contexts were most of the allocations).
 	key := ""
-	if len(present) == 0 {
+	if len(present) == 0 && !b.opts.Unoptimized {
 		who := "anonymous"
 		if role != nil {
 			who = string(role.ID())
