@@ -263,8 +263,9 @@ func (w *network) head(to pstate) int {
 }
 
 // sameChange: the signature of a unit's ways, the changes that break it
-// (side, kind, granting statements, detaches, resolve steps, cost); "" when
-// a way is priced by Options.Cost alone (no statement to compare).
+// (side, kind, granting statements, detaches, resolve steps, cost; for a
+// fact side, which names no statement, the object it changes); "" when a
+// way is priced by Options.Cost alone.
 func sameChange(g *graph.Graph, ws []Way) string {
 	if len(ws) == 0 {
 		return ""
@@ -276,6 +277,11 @@ func sameChange(g *graph.Graph, ws []Way) string {
 		}
 		fx := &g.Edge(w.Edge).Fixes[w.Fix]
 		fmt.Fprintf(&b, "%s|%s|%d|%v|", fx.Side, fx.Kind, w.Known, w.HasKnown)
+		if len(fx.Grants) == 0 {
+			// A fact side (an RBAC binding, a workload, a node) names no
+			// statement: the change is the object its Policy names.
+			fmt.Fprintf(&b, "p:%s|", fx.Policy)
+		}
 		grants := slices.Clone(fx.Grants)
 		slices.SortFunc(grants, func(a, c graph.Grant) int {
 			return cmp.Or(strings.Compare(a.Policy, c.Policy), a.Statement-c.Statement)

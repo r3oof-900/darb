@@ -130,14 +130,14 @@ func pathStatus(g *graph.Graph, path paths.Path) string {
 func build(in *rules.Input, p *paths.Pair, s *selection, jewels int) rules.Finding {
 	g := in.Graph
 	jewel := in.Jewels[p.Jewel]
-	class, _ := jewel.Classification()
+	class, by := jewel.Classification()
 	exposure := in.Entries[p.Entry].Exposure
 	score := func(path paths.Path) scoring.Factors {
 		return scoring.Path(g, path, exposure, scoring.Classification(class), jewels)
 	}
 	strongest, primary, pf, worst, wf := pick(g, s.paths, score)
 	f := rules.Finding{
-		Entry: g.Node(p.Entry).Identity, Jewel: g.Node(p.Jewel).Identity, JewelClassification: class,
+		Entry: g.Node(p.Entry).Identity, Jewel: g.Node(p.Jewel).Identity, JewelClassification: class, JewelClassifiedBy: by,
 		EntryID: g.Node(p.Entry).ID, JewelID: g.Node(p.Jewel).ID,
 		PathEdges: primary, Paths: len(s.paths), Truncated: p.Truncated, Factors: wf, Confirmed: true,
 		Location: rules.SourceOf(in.Inventory, g.Node(p.Entry).ID), Rule: s.rule,

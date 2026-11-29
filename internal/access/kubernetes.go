@@ -49,12 +49,10 @@ func (b *builder) kubernetes() {
 // tokens for, or impersonate service accounts) in a namespace can act as
 // that namespace's service accounts (DESIGN.md §7.2).
 func (b *builder) rbac(g *model.RBACGrant) {
-	if g.SubjectKind != "ServiceAccount" {
-		return
-	}
-	from := saID(g.Cluster, g.SubjectNamespace, g.SubjectName)
-	if _, ok := b.g.Lookup(from); ok {
-		b.rbacFrom(from, g)
+	for _, sa := range b.inv.ServiceAccounts {
+		if model.GrantCovers(g, sa.Cluster, sa.Namespace, sa.Name) {
+			b.rbacFrom(sa.ID, g) // directly, or a group every account of its namespace is in
+		}
 	}
 }
 
@@ -97,22 +95,9 @@ func (b *builder) namespaceAccounts(g *model.RBACGrant) []*model.ServiceAccount 
 	return out
 }
 
-// controlsServiceAccounts: create on pods or pods/exec (a pod runs as any
-// service account of its namespace; exec runs in one), create on
-// serviceaccounts/token (mints a token for any audience), or impersonate on
-// serviceaccounts; with wildcards.
+// controlsServiceAccounts: model.ControlsServiceAccounts.
 func controlsServiceAccounts(rules []model.RBACRule) bool {
-	has := func(list []string, v string) bool { return slices.Contains(list, v) || slices.Contains(list, "*") }
-	for _, r := range rules {
-		if !has(r.APIGroups, "") || len(r.ResourceNames) > 0 {
-			continue
-		}
-		creates := has(r.Verbs, "create") && (has(r.Resources, "pods") || has(r.Resources, "pods/exec") || has(r.Resources, "serviceaccounts/token"))
-		if creates || has(r.Verbs, "impersonate") && has(r.Resources, "serviceaccounts") {
-			return true
-		}
-	}
-	return false
+	return model.ControlsServiceAccounts(rules)
 }
 
 // irsa: a service account annotated with eks.amazonaws.com/role-arn gets a

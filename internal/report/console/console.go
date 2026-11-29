@@ -203,6 +203,8 @@ func (p *printer) path(f *schema.Finding) {
 	p.printf("    %s -> %s\n", f.Entry, f.Jewel)
 	if f.JewelClassification == "unclassified" {
 		p.printf("    the jewel has no classification (unclassified): tag it or list it in crown_jewels.explicit\n")
+	} else if f.JewelClassification != "" {
+		p.printf("    the jewel is %s (classified by %s)\n", f.JewelClassification, f.JewelClassifiedBy)
 	}
 	for _, u := range f.Undecided {
 		p.printf("    undecided: %s\n", u)

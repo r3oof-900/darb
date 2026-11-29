@@ -82,7 +82,7 @@
         "confidence": {"type": "integer", "minimum": 0, "maximum": 1000},
         "likelihood": {"type": "integer", "minimum": 0, "maximum": 1000},
         "classification": {"type": "integer", "minimum": 0, "maximum": 1000},
-        "blast_radius": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "blast_radius": {"type": "integer", "minimum": 0, "maximum": 1500},
         "impact": {"type": "integer", "minimum": 0, "maximum": 1000}
       }
     },
@@ -238,6 +238,7 @@
         "entry": {"description": "Path findings: the entry point's canonical identity.", "type": "string"},
         "jewel": {"description": "Path findings: the crown jewel.", "type": "string"},
         "jewel_classification": {"description": "Path findings: the jewel's classification; unclassified for a data store no rule classifies.", "type": "string"},
+        "jewel_classified_by": {"description": "Path findings: what classified the jewel (tag:<key>, config:crown_jewels.explicit, heuristic:sa-token, heuristic:tagged-sensitive, default:unclassified).", "type": "string"},
         "resource": {"description": "Posture findings: the resource.", "type": "string"},
         "path": {"type": "array", "items": {"type": "string"}},
         "paths_found": {"type": "integer", "minimum": 0},
