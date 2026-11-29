@@ -1,0 +1,56 @@
+# Service-linked roles are protected (item 33): IAM refuses changes to
+# their trust, permissions and boundary whatever the caller's policies
+# allow (IAM API Reference: UnmodifiableEntity). Even an administrator.
+defaults:
+  principal: {kind: iam-user, arn: "arn:aws:iam::111122223333:user/admin", account: "111122223333"}
+  resource: "arn:aws:iam::111122223333:role/aws-service-role/elasticloadbalancing.amazonaws.com/AWSServiceRoleForElasticLoadBalancing"
+  resource_account: "111122223333"
+  context: {default: absent}
+  policies: {identity: [{Effect: Allow, Action: "*", Resource: "*"}]}
+
+cases:
+  - name: iam-api.update-assume-role-policy.service-linked-role.unmodifiable
+    doc: "IAM API Reference › UpdateAssumeRolePolicy › Errors: UnmodifiableEntity, service-linked roles are protected AWS resources"
+    action: "iam:UpdateAssumeRolePolicy"
+    expect: DENY
+
+  - name: iam-api.attach-role-policy.service-linked-role.unmodifiable
+    doc: "IAM API Reference › AttachRolePolicy › Errors: UnmodifiableEntity"
+    action: "iam:AttachRolePolicy"
+    expect: DENY
+
+  - name: iam-api.put-role-policy.service-linked-role.unmodifiable
+    doc: "IAM API Reference › PutRolePolicy › Errors: UnmodifiableEntity"
+    action: "iam:PutRolePolicy"
+    expect: DENY
+
+  - name: iam-api.detach-role-policy.service-linked-role.unmodifiable
+    doc: "IAM API Reference › DetachRolePolicy › Errors: UnmodifiableEntity"
+    action: "iam:DetachRolePolicy"
+    expect: DENY
+
+  - name: iam-api.delete-role-policy.service-linked-role.unmodifiable
+    doc: "IAM API Reference › DeleteRolePolicy › Errors: UnmodifiableEntity"
+    action: "iam:DeleteRolePolicy"
+    expect: DENY
+
+  - name: iam-api.put-role-permissions-boundary.service-linked-role.unmodifiable
+    doc: "IAM API Reference › PutRolePermissionsBoundary: you cannot set the boundary for a service-linked role (UnmodifiableEntity)"
+    action: "iam:PutRolePermissionsBoundary"
+    expect: DENY
+
+  - name: iam-api.delete-role-permissions-boundary.service-linked-role.unmodifiable
+    doc: "IAM API Reference › DeleteRolePermissionsBoundary: UnmodifiableEntity"
+    action: "iam:DeleteRolePermissionsBoundary"
+    expect: DENY
+
+  - name: iam-api.service-linked-role.other-actions-follow-the-policies
+    doc: "IAM User Guide › Update a service-linked role: the description can be edited (UpdateRoleDescription); only the changes above are refused"
+    action: "iam:UpdateRoleDescription"
+    expect: ALLOW
+
+  - name: iam-api.ordinary-role.update-assume-role-policy-follows-the-policies
+    doc: "IAM API Reference › UpdateAssumeRolePolicy: a role outside /aws-service-role/ is not protected"
+    action: "iam:UpdateAssumeRolePolicy"
+    resource: "arn:aws:iam::111122223333:role/app"
+    expect: ALLOW

@@ -29,6 +29,9 @@ type choiceSet struct {
 // best option; then the undocumented options decide alike, or the decision
 // is UNKNOWN at the best of them, naming the keys.
 func Evaluate(req *Request, ps *PolicySet) Decision {
+	if protectedChange(req) {
+		return Decision{Verdict: Deny} // IAM refuses it: a service-linked role is protected (protected.go)
+	}
 	ctx := contextOf(req)
 	attacker, undocumented := applicable(ctx, docsOf(ps))
 	if !feasible(attacker, undocumented) {

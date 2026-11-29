@@ -1141,6 +1141,21 @@ compute-create, `CreatePolicyVersion`, `Attach/PutRolePolicy`,
 access entries), and `HOLDS_KEY` (a user's or the root's access keys → the
 principal: the entry of a credential-leak path, not a hop; item 21, §5).
 
+**Service-linked roles are protected (item 33, after a live test).** IAM refuses
+to change a service-linked role's trust policy, permissions policies or
+permissions boundary, whatever the caller's policies allow: the IAM API Reference
+lists `UnmodifiableEntity` ("service-linked roles are protected AWS resources")
+for `UpdateAssumeRolePolicy`, `AttachRolePolicy`, `DetachRolePolicy`,
+`PutRolePolicy`, `DeleteRolePolicy`, `PutRolePermissionsBoundary` and
+`DeleteRolePermissionsBoundary`, and the boundary pages add "You cannot set the
+boundary for a service-linked role". The evaluator denies those requests on a
+role whose ARN has the path `/aws-service-role/` (`eval.ServiceLinkedRole`; the
+IAM User Guide's identifiers page gives such an ARN as a service-linked role's,
+though no page states the path as a rule), so no `modify-policy`,
+`update-trust` or `boundary` escalation reaches one. The live test showed an
+`update-trust` path into a service-linked role, which cannot exist. Corpus:
+`20_service_linked_roles.yaml`; `TestNoEscalationIntoServiceLinkedRoles`.
+
 **Escalation (Phase 6 review).** `CAN_ESCALATE` means obtaining **another**
 identity: creating a pod as another service account, `pods/exec` into
 another's pod, `impersonate`, `serviceaccounts/token` for another service

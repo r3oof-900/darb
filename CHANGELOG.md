@@ -133,6 +133,12 @@ these.
   finding, score, status, path or cut changes (checked on every golden and
   on 1000 random cases). The `graph` edge counts in reports are lower.
 
+### Service-linked roles (item 33)
+
+- No `modify-policy`, `update-trust` or `boundary` escalation reaches a
+  service-linked role (path `/aws-service-role/`): IAM refuses those changes
+  (`UnmodifiableEntity`). Paths that went through one are gone.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,
