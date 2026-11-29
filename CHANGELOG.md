@@ -104,6 +104,16 @@ these.
   unclassified; a negation before a heavier class keeps it (`Non-PII` is
   `pii`).
 
+### Remediation fixes (item 28)
+
+- A snapshot's bucket or key policy (`<ARN>#bucket-policy`,
+  `<ARN>#key-policy`) is the resource's own policy: a resource-side Deny goes
+  in it. It was taken for a managed policy, with a wrong "managed policy used
+  by 1 principals" TODO (the KMS message of item 5).
+- The Markdown report never prints an empty change (`- narrow: ``): a change
+  with no generated edit says what to change by hand, or which side of which
+  edge.
+
 ### Path listing and cuts (items 32 and 18)
 
 - **Behaviour change:** each pair's paths are listed shortest first, so at

@@ -79,3 +79,23 @@ func TestNothingScanned(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+// Item 28: a change with no generated edit (Why empty) says what to change
+// by hand, or at least which side of which edge; never "- narrow: “".
+func TestChangeWithoutEdit(t *testing.T) {
+	for _, c := range []struct {
+		in   schema.Change
+		want string
+	}{
+		{schema.Change{Kind: "narrow", Why: "deny it"}, "- narrow: `deny it`\n"},
+		{
+			schema.Change{Kind: "narrow", Side: "resource", Edge: "CAN_READ a -> b", TODO: "apply the policy document in the account"},
+			"- narrow the resource side of `CAN_READ a -> b`, by hand: apply the policy document in the account\n",
+		},
+		{schema.Change{Kind: "revoke", Side: "trust", Edge: "ASSUMES a -> b"}, "- revoke the trust side of `ASSUMES a -> b`\n"},
+	} {
+		if got := change(&c.in); got != c.want || strings.Contains(got, "``") {
+			t.Errorf("change(%+v) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

@@ -102,6 +102,19 @@ func pathBlock(f *schema.Finding) string {
 	return b.String()
 }
 
+// change is one change of a fix: what it does, or, when no edit was
+// generated (Why is then empty), what to change by hand; never an empty
+// line (item 28).
+func change(c *schema.Change) string {
+	switch {
+	case c.Why != "":
+		return fmt.Sprintf("- %s: %s\n", c.Kind, code(c.Why))
+	case c.TODO != "":
+		return fmt.Sprintf("- %s the %s side of %s, by hand: %s\n", c.Kind, c.Side, code(c.Edge), c.TODO)
+	}
+	return fmt.Sprintf("- %s the %s side of %s\n", c.Kind, c.Side, code(c.Edge))
+}
+
 // fix is the recommended fix: the first verified fix when the report has
 // them (scan --fixes), otherwise the cheapest cut, not yet verified.
 func fix(f *schema.Finding) string {
@@ -116,8 +129,8 @@ func fix(f *schema.Finding) string {
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "Recommended fix (%s, %s):\n", x.Strategy, verified)
-		for _, c := range x.Changes {
-			fmt.Fprintf(&b, "- %s: %s\n", c.Kind, code(c.Why))
+		for i := range x.Changes {
+			b.WriteString(change(&x.Changes[i]))
 		}
 		if x.Suggestion != "" {
 			fmt.Fprintf(&b, "- %s\n", code(x.Suggestion))
