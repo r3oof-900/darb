@@ -81,6 +81,9 @@ type Loaded struct {
 	Inputs []schema.ScannedInput
 	// Now: the scan time (Inputs.Now).
 	Now time.Time
+	// unoptimized: build the graph without item 25's shortcuts (the
+	// equivalence test only).
+	unoptimized bool
 }
 
 // Load collects every input and normalizes it into one inventory.

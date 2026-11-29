@@ -34,7 +34,7 @@ func (b *builder) userEscalations(src *model.Principal) []*model.Principal {
 	out = append(out, b.switchVersions(src, u)...)
 	add(b.joinGroups(src, u))
 	for _, v := range b.users {
-		if v.Kind() == model.KindIAMUser && v.Identity() != u.Identity() {
+		if v.Kind() == model.KindIAMUser && v.Identity() != u.Identity() && !b.dominatedEscalation(src, v) {
 			b.createKey(src, v)
 			add(b.loginProfile(src, v))
 		}
