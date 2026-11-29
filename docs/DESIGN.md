@@ -1333,7 +1333,9 @@ actions are fixed to us-east-1), and every key that depends on the resource (an
 encryption context, `kms:ViaService`, which makes the request a forward access
 session, `iam:PassedToService`) is stated by the caller, and a request stating any
 key is never served from the cache; no resource tag is set in a context (a tag
-condition stays unknown for every resource). `TestContextCacheIsResourceIndependent`
+condition stays unknown for every resource; when item 34 decides
+`aws:ResourceTag` from the collected tags, the caller passes it, like the other
+resource keys, so the cache stays correct). `TestContextCacheIsResourceIndependent`
 checks two buckets of one region that differ in encryption context and tags, and the
 equivalence tests compare the build with every shortcut off (`Options.Unoptimized`),
 including random roles reading by tag and decrypting under one bucket's context. 10 x 500: 32 505

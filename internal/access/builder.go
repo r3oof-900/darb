@@ -299,7 +299,10 @@ func (b *builder) context(role *model.Principal, action, resource string, presen
 	// A context is read-only once built, and with no keys of the caller's
 	// it depends on the resource only through its region (the documented
 	// keys, eval.DocumentedKeys): one per principal, action and region
-	// (item 25; contexts were most of the allocations).
+	// (item 25; contexts were most of the allocations). A key that depends
+	// on the resource must come in present: when item 34 decides
+	// aws:ResourceTag from the collected tags, it is passed there too, or
+	// the cache would serve one resource's tags for another.
 	key := ""
 	if len(present) == 0 && !b.opts.Unoptimized {
 		who := "anonymous"
