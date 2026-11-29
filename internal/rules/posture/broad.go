@@ -223,7 +223,7 @@ func reachedFrom(in *rules.Input) map[graph.NodeID][]string {
 	out := map[graph.NodeID][]string{}
 	entries := slices.Sorted(maps.Keys(in.Entries))
 	for _, e := range entries {
-		name := in.Graph.Node(e).Identity
+		name := in.EntryNode(e).Identity
 		for n := range paths.Reachable(in.Graph, e) {
 			out[n] = append(out[n], name)
 		}

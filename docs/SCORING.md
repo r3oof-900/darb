@@ -164,10 +164,29 @@ or turning off something specific):
 | `RUNS_AS` (change the workload's identity) | workload | revoke | **100** |
 | `PROTECTS` | none | structural fact, not a permission | **∞** |
 | `EXPOSED_TO` (internet -> a publicly exposed workload; remove the exposure: the Service becomes ClusterIP) | exposure | revoke | **20** |
+| `HOLDS_KEY` (an IAM user's access keys -> the user; deactivate every active key, a manual step whose CLI darb shows and never runs; item 21) | credential | revoke | **9** |
+| `HOLDS_KEY`, the root's access keys (the root should have none) | credential | revoke | **1** |
 | `CAN_READ_PLAINTEXT` (derived) | none | the cut names the cheaper of its `CAN_READ` / `CAN_DECRYPT` | min of the two |
 
 The edge's capacity is its cheapest side. An edge with no side left is
 **uncuttable**: no single change breaks it.
+
+**Access keys (item 21).** A credential-leak entry is the principal's
+access keys, a node of its own: `HOLDS_KEY` leads from it to the user or
+the root. Like `EXPOSED_TO` it is the entry's exposure (700), not a hop, so
+it changes no score; the finding still names, locates and fingerprints the
+principal, so suppressions and baselines hold. A user's keys cost 9: above
+every policy fix (2-7) and above `MAPS_TO` (8), since the closest-to-entry
+rule would otherwise let a key cut of 8 beat a mapping fix of 8. The root's
+cost 1: the root should have no access key, and nothing after the root is
+cuttable (§4.2), so without it the finding had no fix. **A key cut loses
+every tie** with a cut of the same known cost, though it is the closest to
+the entry: deactivating a key stops whatever uses it, a policy fix only
+what the path needs (`cutnet.tieLoss`, half a unit; scenario 29
+`tie_nine`). Every active key is one step at one cost (the leaked key may
+be any of them), each named by its last four characters; when the keys are
+not in the input the step starts with `aws iam list-access-keys`, and the
+finding stays unconfirmed.
 
 **AWS managed policies (Phase 6 review).** A grant from a policy AWS owns
 (`arn:aws:iam::aws:policy/...`) cannot be narrowed in place: the document

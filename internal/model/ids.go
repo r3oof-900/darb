@@ -48,7 +48,17 @@ const (
 	KindInGroups             NodeKind = "aws:iam:user:in-groups"
 	KindConsoleSession       NodeKind = "aws:iam:user:console-session"
 	KindEKSNodeGroup         NodeKind = "aws:eks:nodegroup"
+	// KindAccessKeys: the access keys of an IAM user or the root, the entry
+	// of a credential-leak path; HOLDS_KEY leads to the principal (item 21).
+	KindAccessKeys NodeKind = "aws:iam:access-keys"
 )
+
+// AccessKeysID is the ID of a principal's access-keys node.
+func AccessKeysID(principal ID) ID { return NewID(KindAccessKeys, string(principal)) }
+
+// AccessKeysIdentity is the identity of a principal's access-keys node:
+// "<ARN>#access-keys" (no space: edges are described "KIND from -> to").
+func AccessKeysIdentity(principalARN string) string { return principalARN + "#access-keys" }
 
 // ID is a node's stable identifier: the lowercase hex SHA-256 of
 // "darb/v1", the kind and the canonical identity, separated by NUL bytes.

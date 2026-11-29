@@ -54,7 +54,8 @@ func TestCreateAccessKeyToAnAdministrator(t *testing.T) {
 	if f == nil || f.Entry != "arn:aws:iam::111122223333:user/ci" || f.Factors.Score != 567 || !f.Confirmed {
 		t.Fatalf("ci -> admin -> PII: %+v", f)
 	}
-	if len(f.Path) == 0 || f.Path[0] != "CAN_ESCALATE arn:aws:iam::111122223333:user/reports" {
+	// Item 21: after ci's own key (HOLDS_KEY), the new key of the admin.
+	if len(f.Path) < 2 || f.Path[1] != "CAN_ESCALATE arn:aws:iam::111122223333:user/reports" {
 		t.Errorf("the path starts with the new key of the admin: %v", f.Path)
 	}
 }

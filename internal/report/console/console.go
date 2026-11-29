@@ -177,6 +177,13 @@ func (p *printer) step(prefix string, s *schema.FixStep) {
 		p.printf("%s%s side, resolve: %s is unknown: %s (no change)\n", prefix, s.Side, s.Policy, s.Resolve)
 		return
 	}
+	indent := strings.Repeat(" ", len(prefix))
+	if s.Side == "credential" {
+		// Access keys (item 21): a manual step; the policy is the CLI to run.
+		p.printf("%scredential side, deactivate the access keys (cost %d): %s\n", prefix, s.Cost, s.Policy)
+		p.printf("%s  deactivating a key stops whatever uses it; check its last use first\n", indent)
+		return
+	}
 	if key, grant, ok := strings.Cut(s.Policy, "#grant/"); ok && !strings.Contains(grant, ", ") {
 		// A KMS grant (model.GrantDocMarker): it is revoked, not changed.
 		p.printf("%s%s side, %s: revoke the KMS grant %s on %s (cost %d)\n", prefix, s.Side, s.Kind, grant, key, s.Cost)
@@ -184,7 +191,7 @@ func (p *printer) step(prefix string, s *schema.FixStep) {
 		p.printf("%s%s side, %s: change %s (cost %d)\n", prefix, s.Side, s.Kind, s.Policy, s.Cost)
 	}
 	if s.Kind == "revoke" {
-		p.printf("%s  this removes an explicit grant; confirm it is not needed\n", strings.Repeat(" ", len(prefix)))
+		p.printf("%s  this removes an explicit grant; confirm it is not needed\n", indent)
 	}
 }
 

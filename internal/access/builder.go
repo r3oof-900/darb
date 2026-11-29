@@ -89,6 +89,7 @@ func Build(inv *model.Inventory, opts *Options) *Result {
 		minters: map[model.ID]bool{}, selfMinters: map[model.ID]eval.Verdict{}, rewritten: map[model.ID]*model.Principal{},
 	}
 	b.index()
+	b.accessKeys()
 	b.kubernetes()
 	b.exposures()
 	b.mappings()
@@ -191,7 +192,7 @@ func (b *builder) factFixes(e *graph.Edge, kind string) []graph.Fix {
 		if len(e.Evidence) > 0 {
 			label = e.Evidence[0]
 		}
-	case graph.RunsAs, graph.CanRead, graph.CanDecrypt, graph.CanReadPlaintext, graph.ExposedTo, graph.Protects:
+	case graph.RunsAs, graph.CanRead, graph.CanDecrypt, graph.CanReadPlaintext, graph.ExposedTo, graph.Protects, graph.HoldsKey:
 	}
 	fixes := defaultFixes(e, label, kind)
 	if e.Kind == graph.Assumes {

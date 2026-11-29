@@ -7,6 +7,7 @@
       "entry": "arn:aws:iam::111122223333:user/reports",
       "jewel": "arn:aws:s3:::acme-customer-pii",
       "path": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/reports",
         "CAN_READ_PLAINTEXT arn:aws:s3:::acme-customer-pii"
       ],
       "confirmed": true,
@@ -16,7 +17,9 @@
       "chokepoints": [
         "CAN_READ arn:aws:iam::111122223333:user/reports -> arn:aws:s3:::acme-customer-pii"
       ],
-      "alternative_fix": [],
+      "alternative_fix": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/reports#access-keys -> arn:aws:iam::111122223333:user/reports"
+      ],
       "defaults_used": [],
       "fix": [
         {
@@ -27,7 +30,14 @@
         }
       ],
       "other_side_fix": [],
-      "alternative_fix_detail": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "HOLDS_KEY arn:aws:iam::111122223333:user/reports#access-keys -> arn:aws:iam::111122223333:user/reports",
+          "side": "credential",
+          "fix_kind": "revoke",
+          "cost": 9
+        }
+      ],
       "status": "confirmed",
       "also_fixes": [],
       "uncuttable": [],

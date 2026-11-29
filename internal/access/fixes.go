@@ -61,7 +61,7 @@ func defaultFixes(e *graph.Edge, policy, kind string) []graph.Fix {
 		side = graph.SideNode
 	case graph.Assumes:
 		side = graph.SideTrust
-	case graph.CanRead, graph.CanDecrypt, graph.CanReadPlaintext, graph.ExposedTo, graph.Protects:
+	case graph.CanRead, graph.CanDecrypt, graph.CanReadPlaintext, graph.ExposedTo, graph.Protects, graph.HoldsKey:
 		return nil
 	}
 	return []graph.Fix{{Side: side, Kind: kind, Policy: policy, Cost: scoring.FixCost(e.Kind, e.Sub, side, kind)}}

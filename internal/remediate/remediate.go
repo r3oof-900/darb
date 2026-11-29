@@ -150,6 +150,10 @@ func ForEdge(in *Input, id graph.EdgeID, fx *graph.Fix) Change {
 		c.TODO = fmt.Sprintf("no generator for %s fixes yet (%s side: %s); change it by hand", e.Kind, fx.Side, fx.Policy)
 	case graph.MapsTo, graph.Protects:
 		c.TODO = fmt.Sprintf("no generator for %s fixes yet (%s side: %s); change it by hand", e.Kind, fx.Side, fx.Policy)
+	case graph.HoldsKey:
+		// Item 21: no file holds a key; darb shows the CLI and never runs it.
+		c.TODO = fx.Policy
+		c.Why = "the leaked key may be any active one: deactivating them stops whatever uses them, so check each key's last use first"
 	}
 	return c
 }

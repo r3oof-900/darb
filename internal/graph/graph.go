@@ -32,6 +32,7 @@ const (
 	MapsTo           Kind = "MAPS_TO"
 	ExposedTo        Kind = "EXPOSED_TO"
 	Protects         Kind = "PROTECTS"
+	HoldsKey         Kind = "HOLDS_KEY" // access keys -> their user or root (item 21): the entry, not a hop
 )
 
 // Confidence of an edge or path.
@@ -62,8 +63,7 @@ type Node struct {
 	Identity string
 }
 
-// Precondition gates an edge on a fact about the environment (NODE_ROLE:
-// IMDS reachable). State is True when known satisfied, Unknown otherwise.
+// Precondition gates an edge on a fact (NODE_ROLE: IMDS reachable); State: True known, else Unknown.
 type Precondition struct {
 	Reason string
 	State  model.Tri
@@ -71,7 +71,7 @@ type Precondition struct {
 
 // Fix is one way to remove an edge: a change on one side (the principal's
 // identity policy, the resource's policy, the role's trust, the workload,
-// RBAC, the mapping, the node group) and what it costs (SCORING.md §4).
+// RBAC, the mapping, the node group, the access keys) and its cost (SCORING.md §4).
 type Fix struct {
 	Side string // identity, resource, trust, workload, rbac, mapping, node
 	// Kind: FixNarrow (make a broad grant specific) or FixRevoke (remove an
@@ -141,14 +141,15 @@ const (
 
 // Fix sides.
 const (
-	SideIdentity = "identity"
-	SideResource = "resource"
-	SideTrust    = "trust"
-	SideWorkload = "workload"
-	SideRBAC     = "rbac"
-	SideMapping  = "mapping"
-	SideNode     = "node"
-	SideExposure = "exposure"
+	SideIdentity   = "identity"
+	SideResource   = "resource"
+	SideTrust      = "trust"
+	SideWorkload   = "workload"
+	SideRBAC       = "rbac"
+	SideMapping    = "mapping"
+	SideNode       = "node"
+	SideExposure   = "exposure"
+	SideCredential = "credential" // deactivate a principal's access keys (item 21)
 )
 
 // Edge is a typed, directed edge with its evaluator decision.
@@ -246,9 +247,8 @@ func (b *Builder) EachFrom(n NodeID, f func(*Edge)) {
 	}
 }
 
-// priceDetaches: one detach is one change for every edge its attachment
-// grants, priced at the dearest identity revoke among them (SCORING.md
-// §4.1: 3, or 4 when one is a CAN_ESCALATE).
+// priceDetaches: one detach is one change for every edge its attachment grants,
+// priced at the dearest identity revoke among them (SCORING.md §4.1: 3, or 4 for a CAN_ESCALATE).
 func priceDetaches(edges []Edge) {
 	price := map[string]int64{}
 	for i := range edges {

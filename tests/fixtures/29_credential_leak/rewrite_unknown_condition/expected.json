@@ -7,6 +7,7 @@
       "entry": "arn:aws:iam::111122223333:user/ci",
       "jewel": "arn:aws:s3:::acme-customer-pii",
       "path": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/ci",
         "CAN_ESCALATE arn:aws:iam::111122223333:user/ci",
         "CAN_READ_PLAINTEXT arn:aws:s3:::acme-customer-pii"
       ],
@@ -17,7 +18,9 @@
       "chokepoints": [
         "CAN_READ arn:aws:iam::111122223333:user/ci -> arn:aws:s3:::acme-customer-pii"
       ],
-      "alternative_fix": [],
+      "alternative_fix": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/ci#access-keys -> arn:aws:iam::111122223333:user/ci"
+      ],
       "defaults_used": [],
       "fix": [
         {
@@ -29,7 +32,14 @@
         }
       ],
       "other_side_fix": [],
-      "alternative_fix_detail": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "HOLDS_KEY arn:aws:iam::111122223333:user/ci#access-keys -> arn:aws:iam::111122223333:user/ci",
+          "side": "credential",
+          "fix_kind": "revoke",
+          "cost": 9
+        }
+      ],
       "status": "unconfirmed",
       "undecided": [
         "aws:PrincipalOrgID",

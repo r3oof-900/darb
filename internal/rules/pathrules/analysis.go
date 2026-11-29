@@ -128,8 +128,7 @@ func pathStatus(g *graph.Graph, path paths.Path) string {
 // the best of the strongest status; a less certain path that scores higher
 // is the worst_case_path.
 func build(in *rules.Input, p *paths.Pair, s *selection, jewels int) rules.Finding {
-	g := in.Graph
-	jewel := in.Jewels[p.Jewel]
+	g, jewel, entry := in.Graph, in.Jewels[p.Jewel], in.EntryNode(p.Entry)
 	class, by := jewel.Classification()
 	exposure := in.Entries[p.Entry].Exposure
 	score := func(path paths.Path) scoring.Factors {
@@ -137,16 +136,16 @@ func build(in *rules.Input, p *paths.Pair, s *selection, jewels int) rules.Findi
 	}
 	strongest, primary, pf, worst, wf := pick(g, s.paths, score)
 	f := rules.Finding{
-		Entry: g.Node(p.Entry).Identity, Jewel: g.Node(p.Jewel).Identity, JewelClassification: class, JewelClassifiedBy: by,
-		EntryID: g.Node(p.Entry).ID, JewelID: g.Node(p.Jewel).ID,
+		Entry: entry.Identity, Jewel: g.Node(p.Jewel).Identity, JewelClassification: class, JewelClassifiedBy: by,
+		EntryID: entry.ID, JewelID: g.Node(p.Jewel).ID,
 		PathEdges: primary, Paths: len(s.paths), Truncated: p.Truncated, Factors: wf, Confirmed: true,
-		Location: rules.SourceOf(in.Inventory, g.Node(p.Entry).ID), Rule: s.rule,
+		Location: rules.SourceOf(in.Inventory, entry.ID), Rule: s.rule,
 		AlsoFixes: []rules.FindingRef{}, Uncuttable: []rules.UncuttableEdge{},
 	}
 	if f.Location.IsZero() {
 		f.Location = *jewel.Source()
 	}
-	describePath(g, primary, &f, in.Entries[p.Entry])
+	describePath(g, primary, &f, new(in.Entries[p.Entry]))
 	if wf.Score > pf.Score && pathStatus(g, worst) != strongest {
 		for _, id := range worst {
 			f.WorstCasePath = append(f.WorstCasePath, graph.Label(g.Edge(id))+" "+g.Node(g.Edge(id).To).Identity)

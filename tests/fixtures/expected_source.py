@@ -1307,21 +1307,68 @@ ROOT_29 = f"arn:aws:iam::{ACCT}:root"
 KEY_29 = f"arn:aws:kms:us-east-1:{ACCT}:key/29292929-2929-2929-2929-292929292929"
 ABSENT_PII_29 = [{"rule": "DARB-PATH-002", "jewel": PII}]
 
+# Item 21 (the credential cut; written by hand before the engine changed).
+# A credential-leak entry is the principal's access keys, a node of its
+# own: HOLDS_KEY "<ARN>#access-keys" -> the principal starts every path
+# from it. Like EXPOSED_TO it is the entry's exposure (700), not a hop, so
+# no score changes. The finding still names, locates and fingerprints the
+# principal (entry and fingerprint unchanged). Its one side: credential,
+# revoke, 9 for a user (above MAPS_TO's 8 and every policy fix), 1 for the
+# root; a manual step whose CLI darb shows and never runs. A key cut loses
+# every tie with a cut of the same known cost, though it is the closest to
+# the entry (tie_nine). Consequences, variant by variant:
+#   - the path gains its first step, "HOLDS_KEY <principal>";
+#   - where the chosen cut is a policy fix and no cheaper cut shares no
+#     edge with it, the key is the alternative (9): leak_direct, the any-
+#     permission escalations (nothing after the node is cuttable), the
+#     unknown rewrites (resolve steps are not alternatives);
+#   - where an alternative of 3 or 4 existed, it stays (cheaper than 9);
+#   - root_key: no change after the root breaks the read, but the key comes
+#     before it: the cut is the root's key, 1; no alternative.
+def holds_key(principal):
+    # (Corrected after the first full run: the node's identity was first
+    # "access keys of <ARN>"; a space in an identity breaks every reader of
+    # "KIND from -> to", the HTML path view's test included. It is now
+    # "<ARN>#access-keys", as a KMS grant is "<key>#grant/<id>".)
+    return f"HOLDS_KEY {principal}#access-keys -> {principal}"
 
-def leak_direct(entry, *, also_fixes=None, status=None, undecided=None):
+
+def key_step(principal, cost=9, policy=None):
+    return step(holds_key(principal), "credential", "revoke", cost, policy)
+
+
+def key_policy(user, *endings):
+    # The manual step (internal/access/accesskeys.go): every active key in
+    # one step, masked to its last four characters; none known: list first.
+    name = user.rsplit("/", 1)[-1]
+    head = f"IAM user {user}: deactivate every active access key, then delete it once nothing uses it (manual; darb does not run it). "
+    if not endings:
+        return (head + f"Its keys are not in the input: list them first, aws iam list-access-keys --user-name {name}; "
+                f"then, for each active one, aws iam update-access-key --user-name {name} --access-key-id <id> --status Inactive")
+    return head + "; ".join(f"aws iam update-access-key --user-name {name} --access-key-id <the key ending {e}> --status Inactive"
+                            for e in endings)
+
+
+def leak_direct(entry, *, also_fixes=None, status=None, undecided=None, key=None):
     # reports reads the bucket with its own key: 630. Cut: its explicit
-    # read, revoke, identity, 3; no bucket policy, nothing else on the path.
+    # read, revoke, identity, 3; no bucket policy. Item 21: the alternative
+    # sharing no edge is the key (9), stated with its policy where key is.
     read = f"CAN_READ {entry} -> {PII}"
     confirmed = status in (None, "confirmed")
-    return path_finding("DARB-PATH-001", entry, PII, [f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [read],
+    return path_finding("DARB-PATH-001", entry, PII, [f"HOLDS_KEY {entry}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [read],
+                        [holds_key(entry)],
                         confirmed=confirmed, status=status, confidence="high" if confirmed else "low", undecided=undecided,
-                        fix=[step(read, "identity", "revoke", 3)], other_side=[], alternative_detail=[], also_fixes=also_fixes)
+                        fix=[step(read, "identity", "revoke", 3)], other_side=[],
+                        alternative_detail=[key_step(entry, policy=key)], also_fixes=also_fixes)
 
 
 def leak_escalation(via, target, cut, cut_step, alt=None, alt_step=None):
     # ci escalates (or moves) to target, which reads the bucket: 567.
-    return path_finding("DARB-PATH-002", CI, PII, [f"CAN_ESCALATE {target}", f"CAN_READ_PLAINTEXT {PII}"], 567, "high",
-                        [cut], [alt] if alt else [], fix=[cut_step], other_side=[], alternative_detail=[alt_step] if alt_step else [])
+    # Item 21: with no other alternative, ci's key is it (9).
+    if alt is None:
+        alt, alt_step = holds_key(CI), key_step(CI)
+    return path_finding("DARB-PATH-002", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_ESCALATE {target}", f"CAN_READ_PLAINTEXT {PII}"],
+                        567, "high", [cut], [alt], fix=[cut_step], other_side=[], alternative_detail=[alt_step])
 
 
 CREATE_KEY = f"CAN_ESCALATE[iam:create-access-key] {CI} -> {REPORTS}"
@@ -1341,8 +1388,37 @@ E["29_credential_leak/fixed"] = {"derived_from": "item 4 fixed: CreateAccessKey 
                                  "findings": [leak_direct(REPORTS)], "absent": ABSENT_PII_29}
 # two_keys: reports already has two keys (one inactive): CreateAccessKey
 # fails (the limit is two per user), so no edge.
+# Item 21: the key step names the one active key (AKIAEXAMPLEREPORTS01).
 E["29_credential_leak/two_keys"] = {"derived_from": "item 4: the target has two keys, one inactive",
-                                    "findings": [leak_direct(REPORTS)], "absent": ABSENT_PII_29}
+                                    "findings": [leak_direct(REPORTS, key=key_policy(REPORTS, "TS01"))], "absent": ABSENT_PII_29}
+# two_active_keys (item 21): reports has two active keys (...TS01 and
+# ...TS03): one step deactivates both, one cost (9): the leaked key may be
+# either. ci may CreateAccessKey on "*", but reports is at the limit of two
+# keys: no lateral move (as two_keys).
+E["29_credential_leak/two_active_keys"] = {"derived_from": "item 21: two active keys, one step",
+                                           "findings": [leak_direct(REPORTS, key=key_policy(REPORTS, "TS01", "TS03"))],
+                                           "absent": ABSENT_PII_29}
+# tie_nine (item 21): ci may iam:CreateAccessKey on r1, r2 and r3 (one
+# statement per ARN: explicit, revoke, identity, 4 each); none has a key
+# (not entries); each reads the bucket with an explicit inline grant
+# (revoke, identity, 3). PATH-002 ci -> PII through each, 567. The
+# cheapest policy cut: the three reads, 3 x 3 = 9 (each pair: min(4, 3) =
+# 3), as cheap as ci's key (9), which is closer to the entry. The tie goes
+# to the policy cut: a key cut loses every tie (deactivating a key stops
+# whatever uses it; a policy fix only what the path needs). The
+# alternative: the key (9 < the escalations, 12). The three paths score
+# the same (567, 3 edges); the primary is the first found, in the graph's
+# edge order, which follows node IDs (hashes), not names: through r3.
+# (Corrected after the first run: the derivation said r1, "the first of
+# the three" by name, without grounds; pick keeps the first of equals.)
+R_29 = [f"arn:aws:iam::{ACCT}:user/r{i}" for i in (1, 2, 3)]
+READS_R = [f"CAN_READ {r} -> {PII}" for r in R_29]
+E["29_credential_leak/tie_nine"] = {
+    "derived_from": "item 21: a policy cut of 9 ties with the key", "findings": [
+        path_finding("DARB-PATH-002", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_ESCALATE {R_29[2]}", f"CAN_READ_PLAINTEXT {PII}"],
+                     567, "high", READS_R, [holds_key(CI)], fix=[step(r, "identity", "revoke", 3) for r in READS_R],
+                     other_side=[], alternative_detail=[key_step(CI)])],
+    "absent": [{"rule": "DARB-PATH-001", "jewel": PII}]}
 # rewrite_both: ci may s3:PutBucketPolicy on the bucket and kms:PutKeyPolicy
 # on its key, and reads nothing itself. CAN_ESCALATE[rewrite-resource-policy]
 # ci -> "ci with the resource policies it can rewrite granting it" (identity
@@ -1359,7 +1435,7 @@ DEC_29 = f"CAN_DECRYPT[for {PII}] {CI} -> {KEY_29}"
 READ_29 = f"CAN_READ {CI} -> {PII}"
 E["29_credential_leak/rewrite_both"] = {
     "derived_from": "item 4: PutBucketPolicy and PutKeyPolicy on an SSE-KMS bucket", "findings": [
-        path_finding("DARB-PATH-002", CI, PII, [f"CAN_ESCALATE {CI}", f"CAN_READ_PLAINTEXT {PII}"], 567, "high",
+        path_finding("DARB-PATH-002", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_ESCALATE {CI}", f"CAN_READ_PLAINTEXT {PII}"], 567, "high",
                      [DEC_29], [READ_29], fix=[step(DEC_29, "resource", "narrow", 2)],
                      other_side=[step(DEC_29, "identity", "revoke", 4)],
                      alternative_detail=[step(READ_29, "identity", "revoke", 4)])]}
@@ -1433,10 +1509,17 @@ E["29_credential_leak/login_profile_mfa"] = {"derived_from": "item 4: the target
 # confidence high: 850, critical; and the root is a credential-leak entry.
 # The root reads the bucket (no bucket policy denies it): 630; no policy
 # restricts the root, so no change breaks the edge: no fix within
-# constraints (no chokepoints).
+# constraints (no chokepoints). Item 21: the root's key comes before the
+# root: the cut is deactivating it, credential, revoke, 1; nothing else is
+# cuttable, so no alternative. The step names the key without an ID (the
+# credential report has none; there is no ListAccessKeys for the root).
+ROOT_KEY_POLICY = ("the account root user: deactivate every active access key, then delete it once nothing uses it "
+                   "(manual; darb does not run it). aws iam update-access-key --access-key-id <the key> --status Inactive "
+                   "(signed in as the root user; the root should have no access key)")
 E["29_credential_leak/root_key"] = {"derived_from": "item 4: the root user has an active access key", "findings": [
     posture("DARB-POST-009", ROOT_29, 850, "critical"),
-    path_finding("DARB-PATH-001", ROOT_29, PII, [f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [])]}
+    path_finding("DARB-PATH-001", ROOT_29, PII, [f"HOLDS_KEY {ROOT_29}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
+                 [holds_key(ROOT_29)], fix=[key_step(ROOT_29, 1, ROOT_KEY_POLICY)], other_side=[], alternative_detail=[])]}
 # Unknown rewrites (review of item 4: UNKNOWN is never safe, so an unknown
 # Put* keeps its rewrite edge, UNKNOWN; dominance hides it when a direct
 # path holds). The bucket is SSE-S3.
@@ -1453,9 +1536,10 @@ E["29_credential_leak/root_key"] = {"derived_from": "item 4: the root user has a
 ASSUME_ORG = 'assume: {"aws:PrincipalOrgID": [...]} in darb.yaml'
 E["29_credential_leak/rewrite_unknown_condition"] = {
     "derived_from": "item 4 review: an unknown PutBucketPolicy and no direct path", "findings": [
-        path_finding("DARB-PATH-002", CI, PII, [f"CAN_ESCALATE {CI}", f"CAN_READ_PLAINTEXT {PII}"], 567, "high", [READ_29],
-                     confirmed=False, confidence="low", undecided=["aws:PrincipalOrgID", "s3:PutBucketPolicy"],
-                     fix=[step(READ_29, "identity", "resolve", 0, resolve=ASSUME_ORG)], other_side=[], alternative_detail=[])]}
+        path_finding("DARB-PATH-002", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_ESCALATE {CI}", f"CAN_READ_PLAINTEXT {PII}"], 567, "high",
+                     [READ_29], [holds_key(CI)], confirmed=False, confidence="low", undecided=["aws:PrincipalOrgID", "s3:PutBucketPolicy"],
+                     fix=[step(READ_29, "identity", "resolve", 0, resolve=ASSUME_ORG)], other_side=[],
+                     alternative_detail=[key_step(CI)])]}
 # rewrite_unknown_managed: ci's only policy is an AWS managed policy not in
 # the snapshot: an unknown document may grant anything, s3:GetObject
 # included, so a direct path holds: PATH-001, entry 700 x path factor 1000
@@ -1475,11 +1559,12 @@ E["29_credential_leak/rewrite_unknown_condition"] = {
 # shows; the engine was right.)
 E["29_credential_leak/rewrite_unknown_managed"] = {
     "derived_from": "item 4 review: an unknown managed policy, which may also grant the read itself", "findings": [
-        path_finding("DARB-PATH-001", CI, PII, [f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [MODIFY_29, READ_29],
-                     confirmed=False, confidence="low", undecided=["DarbExampleNotInSnapshot", "tools/refresh-managed-policies"],
+        path_finding("DARB-PATH-001", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [MODIFY_29, READ_29],
+                     [holds_key(CI)], confirmed=False, confidence="low",
+                     undecided=["DarbExampleNotInSnapshot", "tools/refresh-managed-policies"],
                      fix=[step(MODIFY_29, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies"),
                           step(READ_29, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies")],
-                     other_side=[], alternative_detail=[])],
+                     other_side=[], alternative_detail=[key_step(CI)])],
     "absent": ABSENT_PII_29}
 # rewrite_unknown_direct: the unknown PutBucketPolicy and an explicit
 # s3:GetObject: ci already reads the bucket (ALLOW), so rewriting adds
@@ -1487,8 +1572,9 @@ E["29_credential_leak/rewrite_unknown_managed"] = {
 # direct read; no PATH-002. Cut: the explicit read, revoke, 3.
 E["29_credential_leak/rewrite_unknown_direct"] = {
     "derived_from": "item 4 review: an unknown PutBucketPolicy beside a direct read", "findings": [
-        path_finding("DARB-PATH-001", CI, PII, [f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [READ_29],
-                     fix=[step(READ_29, "identity", "revoke", 3)], other_side=[], alternative_detail=[])],
+        path_finding("DARB-PATH-001", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [READ_29],
+                     [holds_key(CI)], fix=[step(READ_29, "identity", "revoke", 3)], other_side=[],
+                     alternative_detail=[key_step(CI)])],
     "absent": ABSENT_PII_29}
 # credential_unknown: no credential report and no ListAccessKeys in the
 # snapshot: reports is an entry at the worst case (700), its state unknown:
@@ -1496,7 +1582,8 @@ E["29_credential_leak/rewrite_unknown_direct"] = {
 # it, and a gap names the missing call.
 E["29_credential_leak/credential_unknown"] = {
     "derived_from": "item 4: a snapshot without access-key data", "findings": [
-        leak_direct(REPORTS, status="unconfirmed", undecided=["credential state", "iam:GetCredentialReport"])],
+        leak_direct(REPORTS, status="unconfirmed", undecided=["credential state", "iam:GetCredentialReport"],
+                    key=key_policy(REPORTS))],
     "gaps": [{"kind": "unresolved", "contains": ["iam:GetCredentialReport", "user/reports"]}]}
 
 # 30 - a service-account token Secret (item 15, after the live EKS test;
