@@ -15,8 +15,8 @@
       ],
       "confirmed": true,
       "confidence": "high",
-      "score": 235,
-      "severity": "low",
+      "score": 450,
+      "severity": "high",
       "chokepoints": [
         "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii"
       ],

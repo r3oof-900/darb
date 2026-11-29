@@ -165,6 +165,9 @@ func (b *builder) escalate(from model.ID, g *model.RBACGrant, x escalation) {
 	identity := b.g.NodeOf(b.node(from)).Identity
 	to := model.NewID(model.KindK8sRBACEscalated, identity+"|"+x.sub+"|"+scope)
 	b.g.Node(to, model.KindK8sRBACEscalated, identity)
+	if scope == "cluster" {
+		b.g.SetAdmin(to, identity) // an admin of the cluster (item 26); of one namespace, not
+	}
 	d := &eval.Decision{Verdict: eval.Allow}
 	if x.unknown != "" {
 		d.Verdict = eval.Unknown

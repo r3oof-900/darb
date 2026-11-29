@@ -89,6 +89,26 @@ def step(edge, side, kind, cost, policy=None, resolve=None):
             **({"resolve": resolve} if resolve else {})}
 
 
+# Item 26 (approved, option c; SCORING.md 1.5): a path that takes over an
+# administrator - it passes through one, or reads one's credential (the
+# legacy token of a cluster-admin service account) - scores at least 450,
+# high: max(formula, 450). An administrator is an unrestricted "any
+# permission" node or the account root; a real role or user whose
+# identity policies allow "*" on "*" with no Deny statement and no
+# permissions boundary (AdministratorAccess alone); a Kubernetes subject
+# bound to every verb on every resource cluster-wide (cluster-admin), or
+# one that escalated to that cluster-wide. An admin of one namespace is
+# not one. Whatever the status (the severity is the worst case); never a
+# posture rule; the formula's factors (impact, classification) stay.
+ADMIN_FLOOR = 450
+
+
+def floored(f):
+    if f["score"] >= ADMIN_FLOOR:
+        return f
+    return {**f, "score": ADMIN_FLOOR, "severity": "high"}
+
+
 ADMIN_ACCESS = "arn:aws:iam::aws:policy/AdministratorAccess"
 # An AWS managed policy ARN that is not in the vendored snapshot (a test
 # guards that), standing for one AWS published after the snapshot was taken.
@@ -1014,15 +1034,20 @@ def app_direct(confirmed):
 
 OPS_EDGE = f"ASSUMES {APP_ROLE} -> {OPS_ROLE}"
 OPS_ESCALATE = f"CAN_ESCALATE[iam:modify-policy] {OPS_ROLE} -> {OPS_ROLE}"
+# Item 26: exit 1, no longer 3: the floored PATH-002 is high, at --fail-on
+# (findings at or above it outrank incomplete coverage, DESIGN.md 11).
+# (Corrected after the first run: the draft kept exit 3.)
 E["22_direct_and_escalation/vulnerable"] = {
-    "derived_from": "Phase 6 review: a pair with a direct finding and an escalation finding", "exit_code": 3,
+    "derived_from": "Phase 6 review: a pair with a direct finding and an escalation finding", "exit_code": 1,
     "distinct_fingerprints": True, "findings": [
         app_direct(False),
-        path_finding("DARB-PATH-002", APP, PII,
-                     [f"RUNS_AS {SA_APP}", f"ASSUMES {APP_ROLE}", f"ASSUMES {OPS_ROLE}", f"CAN_ESCALATE {OPS_ROLE}", f"CAN_READ_PLAINTEXT {PII}"],
-                     235, "low", [OPS_ESCALATE], [f"ASSUMES {SA_APP} -> {APP_ROLE}"], defaults=IRSA_DEFAULTS,
-                     fix=[step(OPS_ESCALATE, "identity", "revoke", 4)], other_side=[],
-                     alternative_detail=[step(f"ASSUMES {SA_APP} -> {APP_ROLE}", "trust", "revoke", 7)]),
+        # Item 26: CAN_ESCALATE into role/ops with any permission (no
+        # boundary): an administrator: 235 -> 450, high.
+        floored(path_finding("DARB-PATH-002", APP, PII,
+                             [f"RUNS_AS {SA_APP}", f"ASSUMES {APP_ROLE}", f"ASSUMES {OPS_ROLE}", f"CAN_ESCALATE {OPS_ROLE}", f"CAN_READ_PLAINTEXT {PII}"],
+                             235, "low", [OPS_ESCALATE], [f"ASSUMES {SA_APP} -> {APP_ROLE}"], defaults=IRSA_DEFAULTS,
+                             fix=[step(OPS_ESCALATE, "identity", "revoke", 4)], other_side=[],
+                             alternative_detail=[step(f"ASSUMES {SA_APP} -> {APP_ROLE}", "trust", "revoke", 7)])),
         rotation_off(PII_KEY), no_default_deny(NS_APPS_22)]}
 E["22_direct_and_escalation/fixed"] = {
     "derived_from": "Phase 6 review, fixed: role/ops can no longer rewrite its own policy", "exit_code": 3, "findings": [
@@ -1413,6 +1438,37 @@ E["29_credential_leak/vulnerable"] = {
         leak_escalation("create-access-key", REPORTS, CREATE_KEY, step(CREATE_KEY, "identity", "narrow", 2),
                         READ_REPORTS, step(READ_REPORTS, "identity", "revoke", 3)),
         leak_direct(REPORTS, also_fixes=[{"rule": "DARB-PATH-002", "entry": CI, "jewel": PII}])]}
+# admin_user (item 26): a real administrator. ci may iam:CreateAccessKey on
+# "*"; break-glass holds AdministratorAccess alone (no Deny, no boundary)
+# and no active key, so it is no entry; the bucket is tagged Confidential.
+# ci mints a key for break-glass: HOLDS_KEY (not a hop), CAN_ESCALATE
+# break-glass, CAN_READ_PLAINTEXT: 2 counted edges (900); 700 x 900 = 630;
+# x confidential 700 = 441, medium; the path takes over break-glass: 450,
+# high. Cut: break-glass may rewrite its own policies, so nothing after it
+# holds (scenario 6): the hop into it, ci's CreateAccessKey on "*", broad:
+# narrow, identity, 2. The alternative sharing no edge: detach
+# AdministratorAccess, AWS owned, one change breaking the read and the
+# self-escalation, priced at the dearest revoke (4), as scenario 6; ci's
+# key (9) is dearer. DARB-POST-008 on break-glass (every action on every
+# resource), reached through ci: 600, high.
+# (Corrected after the first run: the detach also breaks break-glass's own
+# iam:CreateAccessKey and iam:CreateLoginProfile on ci, which lead back to
+# break-glass through ci's CreateAccessKey: the cut must break that cycle
+# too, so the alternative names four edges, one change, 4.)
+BREAK_GLASS = "arn:aws:iam::111122223333:user/break-glass"
+CREATE_KEY_BG = f"CAN_ESCALATE[iam:create-access-key] {CI} -> {BREAK_GLASS}"
+READ_BG = f"CAN_READ {BREAK_GLASS} -> {PII}"
+ESCALATE_BG = f"CAN_ESCALATE[iam:modify-policy] {BREAK_GLASS} -> {BREAK_GLASS}"
+BG_KEY_CI = f"CAN_ESCALATE[iam:create-access-key] {BREAK_GLASS} -> {CI}"
+BG_LOGIN_CI = f"CAN_ESCALATE[iam:login-profile] {BREAK_GLASS} -> {CI}"
+E["29_credential_leak/admin_user"] = {
+    "derived_from": "item 26: CreateAccessKey to a user with AdministratorAccess", "findings": [
+        floored(path_finding("DARB-PATH-002", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_ESCALATE {BREAK_GLASS}", f"CAN_READ_PLAINTEXT {PII}"],
+                             441, "medium", [CREATE_KEY_BG], [BG_KEY_CI, BG_LOGIN_CI, ESCALATE_BG, READ_BG],
+                             fix=[step(CREATE_KEY_BG, "identity", "narrow", 2)], other_side=[],
+                             alternative_detail=[step(e, "identity", "revoke", 4, ADMIN_ACCESS)
+                                                 for e in [BG_KEY_CI, BG_LOGIN_CI, ESCALATE_BG, READ_BG]])),
+        broad_grant(BREAK_GLASS)]}
 # fixed: CreateAccessKey only on ci's own ARN: no lateral move.
 E["29_credential_leak/fixed"] = {"derived_from": "item 4 fixed: CreateAccessKey on the user itself",
                                  "findings": [leak_direct(REPORTS)], "absent": ABSENT_PII_29}
@@ -1670,10 +1726,11 @@ def token_read(score, severity, *, confidence="high", also_fixes=None):
 
 
 def token_to_pii(confidence="high"):
+    # Item 26: through scanner, bound to cluster-admin: 233 -> 450, high.
     cut, alt = decrypt_cut(ROLE, PII_KEY, PII)
-    return path_finding("DARB-PATH-002", RUNNER, PII, PII_PATH_30, 233, "low", cut, alt, confidence=confidence,
-                        defaults=PII_DEFAULTS_30, also_fixes=[{"rule": "DARB-PATH-001", "entry": API, "jewel": PII}],
-                        **pii_decrypt_fixes(cut, alt))
+    return floored(path_finding("DARB-PATH-002", RUNNER, PII, PII_PATH_30, 233, "low", cut, alt, confidence=confidence,
+                                defaults=PII_DEFAULTS_30, also_fixes=[{"rule": "DARB-PATH-001", "entry": API, "jewel": PII}],
+                                **pii_decrypt_fixes(cut, alt)))
 
 
 def api_to_pii(also_fixes=None):
@@ -1683,7 +1740,9 @@ def api_to_pii(also_fixes=None):
 
 
 POSTURE_30 = [posture("DARB-POST-004", RUNNER, 350, "medium", [AUTOMOUNT_DEFAULT]), no_default_deny(NS_CI), no_default_deny(NS_PAYMENTS)]
-BOTH_30 = [token_read(360, "medium", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}]), token_to_pii(),
+# Item 26: reading the legacy token of scanner (cluster-admin) takes it
+# over: 360 -> 450, high, wherever scanner is cluster-admin (not in fixed).
+BOTH_30 = [floored(token_read(360, "medium", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])), token_to_pii(),
            api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])]
 E["30_sa_token_secret/vulnerable"] = {"derived_from": "item 15: a cluster-admin token Secret read through RBAC",
                                       "findings": BOTH_30 + POSTURE_30}
@@ -1700,7 +1759,7 @@ E["30_sa_token_secret/group_grant"] = {"derived_from": "item 15: the privilege t
 # inferred), and a note names it.
 E["30_sa_token_secret/annotation_only"] = {
     "derived_from": "item 15: a token recognised by its annotation alone", "findings": [
-        token_read(360, "medium", confidence="medium", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}]),
+        floored(token_read(360, "medium", confidence="medium", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])),
         token_to_pii(confidence="medium"), api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])] + POSTURE_30,
     "notes": [{"subject": "Service account tokens by annotation", "contains": [TOKEN_30]}]}
 # fixed: scanner is bound to a read-only role (view: get, list, watch
@@ -1725,9 +1784,14 @@ E["30_sa_token_secret/other_namespace"] = {"derived_from": "item 15: get secrets
 # so it counts in blast radius (1100): runner -> token: 360 x (400 x 1100 =
 # 440) = 158, low. The PII path does not depend on the classification:
 # 233, low, as in the vulnerable variant.
+# Item 26 (approved): the floor applies to both, since it is about taking
+# over scanner, not about the data's value: the token stays internal, its
+# impact 440, and the score is 450 with the evidence "severity floor: this
+# path takes over <scanner>; the explicit classification internal was
+# kept".
 E["30_sa_token_secret/explicit_internal"] = {
     "derived_from": "item 15: an explicit classification wins over the heuristic", "findings": [
-        token_read(158, "low", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}]), token_to_pii(),
+        floored(token_read(158, "low", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])), token_to_pii(),
         api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])] + POSTURE_30,
     "notes": [{"subject": "Classification kept over the sa-token heuristic", "contains": [TOKEN_30, "heuristic:sa-token", "secret"]}]}
 
@@ -1752,15 +1816,16 @@ E["30_sa_token_secret/explicit_internal"] = {
 DB_30 = f"k8s:{PROD}/payments/Secret/db"
 E["30_sa_token_secret/secret_through_token"] = {
     "derived_from": "review of #10: a tie between deleting the legacy Secret and the RBAC read", "findings": [
-        token_read(360, "medium", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII},
-                                              {"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": DB_30}]),
+        floored(token_read(360, "medium", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII},
+                                                      {"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": DB_30}])),
         token_to_pii(), api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}]),
-        path_finding("DARB-PATH-002", RUNNER, DB_30, [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}",
-                                                     f"CAN_ESCALATE {SA_SCANNER}", f"CAN_READ_PLAINTEXT {DB_30}"],
-                     291, "medium", [MOUNT_30], [READ_TOKEN_30], defaults=[AUTOMOUNT_DEFAULT],
-                     fix=[step(MOUNT_30, "workload", "revoke", 5)], other_side=[],
-                     alternative_detail=[step(READ_TOKEN_30, "rbac", "revoke", 5)],
-                     also_fixes=[{"rule": "DARB-PATH-001", "entry": RUNNER, "jewel": TOKEN_30}])] + POSTURE_30}
+        # Item 26: through scanner (cluster-admin): 291 -> 450, high.
+        floored(path_finding("DARB-PATH-002", RUNNER, DB_30, [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}",
+                                                             f"CAN_ESCALATE {SA_SCANNER}", f"CAN_READ_PLAINTEXT {DB_30}"],
+                             291, "medium", [MOUNT_30], [READ_TOKEN_30], defaults=[AUTOMOUNT_DEFAULT],
+                             fix=[step(MOUNT_30, "workload", "revoke", 5)], other_side=[],
+                             alternative_detail=[step(READ_TOKEN_30, "rbac", "revoke", 5)],
+                             also_fixes=[{"rule": "DARB-PATH-001", "entry": RUNNER, "jewel": TOKEN_30}]))] + POSTURE_30}
 
 # 31 - RBAC bind and escalate (item 22; written by hand before the engine
 # changed). The cluster of scenario 30 without kube-system: ci/runner (not
@@ -1796,17 +1861,23 @@ RUNNER_ADMIN_PATH = [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_ESCALATE {SA_RUNNE
                      f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {PII}"]
 
 
-def runner_admin_to_pii(confirmed=True, undecided=None):
+def runner_admin_to_pii(confirmed=True, undecided=None, cluster=True, path=None, score=235, severity="low"):
+    # Item 26: runner escalated to an admin of the cluster takes it over:
+    # 235 -> 450, high, whatever the status (bind_named, unconfirmed, too).
+    # An admin of one namespace (namespace_bind) is not an administrator:
+    # 235, low, unchanged.
     cut, alt = decrypt_cut(ROLE, PII_KEY, PII)
-    return path_finding("DARB-PATH-002", RUNNER, PII, RUNNER_ADMIN_PATH, 235, "low", cut, alt,
-                        confirmed=confirmed, confidence="high" if confirmed else "low", undecided=undecided,
-                        defaults=PII_DEFAULTS_30, also_fixes=[{"rule": "DARB-PATH-001", "entry": API, "jewel": PII}],
-                        **pii_decrypt_fixes(cut, alt))
+    f = path_finding("DARB-PATH-002", RUNNER, PII, path or RUNNER_ADMIN_PATH, score, severity, cut, alt,
+                     confirmed=confirmed, confidence="high" if confirmed else "low", undecided=undecided,
+                     defaults=PII_DEFAULTS_30, also_fixes=[{"rule": "DARB-PATH-001", "entry": API, "jewel": PII}],
+                     **pii_decrypt_fixes(cut, alt))
+    return floored(f) if cluster else f
 
 
 POSTURE_31 = [posture("DARB-POST-004", RUNNER, 350, "medium", [AUTOMOUNT_DEFAULT]), no_default_deny(NS_CI), no_default_deny(NS_PAYMENTS)]
 API_ALSO_31 = api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])
 ESCALATES_31 = [runner_admin_to_pii(), API_ALSO_31] + POSTURE_31
+NAMESPACE_ADMIN_31 = [runner_admin_to_pii(cluster=False), API_ALSO_31] + POSTURE_31
 NO_ESCALATION_31 = {"findings": [api_to_pii()] + POSTURE_31, "absent": [{"rule": "DARB-PATH-002", "jewel": PII}]}
 # vulnerable: ClusterRole rbac-binder (bind on clusterroles, create on
 # clusterrolebindings), bound to runner by a ClusterRoleBinding.
@@ -1820,7 +1891,22 @@ E["31_rbac_bind_escalate/fixed"] = {"derived_from": "item 22 fixed: bind limited
 # RoleBinding to a ClusterRole grants it in that namespace): an admin of
 # payments, which creates pods as payments/api: the same path and score.
 E["31_rbac_bind_escalate/namespace_bind"] = {"derived_from": "item 22: bind in the namespace of the target account",
-                                             "findings": ESCALATES_31}
+                                             "findings": NAMESPACE_ADMIN_31}
+# namespace_to_admin (item 26): the same RoleBinding, in kube-system, where
+# scanner is bound to cluster-admin (a ClusterRoleBinding; no workload, no
+# token Secret). runner becomes an admin of kube-system only (no floor
+# there), creates a pod as scanner (CAN_ESCALATE[rbac]), and scanner, an
+# administrator, creates one as payments/api: RUNS_AS[k8s-token],
+# CAN_ESCALATE runner (admin of kube-system), CAN_ESCALATE scanner,
+# CAN_ESCALATE payments/api, ASSUMES, CAN_READ_PLAINTEXT: 6 edges (590);
+# 400 x 590 = 236; x pii 900 = 212, low; the path passes scanner: 450,
+# high. Cut and posture as namespace_bind (kube-system runs no workload:
+# no POST-007 there).
+E["31_rbac_bind_escalate/namespace_to_admin"] = {
+    "derived_from": "item 26: a namespace admin whose path reaches a cluster-admin",
+    "findings": [runner_admin_to_pii(path=[f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_ESCALATE {SA_RUNNER}", f"CAN_ESCALATE {SA_SCANNER}",
+                                          f"CAN_ESCALATE {SA_API}", f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {PII}"],
+                                    score=212, severity="low"), API_ALSO_31] + POSTURE_31}
 # other_namespace: the same RoleBinding in tools, where no service account
 # lives: an admin of tools reaches nothing.
 E["31_rbac_bind_escalate/other_namespace"] = {"derived_from": "item 22: bind in another namespace", **NO_ESCALATION_31}
@@ -2063,11 +2149,13 @@ ESCALATE_34 = f"CAN_ESCALATE[rbac-escalate] {SA_RUNNER} -> {SA_RUNNER}"
 E["34_shortest_paths/k8s_escalate"] = {
     "derived_from": "item 32: an escalated subject reads the token in 3 edges, past 100 longer paths",
     "findings": [
-        path_finding("DARB-PATH-002", RUNNER, TOKEN_30,
-                     [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_ESCALATE {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}"],
-                     324, "medium", [MOUNT_30], [ESCALATE_34], defaults=[AUTOMOUNT_DEFAULT],
-                     fix=[step(MOUNT_30, "workload", "revoke", 5)], other_side=[],
-                     alternative_detail=[step(ESCALATE_34, "rbac", "revoke", 5)]),
+        # Item 26: runner escalated to an admin of the cluster (and the
+        # token is a cluster-admin's): 324 -> 450, high.
+        floored(path_finding("DARB-PATH-002", RUNNER, TOKEN_30,
+                             [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_ESCALATE {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}"],
+                             324, "medium", [MOUNT_30], [ESCALATE_34], defaults=[AUTOMOUNT_DEFAULT],
+                             fix=[step(MOUNT_30, "workload", "revoke", 5)], other_side=[],
+                             alternative_detail=[step(ESCALATE_34, "rbac", "revoke", 5)])),
         posture("DARB-POST-004", RUNNER, 350, "medium", [AUTOMOUNT_DEFAULT]), no_default_deny(NS_CI)],
     "gaps": [{"kind": "paths-truncated", "contains": ["stopped at 100 paths or 10 edges", "paths.max_per_pair"]}]}
 

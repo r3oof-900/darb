@@ -27,6 +27,34 @@ type Factors struct {
 	Impact         int    `json:"impact"`
 	Score          int    `json:"score"`
 	Severity       string `json:"severity"`
+	// Floor (item 26): the administrator whose takeover raised the score to
+	// AdminFloor ("" when the formula stands); the finding's evidence
+	// names it, the report's factors do not.
+	Floor string `json:"-"`
+}
+
+// AdminFloor is the least score of a path that takes over an
+// administrator (SCORING.md 1.5): high. An entry inside the cluster weighs
+// 400, so no formula could make such a takeover high.
+const AdminFloor = 450
+
+// TakesOver names the administrator a path takes over: one it passes
+// through, or one whose credential it reads (a node on the path that
+// CAN_ESCALATE[sa-token] leads from to an administrator: the legacy token
+// of a cluster-admin service account); "" when none.
+func TakesOver(g *graph.Graph, path []graph.EdgeID) string {
+	for _, id := range path {
+		to := g.Edge(id).To
+		if a := g.Node(to).Admin; a != "" {
+			return a
+		}
+		for _, out := range g.Out(to) {
+			if e := g.Edge(out); e.Kind == graph.CanEscalate && e.Sub == "sa-token" && g.Node(e.To).Admin != "" {
+				return g.Node(e.To).Admin
+			}
+		}
+	}
+	return ""
 }
 
 // Hops is 1000 for one edge, then x 900 per extra edge.
@@ -148,6 +176,9 @@ func Path(g *graph.Graph, path []graph.EdgeID, exposure, classification, jewelsF
 	f.BlastRadius = BlastRadius(jewelsFromEntry)
 	f.Impact = min(1000, Mul(f.Classification, f.BlastRadius))
 	f.Score = Mul(f.Likelihood, f.Impact)
+	if who := TakesOver(g, path); who != "" && f.Score < AdminFloor {
+		f.Score, f.Floor = AdminFloor, who // max(formula, 450): never lowers a score
+	}
 	f.Severity = Severity(f.Score)
 	return f
 }
