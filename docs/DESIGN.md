@@ -488,6 +488,16 @@ endpoint that is not on the runner.
 - **Owned objects:** those a workload controller owns are skipped, since the
   owner's template is analysed, as in a manifest scan. Objects owned by any
   other controller (a custom resource, for example) are kept.
+  A manifest scan (item 17) attributes an object to its controller owner
+  (`metadata.ownerReferences` with `controller: true`, kind `Deployment`,
+  `ReplicaSet`, `StatefulSet`, `DaemonSet`, `Job` or `CronJob`) when that
+  owner is in the same cluster's input: same namespace, kind and name, and
+  the same UID when both state one. Ownership is transitive: a Pod of a
+  ReplicaSet of a Deployment is the Deployment, the top owner in the
+  input, and is no entry of its own. A Pod with no owner, whose owner is not
+  in the input, is not a workload controller, or only ties garbage
+  collection (`controller` unset), stays a workload of its own (scenario
+  36, `TestOwnedObjectsAreAttributedToTheirTopOwner`).
 
 Connections:
 

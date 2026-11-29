@@ -139,6 +139,16 @@ these.
   service-linked role (path `/aws-service-role/`): IAM refuses those changes
   (`UnmodifiableEntity`). Paths that went through one are gone.
 
+### Owned Kubernetes objects (item 17)
+
+- A manifest scan attributes a ReplicaSet, Pod or Job to its controller
+  owner when that owner is in the input, as a live scan already did: a
+  `kubectl get -o yaml` export of a Deployment, its ReplicaSet and its
+  Pods gives one entry, the Deployment. Before, each was an entry, so
+  `DARB-PATH-*` and `DARB-POST-004` findings were duplicated for the
+  ReplicaSet and every Pod. A Pod with no owner, or whose owner is not in
+  the input, is still an entry.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,
