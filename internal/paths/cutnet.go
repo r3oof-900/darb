@@ -163,7 +163,7 @@ func (w *network) unit(id graph.EdgeID, esc bool, to pstate) *unit {
 		end := w.node()
 		var arcs, groups []int
 		if way.HasKnown {
-			arcs = append(arcs, w.arc(cur, end, way.Known*scale))
+			arcs = append(arcs, w.arc(cur, end, way.Known*scale+w.tieLoss(&way)))
 		}
 		for range way.Resolve {
 			arcs = append(arcs, w.arc(cur, end, 1))
@@ -179,6 +179,17 @@ func (w *network) unit(id graph.EdgeID, esc bool, to pstate) *unit {
 	}
 	w.arc(cur, w.state(to), Uncuttable)
 	return u
+}
+
+// tieLoss: a key cut (HOLDS_KEY) loses every tie with a cut of the same
+// known cost, though it is the closest to the entry: deactivating a key
+// stops whatever uses it, a policy fix only what the path needs (item 21).
+// Half a unit: more than any count of resolve steps (1 each) a cut has.
+func (w *network) tieLoss(x *Way) int64 {
+	if w.g.Edge(x.Edge).Kind == graph.HoldsKey {
+		return scale / 2
+	}
+	return 0
 }
 
 // rank: CAN_DECRYPT ways first among equals.

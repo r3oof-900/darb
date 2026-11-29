@@ -688,7 +688,11 @@ creation dates (the report has none); `iam:GetAccessKeyLastUsed` only when the
 report could not be read. An inactive key, or none, is no entry. A user whose
 keys are not in the input (a snapshot without these files) is an entry too, at
 700, **unconfirmed** with its score unchanged; `undecided` names the missing
-calls and a gap names the user. A user's policies are its inline and managed
+calls and a gap names the user. *Item 21:* the entry node is the principal's
+access keys (`aws:iam:access-keys`, identity `<ARN>#access-keys`), and `HOLDS_KEY`
+leads to the principal, so deactivating the keys is a cut like any other
+(SCORING.md §4.1: 9 for a user, 1 for the root, losing every tie). The
+finding names, locates and fingerprints the principal, as before. A user's policies are its inline and managed
 policies, its groups' policies and its permissions boundary. The evidence of
 every finding from such an entry names each active key, its ID masked to the
 last four characters, its creation and last use, and the report's time; it
@@ -1134,7 +1138,8 @@ compute-create, `CreatePolicyVersion`, `Attach/PutRolePolicy`,
 `UpdateAssumeRolePolicy`, `sts:AssumeRole` on `*`, K8s `create pods`/`pods/exec`/
 `impersonate`/`bind`/`escalate`), `CAN_READ`, `CAN_DECRYPT`, `PROTECTS`,
 `EXPOSED_TO`, plus `MAPS_TO` (IAM principal → K8s user/group via `aws-auth` or
-access entries).
+access entries), and `HOLDS_KEY` (a user's or the root's access keys → the
+principal: the entry of a credential-leak path, not a hop; item 21, §5).
 
 **Escalation (Phase 6 review).** `CAN_ESCALATE` means obtaining **another**
 identity: creating a pod as another service account, `pods/exec` into
@@ -1620,6 +1625,7 @@ For each cut edge the chosen side (SCORING.md §4) gives one change, a list of
 | `ASSUMES` (role chain), identity / trust | add `Deny sts:AssumeRole` on the role / for the principal | remove the role / principal values |
 | `NODE_ROLE` | IMDSv2 required, hop limit 1 (launch template `metadata_options`) | endpoint off; or remove `hostNetwork` |
 | `EXPOSED_TO` | — | the Service becomes `ClusterIP` |
+| `HOLDS_KEY` (credential) | — | no edit: a manual step, `aws iam update-access-key ... --status Inactive` for every active key (masked), shown and never run; `list-access-keys` first when the keys are not in the input (item 21) |
 
 A narrow fix adds an explicit `Deny` scoped to exactly the cut edge (the
 action, the target, the principal): the legitimate scope of a broad grant is

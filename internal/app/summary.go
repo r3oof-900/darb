@@ -84,9 +84,7 @@ func Summary(l *Loaded) ([]byte, error) {
 	s["mappings"] = mapSlice(inv.Mappings, func(m *model.IdentityMapping) any {
 		return map[string]any{"cluster": m.Cluster, "principal": m.PrincipalARN, "username": m.Username, "groups": m.Groups, "source": loc(&m.Source)}
 	})
-	s["entry_points"] = mapSlice(ptrs(l.EntryPoints), func(e *classify.EntryPoint) any {
-		return map[string]any{"workload": names[e.Workload], "reason": e.Reason, "public": e.Public.String()}
-	})
+	s["entry_points"] = mapSlice(ptrs(l.EntryPoints), func(e *classify.EntryPoint) any { return entrySummary(e, names) })
 	s["gaps"] = mapSlice(l.Gaps, func(g coverage.Gap) any { return g })
 	out, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
@@ -189,4 +187,14 @@ func kubernetesSummary(s map[string]any, inv *model.Inventory, names map[model.I
 			"oidc_issuer": c.OIDCIssuer, "source": loc(&c.Source),
 		}
 	})
+}
+
+// entrySummary names an entry; a credential-leak entry by its principal
+// (item 21: its access keys are a node of their own).
+func entrySummary(e *classify.EntryPoint, names map[model.ID]string) any {
+	who := e.Workload
+	if e.Principal != "" {
+		who = e.Principal
+	}
+	return map[string]any{"workload": names[who], "reason": e.Reason, "public": e.Public.String()}
 }

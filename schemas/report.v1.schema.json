@@ -92,7 +92,7 @@
       "required": ["edge", "side", "fix_kind", "policy", "cost"],
       "properties": {
         "edge": {"type": "string"},
-        "side": {"enum": ["identity", "resource", "trust", "workload", "rbac", "mapping", "node", "exposure"]},
+        "side": {"enum": ["identity", "resource", "trust", "workload", "rbac", "mapping", "node", "exposure", "credential"]},
         "fix_kind": {"description": "narrow: make a broad grant specific; revoke: remove an explicit grant or detach an AWS managed policy (confirm it is not needed); resolve: decide an unknown grant first (cost 0, no patch).", "enum": ["narrow", "revoke", "resolve"]},
         "policy": {"type": "string"},
         "cost": {"description": "0 only for a resolve step.", "type": "integer", "minimum": 0},

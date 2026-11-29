@@ -80,6 +80,10 @@ type Entry struct {
 	// Evidence: what makes it an entry (its keys), added to every finding
 	// from it; never part of the score.
 	Evidence []string
+	// Principal: a credential-leak entry's IAM user or root; the entry node
+	// is its access keys (item 21). Findings name, locate and fingerprint
+	// the principal, so suppressions and baselines from before item 21 hold.
+	Principal model.ID
 }
 
 // Input is what every rule sees. Rules are pure functions of it.
@@ -92,6 +96,17 @@ type Input struct {
 	Partition string
 	// Cuts prices the cut of each path finding (paths.CutFor).
 	Cuts *paths.Options
+}
+
+// EntryNode is the node a finding from entry n names: its principal for a
+// credential-leak entry, n itself otherwise.
+func (in *Input) EntryNode(n graph.NodeID) *graph.Node {
+	if p := in.Entries[n].Principal; p != "" {
+		if pn, ok := in.Graph.Lookup(p); ok {
+			return in.Graph.Node(pn)
+		}
+	}
+	return in.Graph.Node(n)
 }
 
 // Finding is one result of one rule.

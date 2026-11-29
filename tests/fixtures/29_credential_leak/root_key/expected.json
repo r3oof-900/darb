@@ -15,21 +15,33 @@
       "entry": "arn:aws:iam::111122223333:root",
       "jewel": "arn:aws:s3:::acme-customer-pii",
       "path": [
+        "HOLDS_KEY arn:aws:iam::111122223333:root",
         "CAN_READ_PLAINTEXT arn:aws:s3:::acme-customer-pii"
       ],
       "confirmed": true,
       "confidence": "high",
       "score": 630,
       "severity": "high",
-      "chokepoints": [],
+      "chokepoints": [
+        "HOLDS_KEY arn:aws:iam::111122223333:root#access-keys -> arn:aws:iam::111122223333:root"
+      ],
       "alternative_fix": [],
       "defaults_used": [],
-      "fix": [],
+      "fix": [
+        {
+          "edge": "HOLDS_KEY arn:aws:iam::111122223333:root#access-keys -> arn:aws:iam::111122223333:root",
+          "side": "credential",
+          "fix_kind": "revoke",
+          "cost": 1,
+          "policy": "the account root user: deactivate every active access key, then delete it once nothing uses it (manual; darb does not run it). aws iam update-access-key --access-key-id <the key> --status Inactive (signed in as the root user; the root should have no access key)"
+        }
+      ],
       "other_side_fix": [],
       "alternative_fix_detail": [],
       "status": "confirmed",
       "also_fixes": [],
       "uncuttable": [],
+      "remediation_status": "complete",
       "fingerprint": "327991d9ce7f877aa1ba7f533f23f1e278ba78910b5e2f0c35c88eff14e5b23c"
     }
   ],

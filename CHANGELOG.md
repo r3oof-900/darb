@@ -25,6 +25,14 @@ these.
   over the `sa-token` heuristic.
 - New entry reason `credential-leak` (an IAM user or the root with an
   active access key, exposure 700).
+- **Item 21: the credential cut.** A credential-leak path now starts with
+  the step `HOLDS_KEY <principal>` (the principal's access keys; not a hop,
+  so no score changes), and deactivating the keys is a fix: new side
+  `credential` in `fix[]`, `other_side_fix[]` and `alternative_fix_detail[]`
+  (schema enum), cost 9 for a user, 1 for the root. The chosen cut of a
+  root path is now the root's key (it had no fix); for a user the key is
+  usually the alternative. `entry` and `fingerprint` are unchanged, so
+  suppressions and baselines hold.
 
 ### Live collection
 

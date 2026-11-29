@@ -98,6 +98,10 @@ type EntryPoint struct {
 	Unknown string
 	// Evidence: what makes it an entry (a credential-leak entry's keys).
 	Evidence []string
+	// Principal: a credential-leak entry's IAM user or root. Workload is
+	// then its access-keys node (model.AccessKeysID, item 21); findings
+	// name, locate and fingerprint the principal.
+	Principal model.ID
 }
 
 // CredentialLeak is the entry reason of an IAM user (or the root) with an
@@ -121,8 +125,11 @@ func EntryPoints(inv *model.Inventory, assumeCompromised bool) []EntryPoint {
 		}
 	}
 	out = append(out, credentialEntries(inv)...)
+	// A credential-leak entry sorts by its principal (item 21: as before
+	// its access keys were a node of their own).
+	key := func(e EntryPoint) string { return string(cmp.Or(e.Principal, e.Workload)) }
 	slices.SortFunc(out, func(a, b EntryPoint) int {
-		return cmp.Or(strings.Compare(string(a.Workload), string(b.Workload)), strings.Compare(a.Reason, b.Reason))
+		return cmp.Or(strings.Compare(key(a), key(b)), strings.Compare(a.Reason, b.Reason))
 	})
 	return slices.CompactFunc(out, func(a, b EntryPoint) bool {
 		return a.Workload == b.Workload && a.Reason == b.Reason && a.Public == b.Public && a.Unknown == b.Unknown
@@ -136,11 +143,12 @@ func EntryPoints(inv *model.Inventory, assumeCompromised bool) []EntryPoint {
 func credentialEntries(inv *model.Inventory) []EntryPoint {
 	var out []EntryPoint
 	for _, c := range inv.Credentials {
+		keys := model.AccessKeysID(c.Principal)
 		if a := c.ActiveKey(); a == model.True {
-			out = append(out, EntryPoint{Workload: c.Principal, Reason: CredentialLeak, Public: model.True, Evidence: c.Evidence()})
+			out = append(out, EntryPoint{Workload: keys, Principal: c.Principal, Reason: CredentialLeak, Public: model.True, Evidence: c.Evidence()})
 		} else if a == model.Unknown {
 			out = append(out, EntryPoint{
-				Workload: c.Principal, Reason: CredentialLeak, Public: model.Unknown,
+				Workload: keys, Principal: c.Principal, Reason: CredentialLeak, Public: model.Unknown,
 				Unknown: "credential state of the user is unknown: iam:GetCredentialReport and iam:ListAccessKeys are not in the input",
 			})
 		}

@@ -71,7 +71,7 @@ func (r *pathRule) Evaluate(in *rules.Input) []rules.Finding {
 
 // describePath fills the path text, confirmation, confidence, defaults and
 // evidence of the representative path.
-func describePath(g *graph.Graph, best paths.Path, f *rules.Finding, entry rules.Entry) {
+func describePath(g *graph.Graph, best paths.Path, f *rules.Finding, entry *rules.Entry) {
 	conf := graph.High
 	defaults := map[string]bool{}
 	f.Status = rules.StatusConfirmed

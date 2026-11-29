@@ -82,6 +82,9 @@ func TestFixCosts(t *testing.T) {
 		{graph.CanEscalate, "rbac", graph.SideRBAC, r, 5},
 		{graph.MapsTo, "Group", graph.SideMapping, r, 8},
 		{graph.NodeRole, "", graph.SideNode, n, 3},
+		// Item 21: a user's keys 9 (above MAPS_TO's 8), the root's 1.
+		{graph.HoldsKey, "user", graph.SideCredential, r, 9},
+		{graph.HoldsKey, SubRoot, graph.SideCredential, r, 1},
 		{graph.Protects, "", "none", n, -1},
 	}
 	for _, c := range cases {

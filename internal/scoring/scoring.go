@@ -118,11 +118,15 @@ func Severity(score int) string {
 func Path(g *graph.Graph, path []graph.EdgeID, exposure, classification, jewelsFromEntry int) Factors {
 	hops := len(path)
 	for _, id := range path {
-		if e := g.Edge(id); e.Kind == graph.ExposedTo {
+		e := g.Edge(id)
+		if e.Kind == graph.ExposedTo {
 			// The exposure is the factor, not a hop; its weight is the edge's
 			// (an internet-facing load balancer, a NodePort).
 			hops--
 			exposure = Exposure("exposed:"+e.Sub, publicOf(e))
+		}
+		if e.Kind == graph.HoldsKey {
+			hops-- // the leaked key is the entry's exposure (700), not a hop (item 21)
 		}
 	}
 	f := Factors{Exposure: exposure, Hops: Hops(hops), Preconditions: 1000, Confidence: 1000}
@@ -204,6 +208,14 @@ func FixCost(kind graph.Kind, sub, side, fixKind string) int64 {
 		return 3 // IMDSv2 required, hop limit 1
 	case graph.SideExposure:
 		return 20 // remove the exposure: every client of the endpoint is affected
+	case graph.SideCredential:
+		if sub == SubRoot {
+			return 1 // the root should have no access key at all (IAM User Guide › root user best practices)
+		}
+		// Above MAPS_TO's 8: with the closest-to-entry tie rule a key cut
+		// at 8 would beat a mapping fix of 8; and every policy fix (2-7)
+		// is cheaper. Deactivating a key stops whatever uses it (item 21).
+		return 9
 	}
 	return -1
 }
@@ -223,6 +235,10 @@ func workloadCost(kind graph.Kind, sub, fixKind string) int64 {
 	}
 	return 100 // change the workload's identity
 }
+
+// SubRoot is the HOLDS_KEY sub of the root's access keys ("user" for an
+// IAM user's).
+const SubRoot = "root"
 
 // RevokeExtra is what revoking an explicit grant costs over narrowing.
 const RevokeExtra = 2

@@ -7,6 +7,7 @@
       "entry": "arn:aws:iam::111122223333:user/ci",
       "jewel": "arn:aws:s3:::acme-customer-pii",
       "path": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/ci",
         "CAN_ESCALATE arn:aws:iam::111122223333:user/reports",
         "CAN_READ_PLAINTEXT arn:aws:s3:::acme-customer-pii"
       ],
