@@ -139,6 +139,18 @@ these.
   service-linked role (path `/aws-service-role/`): IAM refuses those changes
   (`UnmodifiableEntity`). Paths that went through one are gone.
 
+### Kubernetes manifests split across directories (item 30)
+
+- The manifest directories of one cluster are read together: a tree split
+  by kind (`workloads/`, `service-accounts/`, `rbac/`), which `darb scan
+  DIR` detects as three inputs, now gives the result of `--k8s` on its
+  root. Before, a Deployment whose service account was in another
+  directory got a false "service account ... is not in the input" gap,
+  its token mount was unknown (a path finding through it was unconfirmed)
+  and its `DARB-POST-004` was missing. Each directory is still listed in
+  `inputs` with its own digest. Directories of different clusters
+  (`--k8s DIR=CLUSTER`) are still read apart.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,

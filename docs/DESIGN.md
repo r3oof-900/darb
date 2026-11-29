@@ -1923,7 +1923,13 @@ directories as well as flags: under each, every top-most directory holding
 Kubernetes manifest (a YAML or JSON document with `apiVersion` and `kind`) a
 `--k8s` input, and every directory with a `darb-snapshot/v1` manifest an
 `--aws-snapshot` input; hidden directories are skipped, as the readers skip
-them. With one path and no `--root`, the path is the root, so its `darb.yaml` is
+them. The manifest directories of one cluster (every `--k8s` input that
+resolves to the same cluster key, detected or named) are collected and
+normalized together, so a tree split by kind (`workloads/`,
+`service-accounts/`, `rbac/`) resolves its references across directories
+as `--k8s` on its root does (item 30, scenario 35,
+`TestSplitTreeIsOneCluster`); each directory is still an input of its own in
+the report, with its own digest. With one path and no `--root`, the path is the root, so its `darb.yaml` is
 read. A path that is a file, does not exist, or holds none of these is a usage
 error naming it. Flags may follow the paths. `TestScanPathsEqualExplicitFlags`:
 `darb scan DIR` gives the report of the explicit flags byte for byte. Every

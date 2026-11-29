@@ -178,8 +178,9 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 	// Scenario 30 (item 15): three more path findings; 31 (item 22): two,
 	// runner's escalation and api's own read, both cut at the decrypt; 27
 	// (item 9): one less, its cut is now the IRSA trust, changed by hand.
-	if fixed != 32 {
-		t.Fatalf("%d findings fixed, want 32", fixed)
+	// Scenario 35 (item 30): scenario 8 split by kind, its two paths.
+	if fixed != 34 {
+		t.Fatalf("%d findings fixed, want 34", fixed)
 	}
 }
 
