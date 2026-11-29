@@ -76,6 +76,9 @@ type planner struct {
 // edge adds the chosen side of one chokepoint edge: its resolve steps as
 // pending, each detach once, its own statements as a change.
 func (pl *planner) edge(id graph.EdgeID, fx *graph.Fix) {
+	for i := range fx.With {
+		pl.edge(id, &fx.With[i]) // a part that must change too (item 32)
+	}
 	p, root := pl.p, pl.root
 	for _, r := range fx.Resolve {
 		if s := r.Policy + ": " + r.Command; !slices.Contains(p.Pending, s) {

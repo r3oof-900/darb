@@ -1258,9 +1258,11 @@ independently of the attack path to Z.
 
 1. **Reachability** from all entry points (multi-source BFS) decides *whether* a
    jewel is reachable. This is exact and linear.
-2. **Path enumeration** for explanation: depth-first, cycle-safe, deterministic,
-   max depth (default 10), and a per-(entry, jewel) cap (default 100). When a cap
-   is hit the report says so; it is never silent.
+2. **Path enumeration** for explanation: shortest first (item 32), cycle-safe,
+   deterministic, max depth (default 10), and a per-(entry, jewel) cap (default
+   100; `paths` in darb.yaml). When a cap is hit the finding says so and a
+   `paths-truncated` coverage gap names the pair, the caps and how to raise them
+   (item 18); it is never silent. The cut never depends on the listing (3).
 3. **Chokepoints** are computed by **weighted minimum cut** (Dinic max-flow,
    integer capacities = cut costs, `∞` for uncuttable edges) between a super-source
    over the entries and the jewel. We choose the canonical cut closest to the source
@@ -1273,13 +1275,74 @@ independently of the attack path to Z.
 **Implementation (Phase 4).** The search runs over (node, mode) states: after
 `RUNS_AS` a pod holds its cloud identity but not its Kubernetes token, after
 `RUNS_AS[k8s-token]` only the token, after creating a pod both (§7.2). Per
-entry: one breadth-first reachability, one depth-first walk that collects the
-paths to all of its jewels (100 per jewel, depth 10; a jewel is marked
+entry: one breadth-first reachability, one walk that collects the paths to all
+of its jewels, shortest first (100 per jewel, depth 10; a jewel is marked
 truncated when a cap or the depth bound stops a walk that could still reach
 it), and one flow network shared by its jewels — each graph edge is a single
 capacity arc shared by its mode copies, so a cut is exact; per jewel only its
 states' arcs to the sink are added. The representative path of a finding is
-its highest-scoring path (ties: fewer edges). A rapid property compares Dinic
+its highest-scoring path (ties: fewer edges).
+
+**Shortest paths first (item 32, after a live test).** The walk was
+depth-first in edge order, and `CAN_ESCALATE` sorts before
+`CAN_READ_PLAINTEXT`: a user's escalations filled the cap of 100 before its
+direct read was listed, so the direct finding (DARB-PATH-001) was missing and a
+long escalation path scored the pair. The walk is now iterative deepening by
+edge count, each pass pruned by the least number of edges from a state to a
+wanted jewel: every path of length d is listed before any of length d+1 (in
+edge order within a length), so at the cap the longest are dropped, and the
+highest-scoring path is among those found. The cut network was, and is,
+built from every state the entry reaches, never from the listed paths; after
+each cut a breadth-first search checks that no path of the finding's
+selection is left once the cut's edges are gone (with the edges its changes
+also break). One left would be a darb bug: the finding carries
+`cut_incomplete` and the console and SARIF say not to trust its fix; every
+golden test asserts it never happens. Scenario 34 (a direct read beside more
+than 100 escalation paths; an escalated subject reading a token in 3 edges
+past longer controller chains) fails on the old walk.
+
+**Dominated escalations are not built (item 25, measured after item 32).**
+With 10 administrators and 500 roles the graph had 796 205 edges and the
+analysis took 57 s: each role's "any permission" node (an administrator can
+rewrite every role) reached every other role. A node whose identity allows
+everything in its account and that nothing after it can be cut from (SCORING.md
+§4.2: a synthetic "any permission" node, the account root), with no permissions
+boundary, gains nothing from a same-account role or user that nothing singles
+out, so no `CAN_ESCALATE` or `ASSUMES` is built from it to such a principal:
+every path through it is dominated by the one that stays on the node, and the
+cut, always before the node, covers both. A principal is singled out when any
+policy of the input names it (a Principal element or a condition value: a key
+policy naming the role without delegating to the account, a `Deny NotPrincipal`,
+a cross-account grant, a KMS grant), when a Kubernetes mapping or a Pod Identity
+association names it, or when any condition tests a tag (then nothing is pruned).
+A real administrator (Allow `*` on `*`) does **not** qualify: a cut after it, a
+Deny scoped to one of its edges, would leave its route through the pruned
+principal; the equivalence test (`TestPruningChangesNoRandomCase`, 1000 random
+cases) found exactly that. SCPs and RCPs are not collected (no Organizations
+input): the pruning assumes no SCP exception singles a principal out (a
+break-glass role excepted by `aws:PrincipalArn`); when they are collected as
+policies of the input, such a condition names the principal and it is kept. An
+SCP the input does not show is covered by the status `confirmed_unless_denied`.
+Three prefilters skip evaluations that can only deny (no Allow statement can
+match the action; an assume whose trust names only accounts needs the source's
+own `sts:AssumeRole`; `iam:PassRole` on no statement), each role's service trust
+is evaluated once, the documented-keys table is built once, and a request context
+(read-only) is built once per principal, action and region. That context depends
+on nothing else: the documented keys read the resource only for its region (IAM
+actions are fixed to us-east-1), and every key that depends on the resource (an
+encryption context, `kms:ViaService`, which makes the request a forward access
+session, `iam:PassedToService`) is stated by the caller, and a request stating any
+key is never served from the cache; no resource tag is set in a context (a tag
+condition stays unknown for every resource; when item 34 decides
+`aws:ResourceTag` from the collected tags, the caller passes it, like the other
+resource keys, so the cache stays correct). `TestContextCacheIsResourceIndependent`
+checks two buckets of one region that differ in encryption context and tags, and the
+equivalence tests compare the build with every shortcut off (`Options.Unoptimized`),
+including random roles reading by tag and decrypting under one bucket's context. 10 x 500: 32 505
+edges, 1.4 s; 20 x 1000: 5.1 s. `TestPerformanceAdminsRoles` (CI, without
+`-race`) bounds the edges at 50 000 and the time at 4 s; `TestPruningChangesNoGolden`
+and `TestPruningChangesNoRandomCase` check that the pruning changes no finding,
+fingerprint, score, status, path, worst case, cut or cost. A rapid property compares Dinic
 with brute force on random graphs of up to 8 nodes.
 
 **Capacities (third and fourth Phase 4 reviews).** An edge's capacity is the

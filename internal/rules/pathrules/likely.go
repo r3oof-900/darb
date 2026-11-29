@@ -3,9 +3,39 @@ package pathrules
 import (
 	"slices"
 
+	"github.com/r3oof-900/darb/internal/graph"
 	"github.com/r3oof-900/darb/internal/paths"
 	"github.com/r3oof-900/darb/internal/rules"
 )
+
+// annotate adds what follows from the cut: the likely-intended pairs, and
+// whether the cut leaves a path (it must not).
+func annotate(in *rules.Input, p *paths.Pair, s *selection, r *paths.Result, f *rules.Finding) {
+	likely(in, s.paths, r, f)
+	verifyCut(in, p, s, r, f)
+	if p.Truncated && in.Cuts != nil {
+		f.TruncatedDetail = paths.TruncationDetail(in.Cuts.MaxPaths, in.Cuts.MaxDepth)
+	}
+}
+
+// verifyCut (item 32): once the cut's edges are gone (with the edges its
+// changes also break), no path of the finding's selection may be left from
+// the entry to the jewel. One left is a darb bug: the finding says so and
+// its fix is not to be trusted. The cut is computed on every state the
+// entry reaches, not on the paths listed, so this never fires by design.
+func verifyCut(in *rules.Input, p *paths.Pair, s *selection, r *paths.Result, f *rules.Finding) {
+	if !r.Finite {
+		return
+	}
+	broken := map[graph.EdgeID]bool{}
+	for _, w := range r.Ways {
+		broken[w.Edge] = true
+	}
+	for _, e := range r.Shared {
+		broken[e] = true
+	}
+	f.CutIncomplete = !paths.Breaks(in.Graph, p.Entry, p.Jewel, &s.sel, broken)
+}
 
 // likely names the likely-intended pairs (item 9) the finding's paths go
 // through, once each, in path order, and whether its cut takes one (the

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/r3oof-900/darb/internal/arn"
@@ -64,8 +65,12 @@ type keyRow struct {
 	choice  *condition.Choice
 }
 
-// keyTable: every key whose value darb takes from the documentation.
-func keyTable() []keyRow {
+// keyTable: every key whose value darb takes from the documentation, built
+// once (item 25: it was rebuilt for every request). The rows are never
+// changed: a choice is cloned before it is filled.
+var keyTable = sync.OnceValue(buildKeyTable) //nolint:gochecknoglobals // a constant table, built on first use
+
+func buildKeyTable() []keyRow {
 	bools := func(vs ...string) []condition.Option {
 		out := make([]condition.Option, 0, len(vs))
 		for _, v := range vs {

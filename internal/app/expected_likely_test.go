@@ -19,10 +19,13 @@ type expectedLikely struct {
 }
 
 // compareLikely: a path finding's likely-intended pairs are those stated,
-// none when none are.
+// none when none are; and its cut never leaves a path (item 32).
 func compareLikely(e *expectedFinding, a *rules.Finding) []string {
 	if a.Kind != rules.KindPath {
 		return nil
+	}
+	if a.CutIncomplete {
+		return []string{"the cut leaves a path (cut_incomplete): a darb bug"}
 	}
 	got := []expectedLikely{}
 	for _, li := range a.LikelyIntended {

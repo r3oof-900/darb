@@ -95,7 +95,7 @@ func finding(f *rules.Finding) schema.Finding {
 			Confidence: f.Factors.Confidence, Likelihood: f.Factors.Likelihood, Classification: f.Factors.Classification,
 			BlastRadius: f.Factors.BlastRadius, Impact: f.Factors.Impact,
 		},
-		Entry: f.Entry, Jewel: f.Jewel, JewelClassification: f.JewelClassification, JewelClassifiedBy: f.JewelClassifiedBy, Resource: f.Resource, Path: f.Path, PathsFound: f.Paths, PathsTruncated: f.Truncated,
+		Entry: f.Entry, Jewel: f.Jewel, JewelClassification: f.JewelClassification, JewelClassifiedBy: f.JewelClassifiedBy, Resource: f.Resource, Path: f.Path, PathsFound: f.Paths, PathsTruncated: f.Truncated, PathsTruncatedDetail: f.TruncatedDetail,
 		Chokepoints: f.Chokepoints, CutCost: f.CutCost, NoFix: f.NoFix, AlternativeFix: f.Alternative, Fix: steps(f.Fix), OtherSideFix: steps(f.OtherSideFix), AlternativeFixDetail: steps(f.AlternativeDetail), SharedFixPossible: f.SharedFix,
 		DefaultsUsed: []schema.Default{}, Evidence: f.Evidence, Fingerprint: f.Fingerprint, Location: location(&f.Location),
 		WorstCasePath: f.WorstCasePath, RemediationStatus: f.RemediationStatus,
@@ -109,7 +109,7 @@ func finding(f *rules.Finding) schema.Finding {
 		for _, u := range f.Uncuttable {
 			unc = append(unc, schema.UncuttableEdge(u))
 		}
-		out.AlsoFixes, out.Uncuttable = &also, &unc
+		out.AlsoFixes, out.Uncuttable, out.CutIncomplete = &also, &unc, f.CutIncomplete
 		for _, li := range f.LikelyIntended {
 			out.LikelyIntended = append(out.LikelyIntended, schema.LikelyIntended(li))
 		}

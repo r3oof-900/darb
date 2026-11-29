@@ -1,0 +1,546 @@
+{
+ "UserDetailList": [
+  {
+   "Path": "/",
+   "UserName": "ci",
+   "UserId": "AIDACIXXXXXXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/ci",
+   "UserPolicyList": [
+    {
+     "PolicyName": "inline",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       },
+       {
+        "Sid": "CreateKeysAnywhere",
+        "Effect": "Allow",
+        "Action": "iam:CreateAccessKey",
+        "Resource": "*"
+       }
+      ]
+     }
+    }
+   ],
+   "GroupList": [],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "UserName": "admin1",
+   "UserId": "AIDAADMIN1XXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/admin1",
+   "UserPolicyList": [
+    {
+     "PolicyName": "inline",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "AdminAll",
+        "Effect": "Allow",
+        "Action": "*",
+        "Resource": "*"
+       }
+      ]
+     }
+    }
+   ],
+   "GroupList": [],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "UserName": "admin2",
+   "UserId": "AIDAADMIN2XXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/admin2",
+   "UserPolicyList": [
+    {
+     "PolicyName": "inline",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "AdminAll",
+        "Effect": "Allow",
+        "Action": "*",
+        "Resource": "*"
+       }
+      ]
+     }
+    }
+   ],
+   "GroupList": [],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "UserName": "admin3",
+   "UserId": "AIDAADMIN3XXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/admin3",
+   "UserPolicyList": [
+    {
+     "PolicyName": "inline",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "AdminAll",
+        "Effect": "Allow",
+        "Action": "*",
+        "Resource": "*"
+       }
+      ]
+     }
+    }
+   ],
+   "GroupList": [],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  }
+ ],
+ "GroupDetailList": [],
+ "RoleDetailList": [
+  {
+   "Path": "/",
+   "RoleName": "reader01",
+   "RoleId": "AROAREADER01XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader01",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader02",
+   "RoleId": "AROAREADER02XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader02",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader03",
+   "RoleId": "AROAREADER03XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader03",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader04",
+   "RoleId": "AROAREADER04XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader04",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader05",
+   "RoleId": "AROAREADER05XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader05",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader06",
+   "RoleId": "AROAREADER06XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader06",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader07",
+   "RoleId": "AROAREADER07XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader07",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader08",
+   "RoleId": "AROAREADER08XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader08",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader09",
+   "RoleId": "AROAREADER09XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader09",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader10",
+   "RoleId": "AROAREADER10XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader10",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader11",
+   "RoleId": "AROAREADER11XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader11",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "RoleName": "reader12",
+   "RoleId": "AROAREADER12XXXX",
+   "Arn": "arn:aws:iam::111122223333:role/reader12",
+   "AssumeRolePolicyDocument": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "arn:aws:iam::111122223333:root"
+      },
+      "Action": "sts:AssumeRole"
+     }
+    ]
+   },
+   "RolePolicyList": [
+    {
+     "PolicyName": "read",
+     "PolicyDocument": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "ReadPII",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/*"
+       }
+      ]
+     }
+    }
+   ],
+   "AttachedManagedPolicies": [],
+   "Tags": []
+  }
+ ],
+ "Policies": []
+}

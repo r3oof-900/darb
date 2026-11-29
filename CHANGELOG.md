@@ -114,6 +114,25 @@ these.
   with no generated edit says what to change by hand, or which side of which
   edge.
 
+### Path listing and cuts (items 32 and 18)
+
+- **Behaviour change:** each pair's paths are listed shortest first, so at
+  the cap of 100 the longest are dropped (a direct read was missed before,
+  scenario 34). New `paths.max_per_pair` and `paths.max_depth` in darb.yaml.
+- New coverage gap kind `paths-truncated` per truncated pair, and new finding
+  fields `paths_truncated_detail` (the caps and how to raise them) and
+  `cut_incomplete` (a cut that leaves a path: a darb bug, never expected).
+- An edge granted by both the identity and the resource policy in one
+  account is cut by changing both (one side of two parts, their sum, two
+  steps); it was uncuttable.
+
+### Performance (item 25)
+
+- Dominated escalations are no longer built: 10 administrators x 500 roles
+  went from 57 s and 796 205 graph edges to 1.4 s and 32 505 edges. No
+  finding, score, status, path or cut changes (checked on every golden and
+  on 1000 random cases). The `graph` edge counts in reports are lower.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,

@@ -168,10 +168,12 @@ type Finding struct {
 	Path              []string `json:"path,omitempty"`
 	PathsFound        int      `json:"paths_found,omitempty"`
 	PathsTruncated    bool     `json:"paths_truncated,omitempty"`
-	Chokepoints       []string `json:"chokepoints,omitempty"`
-	CutCost           int64    `json:"cut_cost,omitempty"`
-	NoFix             bool     `json:"no_fix_within_constraints,omitempty"`
-	AlternativeFix    []string `json:"alternative_fix,omitempty"`
+	// PathsTruncatedDetail: the caps and how to raise them (item 18).
+	PathsTruncatedDetail string   `json:"paths_truncated_detail,omitempty"`
+	Chokepoints          []string `json:"chokepoints,omitempty"`
+	CutCost              int64    `json:"cut_cost,omitempty"`
+	NoFix                bool     `json:"no_fix_within_constraints,omitempty"`
+	AlternativeFix       []string `json:"alternative_fix,omitempty"`
 	// Fix: the side of each chokepoint edge the cut chose (its cheapest fix);
 	// OtherSideFix: the other sides that also break it.
 	Fix          []FixStep `json:"fix,omitempty"`
@@ -202,6 +204,9 @@ type Finding struct {
 	// LikelyIntended: pairs a bucket policy names exactly, whose reads the
 	// cut does not take; confirm each in darb.yaml (item 9).
 	LikelyIntended []LikelyIntended `json:"likely_intended,omitempty"`
+	// CutIncomplete: the cut leaves a path, a darb bug (item 32): do not
+	// trust its fix.
+	CutIncomplete bool `json:"cut_incomplete,omitempty"`
 	// RemediationStatus: "complete", or "partial_pending_resolution" when the
 	// cut has a resolve step (decide the unknowns, then rescan).
 	RemediationStatus string    `json:"remediation_status,omitempty"`

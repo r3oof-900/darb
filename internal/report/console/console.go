@@ -232,9 +232,16 @@ func (p *printer) explanation(indent string, e *schema.Explanation) {
 	}
 }
 
-// likely prints each likely-intended pair (item 9) and the declaration
-// that would confirm it.
+// likely prints a cut that leaves a path (a darb bug, item 32), a
+// truncated path listing (item 18), and each likely-intended pair (item 9)
+// with the declaration that would confirm it.
 func (p *printer) likely(f *schema.Finding) {
+	if f.CutIncomplete {
+		p.printf("    WARNING: the fix above leaves a path from the entry to the jewel (a darb bug): do not trust it\n")
+	}
+	if f.PathsTruncatedDetail != "" {
+		p.printf("    paths: %s\n", f.PathsTruncatedDetail)
+	}
 	for _, li := range f.LikelyIntended {
 		if li.Cut {
 			// No cheaper cut was left (review of #17): the fix takes it.
