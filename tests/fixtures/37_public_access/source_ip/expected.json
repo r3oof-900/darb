@@ -1,0 +1,22 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "item 12: fixed aws:SourceIp, not public",
+  "findings": [
+    {
+      "rule": "DARB-POST-010",
+      "resource": "arn:aws:iam::111122223333:root",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "84d5182ddf56aa298ff4cbc7fc7bda1157c776bbfb12e030e41e8cd885de9901"
+    }
+  ],
+  "absent": [
+    {
+      "rule": "DARB-POST-008",
+      "resource": "arn:aws:s3:::acme-press-kit"
+    }
+  ],
+  "intended_access": [],
+  "no_edges": []
+}
