@@ -97,6 +97,34 @@ func TestCollectSnapshotWithFailures(t *testing.T) {
 	}
 }
 
+// Item 16: IAM denied. The other services are still collected, the bundle
+// is written with the failed call in its manifest, and the exit code is 3.
+func TestCollectSnapshotIAMDenied(t *testing.T) {
+	root := t.TempDir()
+	e := &fakeEnv{fake: &awsfake.Factory{Fail: map[string]error{"GetAccountAuthorizationDetails": awsfake.Denied("AccessDenied")}}}
+	code, out, errOut := runEnv(t, e, "collect-snapshot", "--out", filepath.Join(root, "snap"))
+	if code != ExitIncomplete || !strings.Contains(out, "1 failed") || !strings.Contains(out, "access-denied 111122223333 iam:GetAccountAuthorizationDetails") {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if !slices.Contains(e.fake.Calls(), "eu-west-1 ListKeys") || !slices.Contains(e.fake.Calls(), "eu-west-1 ListBuckets") {
+		t.Fatalf("the other services were not collected: %v", e.fake.Calls())
+	}
+	manifest, err := os.ReadFile(filepath.Join(root, "snap", "manifest.json")) //nolint:gosec // G304: the test's temporary directory.
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"api": "GetAccountAuthorizationDetails"`, `"status": "AccessDenied"`, `"api": "ListKeys"`} {
+		if !strings.Contains(string(manifest), want) {
+			t.Fatalf("manifest has no %s:\n%s", want, manifest)
+		}
+	}
+	// The partial bundle scans: IAM is a coverage gap, not a clean result.
+	code, out, _ = runEnv(t, &fakeEnv{err: errors.New("must not connect")}, "scan", "--root", root, "--aws-snapshot", "snap")
+	if code != ExitIncomplete || !strings.Contains(out, "1 inputs collected") {
+		t.Fatalf("scan of the partial snapshot: exit %d\n%s", code, out)
+	}
+}
+
 func TestLiveUsageErrors(t *testing.T) {
 	root := t.TempDir()
 	for name, args := range map[string][]string{

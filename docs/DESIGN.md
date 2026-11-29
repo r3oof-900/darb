@@ -412,6 +412,13 @@ Mechanics:
 
 - A failed call is a coverage gap. Live and snapshot data map calls to gaps the
   same way (`awsraw.Call.Gap`).
+- A failed call stops only the calls that need its answer: a failed
+  `GetAccountAuthorizationDetails` skips the users' credentials, a failed
+  `ListBuckets` skips the buckets (the account's Block Public Access is still
+  read), and every other service goes on. Only the caller's cancellation ends
+  a collection (**fixed in item 16**: a failed IAM or S3 listing cancelled the
+  other services and failed the whole collection). `collect-snapshot` writes
+  the partial bundle, with every call in its manifest, and exits 3.
 - A resource policy whose call failed is **unknown**, never "no policy".
 - Per service and region, coverage is computed from the calls
   (`awsraw.ServiceCoverage`): the units are the items the list call returned,
