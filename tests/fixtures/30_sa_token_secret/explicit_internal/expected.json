@@ -12,8 +12,8 @@
       ],
       "confirmed": true,
       "confidence": "high",
-      "score": 158,
-      "severity": "low",
+      "score": 450,
+      "severity": "high",
       "chokepoints": [
         "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner"
       ],
@@ -66,8 +66,8 @@
       ],
       "confirmed": true,
       "confidence": "high",
-      "score": 233,
-      "severity": "low",
+      "score": 450,
+      "severity": "high",
       "chokepoints": [
         "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii"
       ],

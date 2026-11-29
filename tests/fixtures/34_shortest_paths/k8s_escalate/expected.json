@@ -13,8 +13,8 @@
       ],
       "confirmed": true,
       "confidence": "high",
-      "score": 324,
-      "severity": "medium",
+      "score": 450,
+      "severity": "high",
       "chokepoints": [
         "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner"
       ],

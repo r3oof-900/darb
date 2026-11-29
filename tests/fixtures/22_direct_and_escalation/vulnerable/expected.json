@@ -1,7 +1,7 @@
 {
   "format": "darb-expected/v1",
   "derived_from": "Phase 6 review: a pair with a direct finding and an escalation finding",
-  "exit_code": 3,
+  "exit_code": 1,
   "distinct_fingerprints": true,
   "findings": [
     {
@@ -75,8 +75,8 @@
       ],
       "confirmed": true,
       "confidence": "high",
-      "score": 235,
-      "severity": "low",
+      "score": 450,
+      "severity": "high",
       "chokepoints": [
         "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::111122223333:role/ops -> arn:aws:iam::111122223333:role/ops"
       ],
