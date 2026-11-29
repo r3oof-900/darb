@@ -6,16 +6,16 @@ metadata:
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: cspm-scanner
+  name: scanner
   namespace: kube-system
 ---
 apiVersion: v1
 kind: Secret
 metadata:
-  name: cspm-scanner-admin-token
+  name: scanner-admin-token
   namespace: kube-system
   annotations:
-    kubernetes.io/service-account.name: cspm-scanner
+    kubernetes.io/service-account.name: scanner
 type: kubernetes.io/service-account-token
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -30,10 +30,10 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: cspm-scanner-view
+  name: scanner-view
 subjects:
   - kind: ServiceAccount
-    name: cspm-scanner
+    name: scanner
     namespace: kube-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
