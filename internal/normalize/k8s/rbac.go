@@ -37,10 +37,10 @@ func (n *norm) rbac(items []*k8sraw.Object) {
 		switch b := o.Obj.(type) {
 		case *rbacv1.RoleBinding:
 			rules, why := lookupRole(b.RoleRef, o.Namespace, roles, clusterRoles, aggregated)
-			n.grant(o, o.Namespace, b.Subjects, rules, why)
+			n.grant(o, o.Namespace, b.Subjects, b.RoleRef, rules, why)
 		case *rbacv1.ClusterRoleBinding:
 			rules, why := lookupRole(b.RoleRef, "", roles, clusterRoles, aggregated)
-			n.grant(o, "", b.Subjects, rules, why)
+			n.grant(o, "", b.Subjects, b.RoleRef, rules, why)
 		}
 	}
 }
@@ -62,7 +62,7 @@ func lookupRole(ref rbacv1.RoleRef, ns string, roles, clusterRoles map[string][]
 	return rules, ""
 }
 
-func (n *norm) grant(o *k8sraw.Object, ns string, subjects []rbacv1.Subject, rules []rbacv1.PolicyRule, why string) {
+func (n *norm) grant(o *k8sraw.Object, ns string, subjects []rbacv1.Subject, ref rbacv1.RoleRef, rules []rbacv1.PolicyRule, why string) {
 	if why != "" {
 		n.gap(coverage.KindUnresolved, o, why)
 	}
@@ -80,7 +80,7 @@ func (n *norm) grant(o *k8sraw.Object, ns string, subjects []rbacv1.Subject, rul
 		}
 		n.b.AddRBAC(&model.RBACGrant{
 			Cluster: n.cluster, Namespace: ns, SubjectKind: s.Kind, SubjectNamespace: subjectNS, SubjectName: s.Name,
-			Rules: converted, Unresolved: why, Source: loc(o),
+			Rules: converted, RoleKind: ref.Kind, RoleName: ref.Name, Unresolved: why, Source: loc(o),
 		})
 	}
 }

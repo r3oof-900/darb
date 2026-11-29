@@ -7,4 +7,9 @@ package graph
 const (
 	SubMount     = "mount"
 	SubPodCreate = "pod-create"
+	// SubRBACBind, SubRBACEscalate: CAN_ESCALATE through the RBAC verbs
+	// bind (bind an admin role to oneself) and escalate (rewrite one's own
+	// role); RBAC edges, like "rbac" (item 22).
+	SubRBACBind     = "rbac-bind"
+	SubRBACEscalate = "rbac-escalate"
 )

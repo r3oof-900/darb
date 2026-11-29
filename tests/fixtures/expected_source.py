@@ -1732,6 +1732,91 @@ E["30_sa_token_secret/secret_through_token"] = {
                      alternative_detail=[step(READ_TOKEN_30, "rbac", "revoke", 5)],
                      also_fixes=[{"rule": "DARB-PATH-001", "entry": RUNNER, "jewel": TOKEN_30}])] + POSTURE_30}
 
+# 31 - RBAC bind and escalate (item 22; written by hand before the engine
+# changed). The cluster of scenario 30 without kube-system: ci/runner (not
+# exposed: 400, token mounted by default) and payments/api (400, token not
+# mounted, IRSA payments-api reading the SSE-KMS PII bucket). runner's own
+# RBAC lets it make itself an admin (Kubernetes › Using RBAC Authorization
+# › Privilege escalation prevention: a binding to a role whose
+# permissions one lacks needs bind on the role; a role with permissions
+# one lacks needs escalate):
+#   bind: bind on clusterroles (every name, or cluster-admin) and create
+#     on clusterrolebindings (a cluster-wide grant) or rolebindings (its
+#     namespace): it binds cluster-admin to itself;
+#   escalate: escalate and update on its own role's kind: it rewrites the
+#     role to anything.
+# Either way: CAN_ESCALATE[rbac-bind|rbac-escalate] runner -> "runner,
+# admin of the scope" (a synthetic subject keeping runner's identity), whose
+# every-verb RBAC creates pods as payments/api (CAN_ESCALATE[rbac]). A
+# grant already granting everything (cluster-admin) gains nothing: no
+# synthetic subject (so scenario 30 does not change).
+#   runner -> PII (PATH-002): RUNS_AS[k8s-token] runner, CAN_ESCALATE
+#     runner (admin), CAN_ESCALATE payments/api, ASSUMES payments-api,
+#     CAN_READ_PLAINTEXT PII: 5 edges, path factor 656; entry 400 x 656 =
+#     262; impact pii 900 x blast 1000 (PII is the one classified jewel;
+#     there is no Secret) = 900; 262 x 900 = 235, low. Cut: the decrypt, as
+#     scenario 30 (identity, narrow, 1; the read, the alternative); it also
+#     breaks api's own path. The escalation's own side (rbac, revoke, 5)
+#     and the token mount (5) are dearer.
+#   api -> PII (PATH-001): 291, medium, as scenario 30, also fixed by
+#     runner's cut.
+# Posture as scenario 30: POST-004 on runner (350, medium), POST-007 in ci
+# and payments (245, low).
+RUNNER_ADMIN_PATH = [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_ESCALATE {SA_RUNNER}", f"CAN_ESCALATE {SA_API}",
+                     f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {PII}"]
+
+
+def runner_admin_to_pii(confirmed=True, undecided=None):
+    cut, alt = decrypt_cut(ROLE, PII_KEY, PII)
+    return path_finding("DARB-PATH-002", RUNNER, PII, RUNNER_ADMIN_PATH, 235, "low", cut, alt,
+                        confirmed=confirmed, confidence="high" if confirmed else "low", undecided=undecided,
+                        defaults=PII_DEFAULTS_30, also_fixes=[{"rule": "DARB-PATH-001", "entry": API, "jewel": PII}],
+                        **pii_decrypt_fixes(cut, alt))
+
+
+POSTURE_31 = [posture("DARB-POST-004", RUNNER, 350, "medium", [AUTOMOUNT_DEFAULT]), no_default_deny(NS_CI), no_default_deny(NS_PAYMENTS)]
+API_ALSO_31 = api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])
+ESCALATES_31 = [runner_admin_to_pii(), API_ALSO_31] + POSTURE_31
+NO_ESCALATION_31 = {"findings": [api_to_pii()] + POSTURE_31, "absent": [{"rule": "DARB-PATH-002", "jewel": PII}]}
+# vulnerable: ClusterRole rbac-binder (bind on clusterroles, create on
+# clusterrolebindings), bound to runner by a ClusterRoleBinding.
+E["31_rbac_bind_escalate/vulnerable"] = {"derived_from": "item 22: bind cluster-admin through bind and a ClusterRoleBinding",
+                                         "findings": ESCALATES_31}
+# fixed: bind only on the ClusterRole view (resourceNames: [view]), which
+# reads no Secret and creates nothing: no escalation, no path from runner.
+E["31_rbac_bind_escalate/fixed"] = {"derived_from": "item 22 fixed: bind limited to view", **NO_ESCALATION_31}
+# namespace_bind: the same bind with create on rolebindings, bound by a
+# RoleBinding in payments: runner binds cluster-admin in payments (a
+# RoleBinding to a ClusterRole grants it in that namespace): an admin of
+# payments, which creates pods as payments/api: the same path and score.
+E["31_rbac_bind_escalate/namespace_bind"] = {"derived_from": "item 22: bind in the namespace of the target account",
+                                             "findings": ESCALATES_31}
+# other_namespace: the same RoleBinding in tools, where no service account
+# lives: an admin of tools reaches nothing.
+E["31_rbac_bind_escalate/other_namespace"] = {"derived_from": "item 22: bind in another namespace", **NO_ESCALATION_31}
+# group_grant: rbac-binder is bound to the group system:serviceaccounts:ci,
+# of which runner is a member: the same escalation from runner.
+E["31_rbac_bind_escalate/group_grant"] = {"derived_from": "item 22: bind through system:serviceaccounts:<ns>",
+                                          "findings": ESCALATES_31}
+# escalate: ClusterRole role-editor (escalate and update on clusterroles,
+# every name), bound to runner cluster-wide: runner rewrites role-editor:
+# an admin of the cluster: the same path and score.
+E["31_rbac_bind_escalate/escalate"] = {"derived_from": "item 22: escalate and update on its own ClusterRole",
+                                       "findings": ESCALATES_31}
+# escalate_other_role: escalate and update only on the ClusterRole
+# other-role (resourceNames), not runner's own role-editor: it cannot grant
+# itself anything: no escalation.
+E["31_rbac_bind_escalate/escalate_other_role"] = {"derived_from": "item 22: escalate on another role only", **NO_ESCALATION_31}
+# bind_named: bind only on the ClusterRole deployer (resourceNames), whose
+# rules the input does not model: the escalation is UNKNOWN at its worst
+# case, an admin: the path is unconfirmed, confidence low, at 235; undecided
+# names the role. The cut is the decrypt, as above.
+E["31_rbac_bind_escalate/bind_named"] = {
+    "derived_from": "item 22: bind on a named role whose rules are not modelled",
+    "findings": [runner_admin_to_pii(confirmed=False,
+                                     undecided=["the rules of the ClusterRoles it may bind (deployer) are not modelled"]),
+                 API_ALSO_31] + POSTURE_31}
+
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:
 # a node ID is sha256("darb/v1" NUL kind NUL canonical identity); a path
