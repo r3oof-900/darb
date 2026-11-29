@@ -74,7 +74,10 @@ func (x *context) revoke(g graph.Grant, t *target) Edit {
 // denyTarget: the policy the Deny goes in. On the identity side, a policy
 // of the principal that no other principal uses (an inline policy); on a
 // resource or trust side, the resource's own policy as written (not a
-// documented default, which has no text to edit).
+// documented default, which has no text to edit). A resource policy is the
+// resource's own whatever its ID looks like: a snapshot's is
+// "<ARN>#bucket-policy" or "<ARN>#key-policy", which the identity side's
+// test took for a managed policy (item 28).
 func (x *context) denyTarget() (doc, reason string) {
 	uses := map[string][]*model.AttachedPolicy{}
 	for _, ap := range x.in.Inventory.Policies {
@@ -85,10 +88,12 @@ func (x *context) denyTarget() (doc, reason string) {
 		switch {
 		case x.fix.Side == graph.SideTrust:
 			return g.Policy, ""
-		case len(aps) == 1 && aps[0].Default == "" && (!strings.HasPrefix(g.Policy, "arn:") || strings.Contains(g.Policy, "#inline/")):
-			return g.Policy, ""
 		case len(aps) == 1 && aps[0].Default != "":
 			reason = fmt.Sprintf("%s is a documented default (%s): write the policy out with the statement added", g.Policy, aps[0].Default)
+		case x.fix.Side == graph.SideResource && len(aps) > 0:
+			return g.Policy, "" // the resource's own policy
+		case len(aps) == 1 && (!strings.HasPrefix(g.Policy, "arn:") || strings.Contains(g.Policy, "#inline/")):
+			return g.Policy, ""
 		default:
 			reason = fmt.Sprintf("%s is a managed policy used by %d principals: add the statement to an inline policy of %s instead", g.Policy, len(aps), x.from())
 		}
