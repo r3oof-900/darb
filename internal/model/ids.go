@@ -48,6 +48,10 @@ const (
 	KindInGroups             NodeKind = "aws:iam:user:in-groups"
 	KindConsoleSession       NodeKind = "aws:iam:user:console-session"
 	KindEKSNodeGroup         NodeKind = "aws:eks:nodegroup"
+	// KindK8sRBACEscalated: a Kubernetes subject after it bound an admin role
+	// to itself (bind) or rewrote its own role (escalate); it keeps the
+	// subject's identity (item 22).
+	KindK8sRBACEscalated NodeKind = "k8s:subject:rbac-escalated"
 	// KindAccessKeys: the access keys of an IAM user or the root, the entry
 	// of a credential-leak path; HOLDS_KEY leads to the principal (item 21).
 	KindAccessKeys NodeKind = "aws:iam:access-keys"

@@ -59,6 +59,7 @@ diff is a behaviour change.
 | 27 | `27_kms_grant_cross_account` | a grant to a role of another account with no kms permission of its own | an unconfirmed path, 729 critical (worst case) | the grantee's identity policy denies `kms:Decrypt` |
 | 28 | `28_intended_other_route` | api and etl-job each read the PII bucket as declared through their own roles; `etl-reader`'s trust checks `:aud` only | the other route api → `etl-reader` → PII is reported (729 critical) with a note; cut: pin `:sub` on `etl-reader`'s trust | `:sub` pinned: no path, no note |
 | 30 | `30_sa_token_secret` | runner reads a cluster-admin's legacy token Secret (`heuristic:sa-token`) and acts as it | runner → token (360) and → PII through the token, cluster-admin and IRSA (233); variants: by annotation, by group grant, another namespace, explicit classification | the token's account only views: unclassified, no PII path |
+| 31 | `31_rbac_bind_escalate` | runner may `bind` cluster-admin to itself (bind on clusterroles, create clusterrolebindings) and so creates pods as payments/api | runner → PII through the escalation and IRSA (235); variants: in the namespace, through a group, `escalate` on its own role, `bind` on a named role (UNKNOWN) | bind limited to `view`; the namespace or the role does not match: no path from runner |
 
 For the "no path" scenarios (2, 3, 11) the vulnerable variant is the near-miss
 configuration that must *not* produce a path; the fixed variant is a hardened

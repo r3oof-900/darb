@@ -241,15 +241,17 @@ func privileged(in *rules.Input) []hit {
 }
 
 func automount(in *rules.Input) []hit {
-	hasRBAC := map[string]bool{}
-	for _, g := range in.Inventory.RBAC {
-		if g.SubjectKind == "ServiceAccount" && (len(g.Rules) > 0 || g.Unresolved != "") {
-			hasRBAC[g.Cluster+"/"+g.SubjectNamespace+"/"+g.SubjectName] = true
-		}
+	// A grant to the account, or to a group every account of its namespace
+	// is in (system:serviceaccounts[:<ns>], system:authenticated): both are
+	// the account's RBAC (item 22 found the group case missing).
+	hasRBAC := func(w *model.Workload) bool {
+		return slices.ContainsFunc(in.Inventory.RBAC, func(g *model.RBACGrant) bool {
+			return (len(g.Rules) > 0 || g.Unresolved != "") && model.GrantCovers(g, w.Cluster(), w.Namespace(), w.ServiceAccount())
+		})
 	}
 	var out []hit
 	for _, w := range in.Inventory.Workloads {
-		if w.AutomountToken() == model.True && hasRBAC[w.Cluster()+"/"+w.Namespace()+"/"+w.ServiceAccount()] {
+		if w.AutomountToken() == model.True && hasRBAC(w) {
 			h := hit{resource: w.Identity(), id: w.ID(), location: *w.Source(), evidence: []string{"service account " + w.ServiceAccount() + " has RBAC permissions"}}
 			if slices.Contains(w.Defaulted(), model.DefaultAutomountToken) {
 				h.defaults = []string{model.DefaultAutomountToken}
