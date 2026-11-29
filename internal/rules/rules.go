@@ -153,11 +153,13 @@ type Finding struct {
 	Hops          []Hop `json:"hops,omitempty"`
 	WorstCaseHops []Hop `json:"worst_case_hops,omitempty"`
 	// Branches: cut edges off the drawn path (and on to the jewel).
-	Branches  [][]Hop         `json:"branches,omitempty"`
-	Paths     int             `json:"paths_found,omitempty"`
-	Truncated bool            `json:"paths_truncated,omitempty"`
-	Factors   scoring.Factors `json:"factors"`
-	Confirmed bool            `json:"confirmed"`
+	Branches  [][]Hop `json:"branches,omitempty"`
+	Paths     int     `json:"paths_found,omitempty"`
+	Truncated bool    `json:"paths_truncated,omitempty"`
+	// TruncatedDetail: when Truncated, the caps and how to raise them (item 18).
+	TruncatedDetail string          `json:"paths_truncated_detail,omitempty"`
+	Factors         scoring.Factors `json:"factors"`
+	Confirmed       bool            `json:"confirmed"`
 	// Status: StatusConfirmed, StatusConfirmedUnlessDenied or
 	// StatusUnconfirmed (DESIGN.md 6.2); the severity is the worst case
 	// whatever the status.
@@ -196,8 +198,11 @@ type Finding struct {
 	Uncuttable []UncuttableEdge `json:"uncuttable"`
 	// LikelyIntended: the likely-intended pairs on the finding's paths,
 	// which its cut does not take (item 9).
-	LikelyIntended    []LikelyIntended `json:"likely_intended,omitempty"`
-	RemediationStatus string           `json:"remediation_status,omitempty"`
+	LikelyIntended []LikelyIntended `json:"likely_intended,omitempty"`
+	// CutIncomplete: the cut leaves a path (a darb bug, item 32): its fix
+	// is not to be trusted.
+	CutIncomplete     bool   `json:"cut_incomplete,omitempty"`
+	RemediationStatus string `json:"remediation_status,omitempty"`
 	// Posture findings.
 	Resource   string   `json:"resource,omitempty"`
 	ResourceID model.ID `json:"-"`

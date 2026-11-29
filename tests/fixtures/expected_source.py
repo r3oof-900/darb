@@ -1984,6 +1984,80 @@ E["33_likely_intended/declared"] = {
 E["33_likely_intended/other_role"] = {"derived_from": "item 9: the bucket policy names another role",
                                       "findings": [classic(), no_default_deny(NS_PAYMENTS), broad_grant(ROLE)]}
 
+# 34 - shortest paths first (item 32; written by hand before the engine
+# changed). The live test found the path listing filled its cap of 100
+# with escalations, which come first in edge order (CAN_ESCALATE <
+# CAN_READ_PLAINTEXT), so a user's direct read was never listed: no
+# PATH-001, and a long escalation path scored the finding. The listing now
+# finds the shortest paths first (by edge count), so at the cap the longest
+# are dropped; the cut was, and is, computed on every state the entry
+# reaches, not on the listed paths.
+# vulnerable: snapshot of 111122223333, PII bucket SSE-S3. ci (active key:
+# credential-leak, 700) reads the bucket (inline s3:GetObject on its
+# objects: explicit, revoke, identity, 3) and may iam:CreateAccessKey on
+# "*"; admin1..3 have no key (no entries; fewer than two keys, so ci can
+# mint one) and an inline Allow "*" on "*"; reader01..12 trust the
+# account root and read the bucket. Paths from ci: the direct read (2
+# edges), and through each admin (its own read, every reader it can assume,
+# its own policies rewritten, the other admins' keys): more than 100, so the
+# pair is truncated, a paths-truncated gap.
+#   PATH-001 ci -> PII: HOLDS_KEY ci, CAN_READ_PLAINTEXT PII: no hop for the
+#   key: 700 x 1000 = 700; pii 900 x blast 1000 = 900; 630, high. ci
+#   reaches the bucket directly, so its escalations are dominated and
+#   merged into this cut. The network: the read (3) plus the three
+#   CreateAccessKey edges (the one "*" statement, broad: narrow, identity,
+#   2 each, into three heads) = 9, below ci's key (9 and the tie loss): the
+#   read and the three escalations; the one CreateAccessKey change is
+#   priced once: cut cost 3 + 2 = 5. Steps sorted by edge: the three
+#   escalations (2 each), then the read (3). The alternative sharing no
+#   edge: ci's key (9); after the admins every cut is dearer (each admin's
+#   read, 12 assumes, its rewrites). (Twelve readers, not the first draft's
+#   forty: enough to pass the cap, and the builder's cost grows with admins
+#   times roles, item 25.) The path shown is the direct one, two
+#   edges; no worst case (the escalations are hidden in this finding).
+#   DARB-POST-008 on each admin (Allow "*" on "*", reached from ci through
+#   its key creation): 600, high. Exit 1.
+ADMINS_34 = [f"arn:aws:iam::{ACCT}:user/admin{i}" for i in (1, 2, 3)]
+CI_READ_34 = f"CAN_READ {CI} -> {PII}"
+MINT_34 = [f"CAN_ESCALATE[iam:create-access-key] {CI} -> {a}" for a in ADMINS_34]
+E["34_shortest_paths/vulnerable"] = {
+    "derived_from": "item 32: a direct read beside escalations that overflow the path cap", "exit_code": 1,
+    "findings": [
+        path_finding("DARB-PATH-001", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
+                     sorted(MINT_34 + [CI_READ_34]), [holds_key(CI)],
+                     fix=[step(m, "identity", "narrow", 2) for m in MINT_34] + [step(CI_READ_34, "identity", "revoke", 3)],
+                     other_side=[], alternative_detail=[key_step(CI)])]
+    + [broad_grant(a) for a in ADMINS_34],
+    # (Corrected after the first run: the gap's contains first named the
+    # entry too, but the entry and jewel are the gap's address; the detail
+    # holds the caps and how to raise them, which the check reads.)
+    "gaps": [{"kind": "paths-truncated", "contains": ["stopped at 100 paths or 10 edges", "paths.max_per_pair"]}]}
+# k8s_escalate: the cluster of scenario 30's kube-system (scanner bound to
+# cluster-admin, its legacy token Secret classified secret) with ci/runner
+# (400, token mounted by default) whose ClusterRole role-editor allows
+# escalate and update on clusterroles (scenario 31: an admin of the
+# cluster), and five service accounts tools/ctl1..5 that may create pods
+# in every namespace (no workloads: no entries). From the admin every
+# controller chain leads to the Secret (each controller creates a pod that
+# mounts it), more than 100 paths: truncated. The shortest: RUNS_AS[k8s-
+# token] runner, CAN_ESCALATE runner (admin), CAN_READ_PLAINTEXT token: 3
+# edges (810): 400 x 810 = 324; secret 1000 x blast 1000; 324, medium (the
+# live case listed an 8-edge path). PATH-002. Cut: the token mount
+# (workload, revoke, 5) ties with the escalation's RBAC rule (rbac, revoke,
+# 5) and is closer to the entry (scenario 30's 5-5 tie); the alternative
+# is the escalation. POST-004 on runner (350, medium) and POST-007 in ci.
+ESCALATE_34 = f"CAN_ESCALATE[rbac-escalate] {SA_RUNNER} -> {SA_RUNNER}"
+E["34_shortest_paths/k8s_escalate"] = {
+    "derived_from": "item 32: an escalated subject reads the token in 3 edges, past 100 longer paths",
+    "findings": [
+        path_finding("DARB-PATH-002", RUNNER, TOKEN_30,
+                     [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_ESCALATE {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}"],
+                     324, "medium", [MOUNT_30], [ESCALATE_34], defaults=[AUTOMOUNT_DEFAULT],
+                     fix=[step(MOUNT_30, "workload", "revoke", 5)], other_side=[],
+                     alternative_detail=[step(ESCALATE_34, "rbac", "revoke", 5)]),
+        posture("DARB-POST-004", RUNNER, 350, "medium", [AUTOMOUNT_DEFAULT]), no_default_deny(NS_CI)],
+    "gaps": [{"kind": "paths-truncated", "contains": ["stopped at 100 paths or 10 edges", "paths.max_per_pair"]}]}
+
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:
 # a node ID is sha256("darb/v1" NUL kind NUL canonical identity); a path

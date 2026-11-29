@@ -106,7 +106,7 @@ func analyze(l *Loaded, cfg *config.Config, failOn string, edit func(*graph.Grap
 	routes := intendedRoutes(g, inv, cfg, intended)
 	uncuttable := intendedEdges(g, routes)
 	likely := likelyIntended(g, inv)
-	opts := paths.Options{Cost: costs(g, cfg, uncuttable), Surcharge: func(id graph.EdgeID) int64 {
+	opts := paths.Options{MaxPaths: cfg.Paths.MaxPerPair, MaxDepth: cfg.Paths.MaxDepth, Cost: costs(g, cfg, uncuttable), Surcharge: func(id graph.EdgeID) int64 {
 		if _, ok := likely[id]; ok {
 			return scoring.LikelySurcharge // inferred, not declared: dear, never uncuttable (review of #17)
 		}
@@ -131,7 +131,8 @@ func analyze(l *Loaded, cfg *config.Config, failOn string, edit func(*graph.Grap
 		Graph:          GraphStats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Pairs: len(pairs)},
 		CatalogVersion: catalog.Version, Registry: reg, AccessGraph: g, intended: uncuttable, Inputs: l.Inputs,
 	}
-	a.GapsCounted = gapsOverTolerance(l.Gaps, cfg)
+	a.Gaps = append(slices.Clone(a.Gaps), truncatedGaps(g, pairs, cfg)...)
+	a.GapsCounted = gapsOverTolerance(a.Gaps, cfg)
 	a.ExitCode = findings.ExitCode(fs, failOn, l.Collected, a.GapsCounted)
 	return a, nil
 }
@@ -218,4 +219,21 @@ func gapsOverTolerance(gaps []coverage.Gap, cfg *config.Config) int {
 		}
 	}
 	return over
+}
+
+// truncatedGaps (item 18): one coverage gap per pair whose path listing
+// stopped at a cap, with the caps and how to raise them. The cap is per
+// (entry, jewel) pair.
+func truncatedGaps(g *graph.Graph, pairs []paths.Pair, cfg *config.Config) []coverage.Gap {
+	var out []coverage.Gap
+	for i := range pairs {
+		if p := &pairs[i]; p.Truncated {
+			out = append(out, coverage.Gap{
+				Kind: coverage.KindPathsTruncated, Source: "paths",
+				Address: g.Node(p.Entry).Identity + " -> " + g.Node(p.Jewel).Identity,
+				Detail:  paths.TruncationDetail(cfg.Paths.MaxPerPair, cfg.Paths.MaxDepth),
+			})
+		}
+	}
+	return out
 }

@@ -27,6 +27,9 @@ const (
 	KindThrottled    Kind = "throttled"
 	KindTimeout      Kind = "timeout"
 	KindAPIError     Kind = "api-error"
+	// KindPathsTruncated: the path listing of a pair stopped at a cap
+	// (darb.yaml paths); the cut is exact, the paths shown are the shortest.
+	KindPathsTruncated Kind = "paths-truncated"
 )
 
 // Gap is one thing the scan could not cover.

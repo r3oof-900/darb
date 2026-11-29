@@ -27,6 +27,15 @@ type Config struct {
 	IntendedAccess []IntendedAccess    `json:"intended_access"`
 	Remediation    Remediation         `json:"remediation"`
 	Coverage       Coverage            `json:"coverage"`
+	Paths          Paths               `json:"paths"`
+}
+
+// Paths bound the listing of each (entry, jewel) pair's paths (item 18):
+// the cut uses the whole graph whatever they are; the paths shown, the
+// worst case and the score come from the shortest ones found.
+type Paths struct {
+	MaxPerPair int `json:"max_per_pair"` // default 100
+	MaxDepth   int `json:"max_depth"`    // edges; default 10
 }
 
 // Terraform says where Terraform resources live when the input does not.
@@ -109,6 +118,7 @@ func Default() *Config {
 		Terraform:   Terraform{Partition: "aws"},
 		CrownJewels: CrownJewels{TagKeys: []string{"DataClass"}, TagValues: []string{"pii", "pci", "phi", "secret"}},
 		ThreatModel: ThreatModel{AssumeCompromised: &yes},
+		Paths:       Paths{MaxPerPair: 100, MaxDepth: 10},
 	}
 }
 
@@ -150,6 +160,9 @@ func (c *Config) validate() error {
 		if v < 0 {
 			add("coverage.tolerance.%s must be >= 0", k)
 		}
+	}
+	if p := c.Paths; p.MaxPerPair < 1 || p.MaxPerPair > 10000 || p.MaxDepth < 1 || p.MaxDepth > 30 {
+		add("paths.max_per_pair must be 1 to 10000 and paths.max_depth 1 to 30, got %d and %d", p.MaxPerPair, p.MaxDepth)
 	}
 	if len(problems) > 0 {
 		slices.Sort(problems)

@@ -107,8 +107,35 @@ func (b *builder) policyFixes(kind graph.Kind, req *eval.Request, set *eval.Poli
 			out = appendSide(out, &fx, rw.guardsResource())
 		}
 	}
+	if len(out) == 0 {
+		out = bothSides(kind, req, set, who, resource, policy, t, rw)
+	}
 	sortFixes(out)
 	return out
+}
+
+// bothSides: when the identity and the resource policies each grant alone
+// (one account: an S3 read through both a role's policy and the bucket
+// policy), neither change breaks the edge, but both together do. That is
+// one side of two parts, priced at their sum (item 32); it was taken for
+// no side at all, so the edge was uncuttable and a finding could show "no
+// fix" where one existed.
+func bothSides(kind graph.Kind, req *eval.Request, set *eval.PolicySet, who *model.Principal, resource, policy string, t *grantTarget, rw *rewriter) []graph.Fix {
+	if who == nil || unrestricted(who.Kind()) || len(set.Identity) == 0 || len(set.Resource) == 0 || kind == graph.Assumes {
+		return nil
+	}
+	without := *set
+	without.Identity, without.Resource = nil, nil
+	if d := eval.Evaluate(req, &without); grants(d.Verdict) {
+		return nil // something else grants it: no change of these two breaks it
+	}
+	id := sideFix(kind, "", graph.SideIdentity, req, set.Identity, t, "", "", who.Identity())
+	res := sideFix(kind, "", graph.SideResource, req, set.Resource, t, resource, resource+" "+policy, "")
+	if rw.guardsIdentity(&id) || rw.guardsResource() || id.Kind == "" || res.Kind == "" {
+		return nil // a part the principal could write back, or one with nothing of its own to change
+	}
+	id.With = []graph.Fix{res}
+	return []graph.Fix{id}
 }
 
 // appendSide adds a side; a guarded side (the principal could write the

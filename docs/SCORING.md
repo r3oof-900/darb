@@ -213,6 +213,14 @@ or turning off something specific):
 The edge's capacity is its cheapest side. An edge with no side left is
 **uncuttable**: no single change breaks it.
 
+**Two parts together (item 32).** In one account an S3 read (or a secret
+read) is allowed when the identity policy or the resource policy allows it,
+so when both do, neither change alone breaks the edge. That is not
+uncuttable: it is one side of two parts that must change together, the
+identity statement and the resource policy, priced at their sum (and reported
+as two steps). It was taken for no side at all, so such an edge was
+uncuttable and a finding could show no fix where one existed.
+
 **Access keys (item 21).** A credential-leak entry is the principal's
 access keys, a node of its own: `HOLDS_KEY` leads from it to the user or
 the root. Like `EXPOSED_TO` it is the entry's exposure (700), not a hop, so
