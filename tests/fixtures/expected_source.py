@@ -1960,16 +1960,23 @@ E["33_likely_intended/vulnerable"] = {
 # uncuttable (remediation.uncuttable_edges: ASSUMES api's account ->
 # payments-api). The route into the role is then RUNS_AS (100) only; the
 # likely read is cheaper: its decrypt, identity, narrow, 91 (other side:
-# the key policy, 92). The read under it no change breaks (uncuttable).
-# No alternative (RUNS_AS is never one). The cut takes the pair: the finding
-# says so (cut: true), with the note that this removes access the bucket
-# policy grants explicitly. Never "no fix".
+# the key policy, 92). No alternative (RUNS_AS is never one). The cut takes
+# the pair: the finding says so (cut: true), with the note that this
+# removes access the bucket policy grants explicitly. Never "no fix".
+# Item 32 (approved by the user): the read itself is no longer uncuttable.
+# In one account the role's policy and the bucket policy each grant it, so
+# neither change alone breaks it, but both together do: one side of two
+# parts, priced at their sum, reported as two steps. It is the alternative
+# sharing no edge with the decrypt: the role's explicit statement,
+# identity, revoke, 3 + 90 (the likely surcharge, carried by the first
+# step) = 93, and the bucket policy naming the role, resource, revoke, 4:
+# 97 in all. Nothing is uncuttable any more.
 E["33_likely_intended/route_uncuttable"] = {
     "derived_from": "review of #17: no other cut than the likely read", "findings": [
         path_finding("DARB-PATH-001", API, PII, [f"RUNS_AS {SA_API}", f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {PII}"],
-                     729, "critical", [DEC_33], [], defaults=IRSA_DEFAULTS,
+                     729, "critical", [DEC_33], [READ_33], defaults=IRSA_DEFAULTS,
                      fix=[step(DEC_33, "identity", "narrow", 91)], other_side=[step(DEC_33, "resource", "narrow", 92)],
-                     alternative_detail=[], uncuttable=[READ_33],
+                     alternative_detail=[step(READ_33, "identity", "revoke", 93), step(READ_33, "resource", "revoke", 4)],
                      likely_intended=[{"principal": ROLE, "resource": PII, "declare": [API], "cut": True}]),
         no_default_deny(NS_PAYMENTS), broad_grant(ROLE)]}
 # declared: the same, with api's read declared (intended_access api,
