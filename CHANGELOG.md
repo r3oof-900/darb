@@ -85,7 +85,11 @@ these.
   own at 600. `findings[].jewel_classification` holds the mapped class. A
   value classifies when it, or the class it maps to, is in
   `crown_jewels.tag_values`. New class `public` (100). New coverage note
-  `Tag values mapped to classes`.
+  `Tag values mapped to classes`. Containment only raises: `public` and
+  `internal` match only a whole value (`public`, `public data`; `internal`,
+  `internal only`, `internal use`), so `NonPublic` or `Public-Assets` stay
+  unclassified; a negation before a heavier class keeps it (`Non-PII` is
+  `pii`).
 
 ### Rule catalog
 

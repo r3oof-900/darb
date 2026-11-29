@@ -12,6 +12,10 @@ func TestClassOf(t *testing.T) {
 		"PHI": "phi", "HIPAA": "phi", "Secret": "secret", "credentials": "secret", "Internal": "internal",
 		"internal-only": "internal", "Public": "public", "GDPR personal data": "pii",
 		"spiiral": "", "gold": "", "": "", "pci2": "",
+		// Review of #16: containment only raises. public and internal are
+		// whole values only; a negation before a heavier class keeps it.
+		"NonPublic": "", "Not-Public": "", "non-public": "", "Public-Assets": "", "PublicBucket": "", "public data": "public",
+		"Non-Internal": "", "InternalTools": "", "Non-PII": "pii", "NotConfidential": "confidential", "Unrestricted": "confidential",
 	} {
 		got, ok := ClassOf(value)
 		if got != want || ok != (want != "") {

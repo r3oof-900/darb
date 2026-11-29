@@ -1,0 +1,61 @@
+{
+  "addons": [],
+  "boundaries": [],
+  "clusters": [],
+  "collected": 1,
+  "entry_points": [
+    {
+      "public": "true",
+      "reason": "credential-leak",
+      "workload": "arn:aws:iam::111122223333:user/reports"
+    }
+  ],
+  "exposures": [],
+  "gaps": [],
+  "mappings": [],
+  "network_policies": [],
+  "node_groups": [],
+  "pod_identity": [],
+  "policies": [
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:user/reports#inline/inline",
+      "source": "arn:aws:iam::111122223333:user/reports via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::example-data/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:user/reports",
+      "unresolved_statements": 0
+    }
+  ],
+  "principals": [
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:user/reports",
+      "kind": "aws:iam:user",
+      "source": "arn:aws:iam::111122223333:user/reports via iam:GetAccountAuthorizationDetails"
+    }
+  ],
+  "rbac": [],
+  "resources": [
+    {
+      "account": "111122223333",
+      "arn": "arn:aws:s3:::example-data",
+      "classification": "public",
+      "classified_by": "tag:DataClass",
+      "defaulted": [],
+      "encryption": {
+        "Type": "AES256",
+        "KeyARN": "",
+        "BucketKey": "true"
+      },
+      "kind": "aws:s3:bucket",
+      "region": "us-east-1",
+      "restrict_public_buckets": "true",
+      "source": "arn:aws:s3:::example-data via s3:GetBucketPolicy"
+    }
+  ],
+  "service_accounts": [],
+  "trusts": [],
+  "workloads": []
+}

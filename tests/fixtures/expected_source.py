@@ -1872,6 +1872,33 @@ E["32_tag_value_classes/default_values"] = {
     "findings": [direct_read_32(CUSTOMERS_32, 630, "high"), direct_read_32(ORDERS_32, 280, "medium")],
     "notes": [{"subject": "Tag values mapped to classes", "contains": ["DataClass=Restricted-PII -> pii"]},
               unclassified_note(ORDERS_32)]}
+# Review of #16: containment only raises a classification, never lowers it
+# (SCORING.md 1.2). public (100) is below unclassified (400), and internal
+# (400) gives it no weight: these two match only a whole value from a short
+# explicit list (public, public data; internal, internal only, internal
+# use), never a token or a substring, so no negation or compound can lower
+# a store. The heavier classes still match by containment: a negation
+# before one (Non-PII) does not lower either; of unclassified and the class
+# itself the heavier is kept, the class. Each variant: one bucket,
+# example-data, tagged DataClass=<value>, read by reports (700, one edge,
+# revoke 3, the key the alternative); tag_values: [pii, public], so the
+# exact "Public" classifies. Blast 1000 (one classified jewel at most;
+# unclassified ones do not count).
+#   non_public (NonPublic), not_public (Not-Public), public_assets
+#   (Public-Assets): no class; not listed: unclassified, 400; 700 x 400 =
+#   280, medium; the unclassified note names the bucket.
+#   public_exact (Public): public, 100; 700 x 100 = 70, info.
+#   non_pii (Non-PII): pii, 900; 700 x 900 = 630, high; the note lists
+#   "DataClass=Non-PII -> pii".
+DATA_32 = "arn:aws:s3:::example-data"
+for name, value in (("non_public", "NonPublic"), ("not_public", "Not-Public"), ("public_assets", "Public-Assets")):
+    E[f"32_tag_value_classes/{name}"] = {"derived_from": f"review of #16: {value} never lowers a store below unclassified",
+                                         "findings": [direct_read_32(DATA_32, 280, "medium")], "notes": [unclassified_note(DATA_32)]}
+E["32_tag_value_classes/public_exact"] = {"derived_from": "review of #16: the whole value Public is public",
+                                          "findings": [direct_read_32(DATA_32, 70, "info")]}
+E["32_tag_value_classes/non_pii"] = {"derived_from": "review of #16: a negation before a heavier class does not lower it",
+                                     "findings": [direct_read_32(DATA_32, 630, "high")],
+                                     "notes": [{"subject": "Tag values mapped to classes", "contains": ["DataClass=Non-PII -> pii"]}]}
 
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:
