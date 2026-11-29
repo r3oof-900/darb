@@ -46,7 +46,7 @@ know. `confidence` is still reported per finding, and as the factor
 
 | Factor | Value (per-mille) | Source |
 |---|---|---|
-| **classification** — crown jewel | `secret`, `pci`, `phi` 1000; `pii` 900; `confidential` 700; default heuristic "tagged sensitive" 600; `internal` 400; `unclassified` 400 | crown-jewel marking (configurable map) |
+| **classification** — crown jewel | `secret`, `pci`, `phi` 1000; `pii` 900; `confidential` 700; default heuristic "tagged sensitive" 600; `internal` 400; `unclassified` 400; `public` 100 | crown-jewel marking (configurable map); a tag or explicit value is mapped to one of these classes first (below) |
 | **blast_radius** | `1000 + 100 × floor(log2(N))`, capped at `1500`, where `N` = number of distinct **classified** crown jewels reachable from the same entry point (`unclassified` ones are not counted; `N = 0` gives 1000) | path engine reachability |
 
 **`unclassified` (decided after v0.1.0-rc.1).** A data store that nothing
@@ -60,6 +60,35 @@ not counted in blast radius, and posture rules do not apply to it. Scenario
 24: an untagged bucket read through IRSA by a workload that is not exposed:
 400 × 810 = 324; 324 × 400 = 129, low. `crown_jewels.unclassified: ignore`
 drops these jewels and the report says so.
+
+**Values mapped to classes (item 7, after the real-account test).** A
+classification tag's value, and an explicit classification, is mapped to a
+known class by normalised containment: the value is split into lowercase
+tokens at every character that is not a letter or digit and at camelCase
+boundaries (`RestrictedPII`: `restricted`, `pii`), and the heaviest class one
+of whose words it holds wins:
+
+| Class | Words |
+|---|---|
+| `secret` | secret, secrets, credential, credentials |
+| `pci` | pci, cardholder |
+| `phi` | phi, hipaa |
+| `pii` | pii, personal, gdpr |
+| `confidential` | confidential, restricted |
+| `internal` | internal |
+| `public` | public |
+
+A word of six letters or more also matches inside a token
+(`HighlyConfidential`); a shorter one (pii, pci, phi, gdpr) only as a whole
+token, so `spiiral` is not pii. `crown_jewels.tag_values` stays the list of
+values that classify: a value classifies when it, or the class it maps to, is
+listed (a listed value is mapped the same way); a listed value that maps to
+no class is a class of its own at the "tagged sensitive" weight, 600, as
+before. A note lists every value taken as another class. Why: the real
+account's `Restricted-PII` bucket was its own class (600) and scored 583,
+below the `Confidential` one at 680. Scenario 32, reports (700) reading both
+(blast 1100): `Restricted-PII` 700 × 990 = 693, high; `Confidential` 700 ×
+770 = 539, high.
 
 ### 1.3 Severity bands
 

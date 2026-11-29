@@ -67,6 +67,16 @@ these.
   bundle, or not one darb wrote) is a usage error: **exit 2**, with the
   reason. It was exit 3.
 
+### Classification (item 7)
+
+- **Behaviour change:** a classification tag's value (and an explicit
+  classification) is mapped to a known class by normalised containment
+  before it is used: `Restricted-PII` is `pii` (900), not a class of its
+  own at 600. `findings[].jewel_classification` holds the mapped class. A
+  value classifies when it, or the class it maps to, is in
+  `crown_jewels.tag_values`. New class `public` (100). New coverage note
+  `Tag values mapped to classes`.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,

@@ -103,7 +103,9 @@ func Load(ctx context.Context, in *Inputs) (*Loaded, error) {
 	if err != nil {
 		return nil, fmt.Errorf("normalize: %w", err)
 	}
-	inv.Resources = classify.CrownJewels(inv.Resources, jewelRules(in.Config))
+	rules := jewelRules(in.Config)
+	inv.Resources = classify.CrownJewels(inv.Resources, rules)
+	l.notes = append(l.notes, mappedTagNote(classify.MappedTags(inv.Resources))...)
 	var kept []*model.Resource
 	inv.Resources, kept = classify.TokenSecrets(inv)
 	l.notes = append(l.notes, tokenNotes(inv, kept)...)

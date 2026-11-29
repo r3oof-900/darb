@@ -23,7 +23,7 @@ clusters:                      # Kubernetes clusters of --k8s and live scans
 
 crown_jewels:                  # what counts as sensitive data
   tag_keys: [DataClass]        # default [DataClass]
-  tag_values: [pii, pci, phi, secret]   # default; the value is the classification
+  tag_values: [pii, pci, phi, secret]   # default; a value is mapped to its class (SCORING.md 1.2: Restricted-PII is pii)
   explicit:
     - {arn: "arn:aws:s3:::acme-customer-pii", classification: pii}
   unclassified: include        # default; ignore: untagged data stores are no jewels
@@ -51,7 +51,7 @@ coverage:
 | `version` | must be `1` | yes |
 | `terraform.account`, `.region`, `.partition` | the account, region and partition of Terraform resources whose provider names none; an unknown account is an unresolved placeholder and a gap, never "" | account must be 12 digits |
 | `clusters[]` | `name` (as `--k8s DIR=NAME` and findings use it), `account` and `region` (the cluster's identity becomes its EKS ARN), `oidc_issuer` (IRSA: the issuer roles must trust) | name required and unique; account 12 digits; issuer `https://` |
-| `crown_jewels.tag_keys`, `.tag_values` | a resource tagged with one of the keys and one of the values is a crown jewel, classified by the value (docs/SCORING.md §1.2) | — |
+| `crown_jewels.tag_keys`, `.tag_values` | a resource tagged with one of the keys is a crown jewel when the value, or the known class it maps to by normalised containment, is listed (`Restricted-PII` maps to `pii`); it is classified by that class, or by the value itself when it maps to none (docs/SCORING.md §1.2) | — |
 | `crown_jewels.explicit[]` | resources marked by ARN with a classification | — |
 | `crown_jewels.unclassified` | `include` (default): a data store (S3 bucket, Secrets Manager secret, SecureString parameter, Kubernetes Secret) that nothing above classifies is a crown jewel of classification `unclassified` (value 400, not counted in blast radius, no posture rules), named in a coverage note; `ignore`: it is no jewel, and the note says it was not scanned (DESIGN.md §5) | `include` or `ignore` |
 | `threat_model.assume_compromised` | with `true`, every workload is an entry point (exposure 400); with `false`, only exposed ones (DESIGN.md §5) | — |

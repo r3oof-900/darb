@@ -1,0 +1,109 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "item 7: the default tag_values map Restricted-PII to pii",
+  "findings": [
+    {
+      "rule": "DARB-PATH-001",
+      "entry": "arn:aws:iam::111122223333:user/reports",
+      "jewel": "arn:aws:s3:::example-customers",
+      "path": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/reports",
+        "CAN_READ_PLAINTEXT arn:aws:s3:::example-customers"
+      ],
+      "confirmed": true,
+      "confidence": "high",
+      "score": 630,
+      "severity": "high",
+      "chokepoints": [
+        "CAN_READ arn:aws:iam::111122223333:user/reports -> arn:aws:s3:::example-customers"
+      ],
+      "alternative_fix": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/reports#access-keys -> arn:aws:iam::111122223333:user/reports"
+      ],
+      "defaults_used": [],
+      "fix": [
+        {
+          "edge": "CAN_READ arn:aws:iam::111122223333:user/reports -> arn:aws:s3:::example-customers",
+          "side": "identity",
+          "fix_kind": "revoke",
+          "cost": 3
+        }
+      ],
+      "other_side_fix": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "HOLDS_KEY arn:aws:iam::111122223333:user/reports#access-keys -> arn:aws:iam::111122223333:user/reports",
+          "side": "credential",
+          "fix_kind": "revoke",
+          "cost": 9
+        }
+      ],
+      "status": "confirmed",
+      "also_fixes": [],
+      "uncuttable": [],
+      "remediation_status": "complete",
+      "fingerprint": "066b0cf623e5342081c6dda5c7644c846b09ab9d5a05c052b7c4ec9c323c7869"
+    },
+    {
+      "rule": "DARB-PATH-001",
+      "entry": "arn:aws:iam::111122223333:user/reports",
+      "jewel": "arn:aws:s3:::example-orders",
+      "path": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/reports",
+        "CAN_READ_PLAINTEXT arn:aws:s3:::example-orders"
+      ],
+      "confirmed": true,
+      "confidence": "high",
+      "score": 280,
+      "severity": "medium",
+      "chokepoints": [
+        "CAN_READ arn:aws:iam::111122223333:user/reports -> arn:aws:s3:::example-orders"
+      ],
+      "alternative_fix": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/reports#access-keys -> arn:aws:iam::111122223333:user/reports"
+      ],
+      "defaults_used": [],
+      "fix": [
+        {
+          "edge": "CAN_READ arn:aws:iam::111122223333:user/reports -> arn:aws:s3:::example-orders",
+          "side": "identity",
+          "fix_kind": "revoke",
+          "cost": 3
+        }
+      ],
+      "other_side_fix": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "HOLDS_KEY arn:aws:iam::111122223333:user/reports#access-keys -> arn:aws:iam::111122223333:user/reports",
+          "side": "credential",
+          "fix_kind": "revoke",
+          "cost": 9
+        }
+      ],
+      "status": "confirmed",
+      "also_fixes": [],
+      "uncuttable": [],
+      "remediation_status": "complete",
+      "fingerprint": "e238abbc976066e0469b2132de93c6386f6781f98beaa87b87bfbc474324dda0"
+    }
+  ],
+  "notes": [
+    {
+      "subject": "Tag values mapped to classes",
+      "contains": [
+        "DataClass=Restricted-PII -> pii"
+      ]
+    },
+    {
+      "subject": "Unclassified data stores",
+      "contains": [
+        "1 data store has no classification; treated as `unclassified`",
+        "tag them or list them in `crown_jewels.explicit`",
+        "arn:aws:s3:::example-orders"
+      ]
+    }
+  ],
+  "absent": [],
+  "intended_access": [],
+  "no_edges": []
+}

@@ -87,6 +87,8 @@ func Classification(class string) int {
 		return 700
 	case "internal", "unclassified":
 		return 400
+	case "public":
+		return 100 // tagged public: its owner says it holds nothing to protect (item 7)
 	}
 	return 600 // tagged sensitive (default heuristic)
 }

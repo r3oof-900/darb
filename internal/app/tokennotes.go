@@ -38,3 +38,20 @@ func tokenNotes(inv *model.Inventory, kept []*model.Resource) []access.Note {
 	}
 	return out
 }
+
+// NoteMappedTags names the classification tag values taken as another
+// class (item 7).
+const NoteMappedTags = "Tag values mapped to classes"
+
+// mappedTagNote: one note listing each tag value a jewel took as a known
+// class by normalised containment (SCORING.md §1.2), so a reader sees why
+// "Restricted-PII" is pii.
+func mappedTagNote(mapped []string) []access.Note {
+	if len(mapped) == 0 {
+		return nil
+	}
+	return []access.Note{{
+		Kind: "classification", Subject: NoteMappedTags,
+		Detail: "classification tag values mapped to a known class by normalised containment (SCORING.md 1.2): " + strings.Join(mapped, "; "),
+	}}
+}
