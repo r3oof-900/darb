@@ -281,6 +281,7 @@ type LikelyIntended struct {
 	Resource  string   `json:"resource"`
 	Evidence  string   `json:"evidence"`
 	Declare   []string `json:"declare"`
+	Cut       bool     `json:"cut"` // the cut takes the read: it removes access the bucket policy grants
 }
 
 // UncuttableEdge is an underlying edge no single change breaks.

@@ -1189,15 +1189,24 @@ XDECRYPT = f"CAN_DECRYPT[for {PII}] {READER_B} -> {PII_KEY}"
 # no alternative (RUNS_AS is never one). The finding names the pair and the
 # workload whose declaration would confirm it, api (reader is its own IRSA
 # role). Score, status and undecided are unchanged.
+# Review of #17: likely intended is darb's inference, not the user's
+# decision, so the read is not uncuttable: each side of its underlying
+# edges costs 90 more (above every other side, below RUNS_AS's 100;
+# SCORING.md 4.1), and a side resting only on a resolve step does not
+# count. The cut is still the trust (7); the alternative sharing no edge
+# is now the likely read itself, at its cheapest side: reader's explicit
+# identity statement, revoke, 3 + 90 = 93 (the bucket policy side, 4 + 90,
+# and the grant, 4 + 90, are dearer). The cut does not take the pair.
 XTRUST = f"ASSUMES {SA_API_B} -> {READER_B}"
 E["27_kms_grant_cross_account/vulnerable"] = {
     "derived_from": "review of darb#4: a KMS grant to a role of another account with no kms permission of its own", "exit_code": 1,
     "findings": [
         path_finding("DARB-PATH-001", API_B, PII, [f"RUNS_AS {SA_API_B}", f"ASSUMES {READER_B}", f"CAN_READ_PLAINTEXT {PII}"],
-                     729, "critical", [XTRUST], [], confirmed=False, confidence="low", defaults=IRSA_DEFAULTS,
+                     729, "critical", [XTRUST], [XREAD], confirmed=False, confidence="low", defaults=IRSA_DEFAULTS,
                      undecided=["aws_kms_grant.reader", "another account"],
-                     fix=[step(XTRUST, "trust", "revoke", 7)], other_side=[], alternative_detail=[],
-                     likely_intended=[{"principal": READER_B, "resource": PII, "declare": [API_B]}]),
+                     fix=[step(XTRUST, "trust", "revoke", 7)], other_side=[],
+                     alternative_detail=[step(XREAD, "identity", "revoke", 93)],
+                     likely_intended=[{"principal": READER_B, "resource": PII, "declare": [API_B], "cut": False}]),
         no_default_deny(NS_PAYMENTS_B)],
     "notes": [kms_runtime_note(PII_KEY)], "gaps_absent": [OWNERSHIP_UNKNOWN]}
 # fixed: reader's identity policy also has an explicit Deny of kms:Decrypt
@@ -1928,14 +1937,40 @@ E["32_tag_value_classes/non_pii"] = {"derived_from": "review of #16: a negation 
 # vulnerable: the bucket policy names payments-api. api -> PII as scenario
 # 1 (729, critical), but the read is no longer cut: the fix is the route
 # into payments-api, the IRSA trust (:sub exact: revoke, trust, 7), no
-# other side, no alternative. Declaring api's access confirms it.
+# other side. Declaring api's access confirms it.
+# Review of #17: the likely read is dear, not uncuttable (+90 on each side
+# of its underlying edges, see 27). The read itself has no side: in one
+# account the role's identity policy and the bucket policy each grant it,
+# so neither change alone breaks it. The decrypt does: the role's broad
+# kms:Decrypt (identity, narrow, 1 + 90 = 91) or the default key policy
+# (resource, narrow, 2 + 90 = 92). The cut stays the trust (7); the
+# alternative is the decrypt, 91.
 TRUST_33 = f"ASSUMES {SA_API} -> {ROLE}"
+DEC_33 = f"CAN_DECRYPT[for {PII}] {ROLE} -> {PII_KEY}"
+READ_33 = f"CAN_READ {ROLE} -> {PII}"
 E["33_likely_intended/vulnerable"] = {
     "derived_from": "item 9: a bucket policy names the role by its exact ARN", "findings": [
         path_finding("DARB-PATH-001", API, PII, [f"RUNS_AS {SA_API}", f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {PII}"],
-                     729, "critical", [TRUST_33], [], defaults=IRSA_DEFAULTS,
-                     fix=[step(TRUST_33, "trust", "revoke", 7)], other_side=[], alternative_detail=[],
-                     likely_intended=[{"principal": ROLE, "resource": PII, "declare": [API]}]),
+                     729, "critical", [TRUST_33], [DEC_33], defaults=IRSA_DEFAULTS,
+                     fix=[step(TRUST_33, "trust", "revoke", 7)], other_side=[],
+                     alternative_detail=[step(DEC_33, "identity", "narrow", 91)],
+                     likely_intended=[{"principal": ROLE, "resource": PII, "declare": [API], "cut": False}]),
+        no_default_deny(NS_PAYMENTS), broad_grant(ROLE)]}
+# route_uncuttable (review of #17): the same, with the trust declared
+# uncuttable (remediation.uncuttable_edges: ASSUMES api's account ->
+# payments-api). The route into the role is then RUNS_AS (100) only; the
+# likely read is cheaper: its decrypt, identity, narrow, 91 (other side:
+# the key policy, 92). The read under it no change breaks (uncuttable).
+# No alternative (RUNS_AS is never one). The cut takes the pair: the finding
+# says so (cut: true), with the note that this removes access the bucket
+# policy grants explicitly. Never "no fix".
+E["33_likely_intended/route_uncuttable"] = {
+    "derived_from": "review of #17: no other cut than the likely read", "findings": [
+        path_finding("DARB-PATH-001", API, PII, [f"RUNS_AS {SA_API}", f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {PII}"],
+                     729, "critical", [DEC_33], [], defaults=IRSA_DEFAULTS,
+                     fix=[step(DEC_33, "identity", "narrow", 91)], other_side=[step(DEC_33, "resource", "narrow", 92)],
+                     alternative_detail=[], uncuttable=[READ_33],
+                     likely_intended=[{"principal": ROLE, "resource": PII, "declare": [API], "cut": True}]),
         no_default_deny(NS_PAYMENTS), broad_grant(ROLE)]}
 # declared: the same, with api's read declared (intended_access api,
 # s3:GetObject, PII/*): the access through api's own role is not reported

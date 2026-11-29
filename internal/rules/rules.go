@@ -109,6 +109,9 @@ type LikelyIntended struct {
 	Resource  string   `json:"resource"`
 	Evidence  string   `json:"evidence"`
 	Declare   []string `json:"declare"`
+	// Cut: the finding's cut takes this pair's read (no cheaper cut was
+	// left): it removes access the bucket policy grants explicitly.
+	Cut bool `json:"cut"`
 }
 
 // EntryNode is the node a finding from entry n names: its principal for a

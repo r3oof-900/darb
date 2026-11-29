@@ -35,7 +35,7 @@ func likelyIntended(g *graph.Graph, inv *model.Inventory) map[graph.EdgeID]rules
 		}
 		for _, st := range ap.Doc.Statements() {
 			for _, who := range access.ExactReaders(st, bucket.ARN()) {
-				markRead(g, principals[who], bucket.ID(), rules.LikelyIntended{
+				markRead(g, principals[who], bucket.ID(), &rules.LikelyIntended{
 					Principal: who, Resource: bucket.ARN(), Declare: ownWorkloads(inv, who),
 					Evidence: "the bucket policy " + ap.Doc.ID() + " names " + who + " (statement " + statementName(st) + ")",
 				}, out)
@@ -47,7 +47,7 @@ func likelyIntended(g *graph.Graph, inv *model.Inventory) map[graph.EdgeID]rules
 
 // markRead marks the principal's derived read of the bucket, and the edges
 // under it, as the likely-intended pair li.
-func markRead(g *graph.Graph, principal, bucket model.ID, li rules.LikelyIntended, out map[graph.EdgeID]rules.LikelyIntended) {
+func markRead(g *graph.Graph, principal, bucket model.ID, li *rules.LikelyIntended, out map[graph.EdgeID]rules.LikelyIntended) {
 	pn, ok := g.Lookup(principal)
 	jn, ok2 := g.Lookup(bucket)
 	if !ok || !ok2 {
@@ -55,9 +55,9 @@ func markRead(g *graph.Graph, principal, bucket model.ID, li rules.LikelyIntende
 	}
 	for _, id := range g.Out(pn) {
 		if e := g.Edge(id); e.Kind == graph.CanReadPlaintext && e.To == jn {
-			out[id] = li
+			out[id] = *li
 			for _, u := range e.Under {
-				out[u] = li
+				out[u] = *li
 			}
 		}
 	}

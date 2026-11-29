@@ -236,7 +236,14 @@ func (p *printer) explanation(indent string, e *schema.Explanation) {
 // that would confirm it.
 func (p *printer) likely(f *schema.Finding) {
 	for _, li := range f.LikelyIntended {
-		p.printf("    likely intended: %s reads %s (%s); not cut. Confirm it in darb.yaml:\n", li.Principal, li.Resource, li.Evidence)
+		if li.Cut {
+			// No cheaper cut was left (review of #17): the fix takes it.
+			p.printf("    likely intended: %s reads %s (%s). The fix above cuts it: "+
+				"this removes access that the bucket policy grants explicitly; declare intended_access if it is needed:\n",
+				li.Principal, li.Resource, li.Evidence)
+		} else {
+			p.printf("    likely intended: %s reads %s (%s); not cut. Confirm it in darb.yaml:\n", li.Principal, li.Resource, li.Evidence)
+		}
 		for _, w := range li.Declare {
 			p.printf("      intended_access: - {principal: %q, action: \"s3:GetObject\", resource: \"%s/*\"}\n", w, li.Resource)
 		}

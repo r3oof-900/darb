@@ -106,10 +106,12 @@ func analyze(l *Loaded, cfg *config.Config, failOn string, edit func(*graph.Grap
 	routes := intendedRoutes(g, inv, cfg, intended)
 	uncuttable := intendedEdges(g, routes)
 	likely := likelyIntended(g, inv)
-	for id := range likely {
-		uncuttable[id] = true // likely intended (item 9): never cut, as declared intended access
-	}
-	opts := paths.Options{Cost: costs(g, cfg, uncuttable)}
+	opts := paths.Options{Cost: costs(g, cfg, uncuttable), Surcharge: func(id graph.EdgeID) int64 {
+		if _, ok := likely[id]; ok {
+			return scoring.LikelySurcharge // inferred, not declared: dear, never uncuttable (review of #17)
+		}
+		return 0
+	}}
 
 	jewelNodes := map[graph.NodeID]*model.Resource{}
 	var dataJewels []graph.NodeID

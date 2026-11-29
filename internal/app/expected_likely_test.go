@@ -15,6 +15,7 @@ type expectedLikely struct {
 	Principal string   `json:"principal"`
 	Resource  string   `json:"resource"`
 	Declare   []string `json:"declare"`
+	Cut       bool     `json:"cut"`
 }
 
 // compareLikely: a path finding's likely-intended pairs are those stated,
@@ -25,7 +26,7 @@ func compareLikely(e *expectedFinding, a *rules.Finding) []string {
 	}
 	got := []expectedLikely{}
 	for _, li := range a.LikelyIntended {
-		got = append(got, expectedLikely{Principal: li.Principal, Resource: li.Resource, Declare: li.Declare})
+		got = append(got, expectedLikely{Principal: li.Principal, Resource: li.Resource, Declare: li.Declare, Cut: li.Cut})
 	}
 	w, _ := json.Marshal(append([]expectedLikely{}, e.LikelyIntended...))
 	g, _ := json.Marshal(got)

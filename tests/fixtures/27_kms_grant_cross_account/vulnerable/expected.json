@@ -19,7 +19,9 @@
       "chokepoints": [
         "ASSUMES k8s:arn:aws:eks:us-east-1:444455556666:cluster/prod/payments/ServiceAccount/api -> arn:aws:iam::444455556666:role/reader"
       ],
-      "alternative_fix": [],
+      "alternative_fix": [
+        "CAN_READ arn:aws:iam::444455556666:role/reader -> arn:aws:s3:::acme-customer-pii"
+      ],
       "defaults_used": [
         "eks.irsa.audience",
         "eks.irsa.oidc-provider-audience"
@@ -33,7 +35,14 @@
         }
       ],
       "other_side_fix": [],
-      "alternative_fix_detail": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "CAN_READ arn:aws:iam::444455556666:role/reader -> arn:aws:s3:::acme-customer-pii",
+          "side": "identity",
+          "fix_kind": "revoke",
+          "cost": 93
+        }
+      ],
       "status": "unconfirmed",
       "undecided": [
         "aws_kms_grant.reader",
@@ -47,7 +56,8 @@
           "resource": "arn:aws:s3:::acme-customer-pii",
           "declare": [
             "k8s:arn:aws:eks:us-east-1:444455556666:cluster/prod/payments/Deployment/api"
-          ]
+          ],
+          "cut": false
         }
       ],
       "remediation_status": "complete",
