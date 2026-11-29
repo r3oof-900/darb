@@ -199,3 +199,27 @@ func TestCollectAccountBlock(t *testing.T) {
 		t.Fatalf("denied: %+v %v", denied.PublicAccessBlock, rec.Gaps())
 	}
 }
+
+// Item 16: a failed call in one service stops only what depends on it. A
+// denied GetAccountAuthorizationDetails or ListBuckets used to cancel every
+// other service (their errors reached the errgroup) and fail the collection.
+func TestCollectContinuesAfterIAMAndS3Fail(t *testing.T) {
+	ff := &awsfake.Factory{Fail: map[string]error{
+		"GetAccountAuthorizationDetails": awsfake.Denied("AccessDenied"),
+		"ListBuckets":                    awsfake.Denied("AccessDenied"),
+	}}
+	a, rec := run(t, ff, "eu-west-1")
+	if a.Auth != nil || a.Buckets != nil {
+		t.Fatalf("auth %v buckets %v: their listings failed", a.Auth, a.Buckets)
+	}
+	if len(a.Keys) == 0 || len(a.Clusters) == 0 || len(a.Secrets) == 0 || len(a.Params) == 0 {
+		t.Fatalf("the other services were not collected: keys %d clusters %d secrets %d params %d",
+			len(a.Keys), len(a.Clusters), len(a.Secrets), len(a.Params))
+	}
+	if a.PublicAccessBlock == nil || a.PublicAccessBlockFailed {
+		t.Fatal("the account's Block Public Access does not depend on ListBuckets")
+	}
+	if n := rec.Count(coverage.KindAccessDenied); n != 2 {
+		t.Fatalf("%d access-denied gaps, want 2: %v", n, rec.Gaps())
+	}
+}

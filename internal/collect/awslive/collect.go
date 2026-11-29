@@ -116,14 +116,17 @@ func collectAccount(ctx context.Context, o *Options, t Target) (*account, error)
 	a.acct.ID = *id.Account
 	a.acct.Partition = partitionOf(deref(id.Arn))
 	g, gctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return a.iam(gctx, c) })
-	g.Go(func() error { return a.s3(gctx, c) })
+	// A service that stops on a failed call (recorded, a gap) stops only
+	// itself: only the caller's ctx ends the collection (item 16; a denied
+	// IAM call used to cancel every other service through the errgroup).
+	g.Go(func() error { return onlyDone(a.iam(gctx, c)) })
+	g.Go(func() error { return onlyDone(a.s3(gctx, c)) })
 	for _, r := range o.Regions {
 		rc := o.Factory.Clients(t, r)
-		g.Go(func() error { return a.kms(gctx, rc, r) })
-		g.Go(func() error { return a.eks(gctx, rc, r) })
-		g.Go(func() error { return a.secrets(gctx, rc, r) })
-		g.Go(func() error { return a.ssm(gctx, rc, r) })
+		g.Go(func() error { return onlyDone(a.kms(gctx, rc, r)) })
+		g.Go(func() error { return onlyDone(a.eks(gctx, rc, r)) })
+		g.Go(func() error { return onlyDone(a.secrets(gctx, rc, r)) })
+		g.Go(func() error { return onlyDone(a.ssm(gctx, rc, r)) })
 	}
 	if err := g.Wait(); err != nil {
 		return nil, err
@@ -169,6 +172,14 @@ var errFailed = errors.New("call failed (recorded)")
 
 // done reports whether err must stop the caller: only cancellation does.
 func done(err error) bool { return err != nil && !errors.Is(err, errFailed) }
+
+// onlyDone: err when the caller's ctx is done, nil for a recorded failure.
+func onlyDone(err error) error {
+	if done(err) {
+		return err
+	}
+	return nil
+}
 
 // classify maps an SDK error to a call outcome. The SDK has already
 // retried throttling and transient errors (adaptive mode).

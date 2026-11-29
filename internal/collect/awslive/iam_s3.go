@@ -65,6 +65,11 @@ func reencode(v, into any) error {
 // s3 lists the buckets and reads each one's location, policy, default
 // encryption, Block Public Access and tags, from a client in its region.
 func (a *account) s3(ctx context.Context, c *Clients) error {
+	// The account's Block Public Access does not depend on the bucket list:
+	// it is read even when ListBuckets fails.
+	if err := a.accountBlock(ctx, c); done(err) {
+		return err
+	}
 	var buckets []*awsraw.Bucket
 	err := a.call(ctx, "s3", "", "ListBuckets", "", func(ctx context.Context) error {
 		p := s3.NewListBucketsPaginator(c.S3, &s3.ListBucketsInput{})
@@ -80,9 +85,6 @@ func (a *account) s3(ctx context.Context, c *Clients) error {
 		return nil
 	})
 	if err != nil {
-		return err
-	}
-	if err := a.accountBlock(ctx, c); done(err) {
 		return err
 	}
 	if err := group(ctx, a, buckets, func(ctx context.Context, b *awsraw.Bucket) error { return a.bucket(ctx, c, b) }); err != nil {
