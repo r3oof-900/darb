@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/r3oof-900/darb/internal/collect"
@@ -80,7 +82,7 @@ func sample() *awsraw.Snapshot {
 func TestWriteThenCollectRoundTrips(t *testing.T) {
 	root := t.TempDir()
 	in := sample()
-	if err := Write(filepath.Join(root, "bundle"), in); err != nil {
+	if err := Write(context.Background(), filepath.Join(root, "bundle"), in, false); err != nil {
 		t.Fatal(err)
 	}
 	rec := &coverage.Recorder{}
@@ -127,7 +129,7 @@ func TestWriteIsDeterministic(t *testing.T) {
 		return files
 	}
 	for _, d := range []string{"a", "b"} {
-		if err := Write(filepath.Join(root, d), sample()); err != nil {
+		if err := Write(context.Background(), filepath.Join(root, d), sample(), false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -150,7 +152,7 @@ func keys(m map[string]string) []string {
 
 func TestWriteRefusesAnExistingDirectory(t *testing.T) {
 	dir := t.TempDir()
-	if err := Write(dir, sample()); !errors.Is(err, ErrWrite) {
+	if err := Write(context.Background(), dir, sample(), false); !errors.Is(err, ErrExists) {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -162,7 +164,7 @@ func TestFailedAccountBlockReadsBackFailed(t *testing.T) {
 	snap := &awsraw.Snapshot{Accounts: []*awsraw.Account{{ID: "111122223333", Partition: "aws", Calls: []awsraw.Call{
 		{Service: "s3control", API: "GetPublicAccessBlock", Target: "111122223333", Status: awsraw.StatusAccessDenied, Error: "AccessDenied"},
 	}}}}
-	if err := Write(filepath.Join(root, "bundle"), snap); err != nil {
+	if err := Write(context.Background(), filepath.Join(root, "bundle"), snap, false); err != nil {
 		t.Fatal(err)
 	}
 	out, err := Collect(context.Background(), &collect.Input{Root: root, Path: "bundle", Limits: safeio.DefaultLimits()}, &coverage.Recorder{})
@@ -171,5 +173,73 @@ func TestFailedAccountBlockReadsBackFailed(t *testing.T) {
 	}
 	if a := out.Accounts[0]; !a.PublicAccessBlockFailed || a.PublicAccessBlock != nil {
 		t.Fatalf("account %+v", a)
+	}
+}
+
+// entries lists root's entries: the bundle and nothing else (no
+// <dir>.tmp-* or <dir>.old-* left behind).
+func entries(t *testing.T, root string) []string {
+	t.Helper()
+	es, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range es {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+// Item 16: the bundle is written atomically. A write cut short (ctx ended
+// before the rename) leaves nothing; --force replaces only a bundle.
+func TestWriteIsAtomic(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "bundle")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := Write(ctx, dir, sample(), false); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled: err %v", err)
+	}
+	if got := entries(t, root); len(got) != 0 {
+		t.Fatalf("a cancelled write left %v", got)
+	}
+	if err := Write(context.Background(), dir, sample(), false); err != nil {
+		t.Fatal(err)
+	}
+	if !IsBundle(dir) || !slices.Equal(entries(t, root), []string{"bundle"}) {
+		t.Fatalf("bundle %t, entries %v", IsBundle(dir), entries(t, root))
+	}
+	if err := Write(context.Background(), dir, sample(), false); !errors.Is(err, ErrExists) {
+		t.Fatalf("existing bundle without replace: err %v", err)
+	}
+	stale := filepath.Join(dir, "stale.json")
+	if err := os.WriteFile(stale, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(context.Background(), dir, sample(), true); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	if _, err := os.Stat(stale); !errors.Is(err, os.ErrNotExist) || !slices.Equal(entries(t, root), []string{"bundle"}) {
+		t.Fatalf("the old bundle was not replaced (stale: %v), entries %v", err, entries(t, root))
+	}
+	other := filepath.Join(root, "other")
+	if err := os.Mkdir(other, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(context.Background(), other, sample(), true); !errors.Is(err, ErrExists) || IsBundle(other) {
+		t.Fatalf("a directory that is not a bundle is never replaced: err %v", err)
+	}
+}
+
+// A directory without manifest.json is refused, with the reason.
+func TestCollectRefusesABundleWithoutManifest(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "snap", "111122223333"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Collect(context.Background(), &collect.Input{Root: root, Path: "snap"}, &coverage.Recorder{})
+	if !errors.Is(err, ErrFormat) || !strings.Contains(err.Error(), "has no manifest.json") {
+		t.Fatalf("err %v", err)
 	}
 }

@@ -36,7 +36,7 @@ func doctorCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env
 		_, _ = fmt.Fprintf(stderr, "darb: doctor takes no arguments, got %q (darb doctor -h)\n", fs.Args())
 		return ExitUsage
 	}
-	if unused(fs, "doctor", stderr, "aws-assume-role", "aws-external-id", "aws-concurrency", "aws-call-timeout") {
+	if unused(fs, "doctor", stderr, "aws-assume-role", "aws-external-id", "aws-concurrency", "aws-call-timeout", "aws-max-attempts", "aws-timeout") {
 		return ExitUsage
 	}
 	home, _ := os.UserHomeDir()

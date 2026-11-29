@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/r3oof-900/darb/internal/app"
 	"github.com/r3oof-900/darb/internal/collect/awslive"
 	"github.com/r3oof-900/darb/internal/collect/awslive/awsfake"
 )
@@ -17,15 +19,16 @@ import (
 // fakeEnv connects to the in-memory account; it records the profile and
 // regions it was asked for.
 type fakeEnv struct {
-	fake    *awsfake.Factory
-	err     error
-	profile string
-	regions []string
+	fake     *awsfake.Factory
+	err      error
+	profile  string
+	regions  []string
+	requests app.AWSRequests
 }
 
 func (e *fakeEnv) env() *Env {
-	return &Env{AWS: func(_ context.Context, profile string, regions []string) (awslive.Factory, []string, error) {
-		e.profile, e.regions = profile, regions
+	return &Env{AWS: func(_ context.Context, profile string, regions []string, so app.AWSRequests) (awslive.Factory, []string, error) {
+		e.profile, e.regions, e.requests = profile, regions, so
 		if e.err != nil {
 			return nil, nil, e.err
 		}
@@ -125,6 +128,89 @@ func TestCollectSnapshotIAMDenied(t *testing.T) {
 	}
 }
 
+// hanging: DescribeCluster waits for its context, so only the overall
+// timeout ends the collection.
+func hanging() *fakeEnv {
+	return &fakeEnv{fake: &awsfake.Factory{Hang: map[string]bool{"DescribeCluster": true}}}
+}
+
+// Item 16: the overall timeout writes a complete partial bundle whose
+// manifest names every unfinished call as a timeout; exit 3. The request
+// settings reach the clients.
+func TestCollectSnapshotOverallTimeout(t *testing.T) {
+	root := t.TempDir()
+	e := hanging()
+	code, out, errOut := runEnv(t, e, "collect-snapshot", "--out", filepath.Join(root, "snap"),
+		"--aws-timeout", "300ms", "--aws-call-timeout", "7s", "--aws-max-attempts", "2")
+	if code != ExitIncomplete || !strings.Contains(out, "2 failed") ||
+		!strings.Contains(out, "timeout 111122223333 eks:DescribeCluster") || !strings.Contains(out, "eks:ListPodIdentityAssociations") {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if e.requests != (app.AWSRequests{AttemptTimeout: 7 * time.Second, MaxAttempts: 2}) {
+		t.Fatalf("request settings %+v", e.requests)
+	}
+	manifest, err := os.ReadFile(filepath.Join(root, "snap", "manifest.json")) //nolint:gosec // G304: the test's temporary directory.
+	if err != nil || strings.Count(string(manifest), `"status": "Timeout"`) != 2 {
+		t.Fatalf("manifest: %v\n%s", err, manifest)
+	}
+	if entries, _ := os.ReadDir(root); len(entries) != 1 {
+		t.Fatalf("left in the parent: %v", entries)
+	}
+	code, out, _ = runEnv(t, &fakeEnv{err: errors.New("must not connect")}, "scan", "--root", root, "--aws-snapshot", "snap")
+	if code != ExitIncomplete || !strings.Contains(out, "WARNING: coverage of 111122223333 eks eu-west-1") {
+		t.Fatalf("scan of the partial bundle: exit %d\n%s", code, out)
+	}
+}
+
+// Item 16: scan --live-aws on the overall timeout: partial results, the
+// gaps named, exit 3.
+func TestScanLiveOverallTimeout(t *testing.T) {
+	code, out, errOut := runEnv(t, hanging(), "scan", "--root", t.TempDir(), "--live-aws", "--aws-timeout", "300ms")
+	if code != ExitIncomplete || !strings.Contains(out, "WARNING: coverage of 111122223333 eks eu-west-1") || !strings.Contains(out, "1 inputs collected") {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+}
+
+// Item 16: Ctrl-C (the ctx cancelled) during the collection leaves no
+// directory, neither the bundle nor a temporary one.
+func TestCollectSnapshotInterrupted(t *testing.T) {
+	root := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	var out, errOut bytes.Buffer
+	code := RunWith(ctx, []string{"collect-snapshot", "--out", filepath.Join(root, "snap")}, &out, &errOut, hanging().env())
+	if code != ExitIncomplete || !strings.Contains(errOut.String(), "context canceled") {
+		t.Fatalf("exit %d\n%s\n%s", code, out.String(), errOut.String())
+	}
+	if entries, _ := os.ReadDir(root); len(entries) != 0 {
+		t.Fatalf("an interrupted collection left %v", entries)
+	}
+}
+
+// Item 16: a directory without manifest.json is not a bundle: exit 2, and
+// the message says why. --force replaces only a bundle.
+func TestSnapshotManifestAndForce(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "half", "111122223333"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := runEnv(t, &fakeEnv{err: errors.New("must not connect")}, "scan", "--root", root, "--aws-snapshot", "half")
+	if code != ExitUsage || !strings.Contains(errOut, "has no manifest.json") {
+		t.Fatalf("no manifest: exit %d %q", code, errOut)
+	}
+	e := &fakeEnv{fake: &awsfake.Factory{}}
+	if code, _, errOut := runEnv(t, e, "collect-snapshot", "--out", filepath.Join(root, "half"), "--force"); code != ExitUsage || !strings.Contains(errOut, "not a darb snapshot bundle") || e.fake.Calls() != nil {
+		t.Fatalf("--force on a directory that is not a bundle: exit %d %q", code, errOut)
+	}
+	snap := filepath.Join(root, "snap")
+	if code, out, _ := runEnv(t, &fakeEnv{fake: &awsfake.Factory{}}, "collect-snapshot", "--out", snap); code != ExitOK {
+		t.Fatalf("first: exit %d %s", code, out)
+	}
+	if code, out, errOut := runEnv(t, &fakeEnv{fake: &awsfake.Factory{}}, "collect-snapshot", "--out", snap, "--force"); code != ExitOK || !app.IsSnapshot(snap) {
+		t.Fatalf("--force on a bundle: exit %d\n%s\n%s", code, out, errOut)
+	}
+}
+
 func TestLiveUsageErrors(t *testing.T) {
 	root := t.TempDir()
 	for name, args := range map[string][]string{
@@ -132,6 +218,8 @@ func TestLiveUsageErrors(t *testing.T) {
 		"extra argument":      {"collect-snapshot", "--out", filepath.Join(root, "x"), "extra"},
 		"zero concurrency":    {"scan", "--root", root, "--live-aws", "--aws-concurrency", "0"},
 		"bad timeout":         {"collect-snapshot", "--out", filepath.Join(root, "y"), "--aws-call-timeout", "-1s"},
+		"zero attempts":       {"collect-snapshot", "--out", filepath.Join(root, "y"), "--aws-max-attempts", "0"},
+		"zero overall":        {"scan", "--root", root, "--live-aws", "--aws-timeout", "0s"},
 		"remediate live":      {"remediate", "--root", root, "--live-aws", "0000000000000000000000000000000000000000000000000000000000000000"},
 		"old --snapshot flag": {"scan", "--root", root, "--snapshot", "s"},
 	} {

@@ -18,7 +18,7 @@ import (
 func run(t *testing.T, ff *awsfake.Factory, regions ...string) (*awsraw.Account, *coverage.Recorder) {
 	t.Helper()
 	rec := &coverage.Recorder{}
-	snap, err := awslive.Collect(context.Background(), &awslive.Options{Factory: ff, Regions: regions, CallTimeout: 50 * time.Millisecond}, rec)
+	snap, err := awslive.Collect(context.Background(), &awslive.Options{Factory: ff, Regions: regions}, rec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,14 +127,47 @@ func TestCollectRecordsFailures(t *testing.T) {
 	}
 }
 
-func TestCollectTimeout(t *testing.T) {
+// The overall timeout (item 16) ends the collection with a partial result:
+// the call in flight and the calls it had still to make are timeouts,
+// named; what was read before is kept.
+func TestCollectOverallTimeout(t *testing.T) {
 	ff := &awsfake.Factory{Hang: map[string]bool{"DescribeCluster": true}}
-	a, rec := run(t, ff, "eu-west-1")
-	if g := rec.Gaps(); len(g) != 1 || g[0].Kind != coverage.KindTimeout || g[0].API != "DescribeCluster" {
+	rec := &coverage.Recorder{}
+	snap, err := awslive.Collect(context.Background(), &awslive.Options{Factory: ff, Regions: []string{"eu-west-1"}, Timeout: 300 * time.Millisecond}, rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := snap.Accounts[0]
+	details := map[string]string{}
+	for i := range a.Calls {
+		if c := &a.Calls[i]; c.Status != awsraw.StatusOK {
+			if c.Status != awsraw.StatusTimeout {
+				t.Fatalf("%s: %s, want a timeout", c.API, c.Status)
+			}
+			details[c.API] = c.Error
+		}
+	}
+	if !strings.Contains(details["DescribeCluster"], "did not complete before the collection's overall timeout") ||
+		!strings.Contains(details["ListPodIdentityAssociations"], "not made: the collection's overall timeout had expired") || len(details) != 2 {
+		t.Fatalf("timeouts %v", details)
+	}
+	if g := rec.Gaps(); len(g) != 2 || g[0].Kind != coverage.KindTimeout || g[1].Kind != coverage.KindTimeout {
 		t.Fatalf("gaps %+v", g)
 	}
-	if len(a.Clusters) != 1 || a.Clusters[0].PodIdentity == nil {
-		t.Fatalf("the associations are still read: %+v", a.Clusters)
+	if len(a.Keys) == 0 || len(a.Buckets) == 0 || a.Auth == nil || len(a.Clusters) != 1 || a.Clusters[0].PodIdentity != nil {
+		t.Fatalf("keys %d buckets %d auth %v clusters %+v", len(a.Keys), len(a.Buckets), a.Auth != nil, a.Clusters)
+	}
+}
+
+// The caller cancelling ctx while a call is in flight is an error, not a
+// partial result.
+func TestCollectCancelledInFlight(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	ff := &awsfake.Factory{Hang: map[string]bool{"DescribeCluster": true}}
+	time.AfterFunc(100*time.Millisecond, cancel)
+	_, err := awslive.Collect(ctx, &awslive.Options{Factory: ff, Regions: []string{"eu-west-1"}}, &coverage.Recorder{})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err %v", err)
 	}
 }
 

@@ -44,7 +44,7 @@ func TestDoctorOffline(t *testing.T) {
 		"AWS_ACCESS_KEY_ID": secret, app.LLMKeyVariable: "sk-ant-" + "x", "KUBECONFIG": "/k/a" + string(filepath.ListSeparator) + "/k/b",
 	})
 	calls := 0
-	e.AWS = func(context.Context, string, []string) (awslive.Factory, []string, error) {
+	e.AWS = func(context.Context, string, []string, app.AWSRequests) (awslive.Factory, []string, error) {
 		calls++
 		return nil, nil, errors.New("must not be called")
 	}

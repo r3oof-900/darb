@@ -114,6 +114,9 @@ func (a *account) credentialReport(ctx context.Context, c *Clients) *awsraw.Cred
 			return nil
 		}
 		if a.o.Sleep(ctx, wait) != nil {
+			// The overall timeout expired while IAM prepared the report.
+			a.record("iam", "", "GetCredentialReport", "", awsraw.StatusTimeout,
+				"not made: the collection's overall timeout expired while IAM prepared the report")
 			return nil
 		}
 		waited += wait

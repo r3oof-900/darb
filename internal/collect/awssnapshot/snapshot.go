@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -53,6 +55,10 @@ type manifest struct {
 func Collect(ctx context.Context, in *collect.Input, rec *coverage.Recorder) (*awsraw.Snapshot, error) {
 	r := &reader{base: filepath.Join(in.Root, filepath.FromSlash(in.Path)), in: in, rec: rec}
 	var m manifest
+	if _, err := os.Lstat(filepath.Join(r.base, "manifest.json")); errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("%w: %s has no manifest.json. collect-snapshot writes the manifest last and moves the "+
+			"bundle into place only when it is complete, so this directory is an unfinished bundle or not one darb wrote", ErrFormat, in.Path)
+	}
 	if err := r.json("manifest.json", &m); err != nil {
 		return nil, fmt.Errorf("%w (%s/manifest.json): %w", ErrFormat, in.Path, err)
 	}

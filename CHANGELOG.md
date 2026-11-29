@@ -26,6 +26,39 @@ these.
 - New entry reason `credential-leak` (an IAM user or the root with an
   active access key, exposure 700).
 
+### Live collection
+
+- **A failed call no longer ends the collection** (item 16). A denied
+  `GetAccountAuthorizationDetails` or `ListBuckets` used to cancel every
+  other service and fail the whole run: `collect-snapshot` wrote nothing
+  and `scan --live-aws` had no AWS data. Now the failure is a coverage gap,
+  the rest is collected, and the exit code is 3 (incomplete), with the
+  partial bundle written.
+- **Behaviour change: `--aws-call-timeout` now bounds each HTTP attempt**
+  (one page, one retry; default 30s). It used to bound a whole listing,
+  with all its pages and retries, so a slow account failed at 30s. A value
+  tuned for the old meaning is now much larger than it needs to be.
+- New `--aws-max-attempts` (default 5, the first attempt included). Only
+  throttling, 5xx, network errors and timed-out attempts are retried; an
+  access-denied or validation error is a gap at once.
+- New `--aws-timeout` (default 15m): the overall timeout of the AWS
+  collection. On expiry the partial result is kept, and every call in
+  flight or not yet made is a coverage gap of kind `timeout` (in the
+  bundle's manifest: status `Timeout`, detail "did not complete before the
+  collection's overall timeout expired" or "not made: …"). Exit 3, for
+  `collect-snapshot` and `scan --live-aws` alike. Ctrl-C stays an error,
+  with no result.
+- `collect-snapshot` writes the bundle atomically: into
+  `<out>.tmp-<random>`, `manifest.json` last, then renamed to `<out>`, so
+  `<out>` is a complete bundle or nothing. New `--force` replaces an
+  existing bundle; any other existing directory is still refused.
+
+### Exit codes
+
+- `scan --aws-snapshot DIR` with no `manifest.json` in `DIR` (an unfinished
+  bundle, or not one darb wrote) is a usage error: **exit 2**, with the
+  reason. It was exit 3.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,
