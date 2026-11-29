@@ -466,8 +466,10 @@ E["12_public_bucket/vulnerable"] = {"derived_from": "13.2 row 12", "findings": [
 # owner account's authorized users: the anonymous read is denied, no
 # CAN_READ edge, no DARB-PATH-003; the bucket is effectively blocked, no
 # DARB-POST-005. The policy still grants s3:GetObject to "*" with no
-# condition, and the anonymous caller is an entry point, so DARB-POST-008
-# stays as in the vulnerable variant: 600, high (added with BROAD below).
+# condition, so DARB-POST-008 stays, but at medium 350 (item 12, approved:
+# the anonymous caller reaches it only through an edge, which the account
+# block removes; corrected from 600, high, which counted the anonymous
+# caller for merely being an entry point; added with BROAD below).
 E["12_public_bucket/account_block"] = {"derived_from": "DESIGN.md 12.1 priority 2: account-level Block Public Access on",
                                        "findings": [], "absent": [{"rule": "DARB-PATH-003", "jewel": LEADS},
                                                                   {"rule": "DARB-POST-005", "resource": LEADS}]}
@@ -665,7 +667,11 @@ BROAD = {
     "10_kms_principal_org_id/vulnerable": [SHARED_KEY],       # key policy: Principal "*", org condition only
     "11_boundary_deny/vulnerable": [ROLE],                    # boundary allows everything else
     "12_public_bucket/vulnerable": [LEADS],                   # bucket policy: Principal "*"
-    "12_public_bucket/account_block": [LEADS],                # the same policy; the account block does not change it
+    # Item 12 (approved): the account's RestrictPublicBuckets stops the
+    # anonymous caller, so it has no edge to the bucket and does not reach
+    # the grant: medium. Correction: the earlier "the account block does not
+    # change it" counted the anonymous caller for merely being in the graph.
+    "12_public_bucket/account_block": [(LEADS, False)],
     "16_malformed_inputs/vulnerable": [ROLE],                 # kms:Decrypt on "*"
     "16_malformed_inputs/fixed": [ROLE],                      # same role file
     "17_pod_identity_classic/vulnerable": [ROLE],             # kms:Decrypt on "*"
