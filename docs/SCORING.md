@@ -131,6 +131,67 @@ score      = 810 ⊗ 900               = 729  → critical
 Same path when the workload is *not* exposed and only the "assume compromised"
 model applies: likelihood `400 ⊗ 810 = 324`, score `324 ⊗ 900 = 291` → medium.
 
+### 1.5 Administrator takeover floor (item 26)
+
+**Rule.** A path finding whose path **takes over an administrator** scores
+`max(formula, 450)`: at least high. The formula's factors are unchanged
+(exposure, hops, classification, impact); only the score and severity are
+raised, and the evidence says so: `severity floor: this path takes over
+<administrator>`, plus `; the explicit classification <class> was kept`
+when the jewel is classified in `crown_jewels.explicit`. The floor never
+lowers a score (`TestPropertyAdminFloorNeverLowers`), applies whatever the
+status (`confirmed_unless_denied` or `unconfirmed` too: the severity is the
+worst case, the status says how sure), and never applies to posture rules.
+Critical stays the formula's alone (a public entry, for example).
+
+**Why.** Under the default threat model every workload may be compromised,
+and an entry inside the cluster weighs 400 (§1.1). With classification and
+blast radius capped at 1000, such a path scores at most 400, medium, however
+much it controls, and each extra edge lowers it more. So a pod that can make
+itself cluster-admin, or take over an AWS administrator, scored low (233 to
+235 in scenarios 30 and 31), below a pod reading one PII bucket directly
+(291). Taking over an administrator is the worst outcome a path can reach:
+it gives every jewel in its scope, now and later, so it is high whatever the
+entry. The hop rule does not change (each step is still effort; the floor
+is about what the path reaches).
+
+**Administrator.** A path takes over one when an edge leads to it, or when
+it reaches a node from which `CAN_ESCALATE[sa-token]` leads to one (reading
+the legacy token of a cluster-admin service account is acting as it). An
+administrator is:
+
+- an "any permission" principal (DESIGN.md 7.2) or the account root, with
+  no permissions boundary;
+- a real IAM role or user whose identity policies allow `"*"` on `"*"`
+  (no condition), with no Deny statement and no permissions boundary
+  (AdministratorAccess alone; scenario 29 `admin_user`);
+- a Kubernetes subject bound cluster-wide to every verb on every resource
+  of every group (cluster-admin), or one that escalated to that cluster-wide
+  (`CAN_ESCALATE[rbac-bind]` or `[rbac-escalate]` with the cluster as
+  scope).
+
+An admin of **one namespace** is not one: its path is floored only if it
+goes on to a real administrator (scenario 31 `namespace_bind` stays 235;
+`namespace_to_admin`, through kube-system's cluster-admin, is 450). SCPs
+are not considered: an administrator they limit is still floored (the
+worst case).
+
+| Scenario | Finding | Formula | Score |
+|---|---|---|---|
+| 22 vulnerable | app → ops (any permission) → PII | 235 low | 450 high |
+| 29 admin_user | ci → break-glass (AdministratorAccess) → Confidential | 441 medium | 450 high |
+| 30 (vulnerable, annotation_only, group_grant, secret_through_token) | runner → scanner's token | 360 medium | 450 high |
+| 30 explicit_internal | runner → scanner's token (explicitly internal) | 158 low | 450 high |
+| 30 (the five with cluster-admin) | runner → token → scanner → api → PII | 233 low | 450 high |
+| 30 secret_through_token | runner → token → scanner → db | 291 medium | 450 high |
+| 31 (vulnerable, bind_named, escalate, group_grant) | runner → runner (cluster-admin) → api → PII | 235 low | 450 high |
+| 31 namespace_to_admin | runner → runner (kube-system) → scanner → api → PII | 212 low | 450 high |
+| 34 k8s_escalate | runner → runner (cluster-admin) → token | 324 medium | 450 high |
+
+Unchanged: every path that takes over no administrator (07, 08, 29
+vulnerable, 31 namespace_bind, 30 fixed, where scanner only views), and
+every one already at or above 450.
+
 ## 2. Posture findings
 
 Single-resource rules (IMDSv1, privileged pod, automount, missing public access

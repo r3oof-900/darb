@@ -61,6 +61,10 @@ type Node struct {
 	ID       model.ID
 	Kind     model.NodeKind
 	Identity string
+	// Admin (item 26): the node is an administrator, whose takeover sets a
+	// path's severity floor (SCORING.md 1.5); the identity named in the
+	// evidence ("" when it is none).
+	Admin string
 }
 
 // Precondition gates an edge on a fact (NODE_ROLE: IMDS reachable); State: True known, else Unknown.
@@ -222,6 +226,14 @@ func (b *Builder) Node(id model.ID, kind model.NodeKind, identity string) NodeID
 	return n
 }
 
+// SetAdmin marks the node of id an administrator (item 26), named who; a
+// node not added is left alone.
+func (b *Builder) SetAdmin(id model.ID, who string) {
+	if n, ok := b.index[id]; ok {
+		b.nodes[n].Admin = who
+	}
+}
+
 // NodeOf returns a node added so far.
 func (b *Builder) NodeOf(n NodeID) Node { return b.nodes[n] }
 
@@ -366,35 +378,4 @@ func (g *Graph) Describe(e EdgeID) string {
 		kind += "[for " + g.nodes[ed.For].Identity + "]"
 	}
 	return kind + " " + g.nodes[ed.From].Identity + " -> " + g.nodes[ed.To].Identity
-}
-
-// Without returns a copy of g without the given edges, nor any derived edge
-// that stands for one of them: what the graph is once a cut is made. Nodes
-// keep their IDs; edges are renumbered.
-func (g *Graph) Without(remove map[EdgeID]bool) *Graph {
-	b := NewBuilder()
-	for i := range g.nodes {
-		b.Node(g.nodes[i].ID, g.nodes[i].Kind, g.nodes[i].Identity)
-	}
-	ids := map[EdgeID]EdgeID{}
-	for _, derived := range []bool{false, true} {
-		for i := range g.edges {
-			e := g.edges[i]
-			if remove[EdgeID(i)] || (len(e.Under) > 0) != derived {
-				continue
-			}
-			under := make([]EdgeID, 0, len(e.Under))
-			for _, u := range e.Under {
-				if n, ok := ids[u]; ok {
-					under = append(under, n)
-				}
-			}
-			if len(under) != len(e.Under) {
-				continue // an edge it stands for is gone
-			}
-			e.Under = under
-			ids[EdgeID(i)] = b.Edge(&e)
-		}
-	}
-	return b.Build()
 }

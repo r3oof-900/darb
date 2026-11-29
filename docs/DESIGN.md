@@ -1577,6 +1577,15 @@ per rule only after they are checked against the benchmark text.
 | `DARB-POST-007` | posture | a namespace has workloads in the input and no NetworkPolicy that selects every pod with an `Ingress` policy type and no ingress rules (default deny) | medium, `confidence: medium` (policies may live outside the input) | — |
 | `DARB-POST-010` | posture | (item 12, catalog 2.3.0) an account's S3 Block Public Access is entirely off: all four settings known false, or none configured (`GetPublicAccessBlock` answers `NoSuchPublicAccessBlockConfiguration`). Not reported when the settings could not be read (unknown) or, in Terraform, when no `aws_s3_account_public_access_block` is in the input. The resource is the account, named by its root ARN | **medium**; **high** when a bucket of the account has a public policy (§6.1 "Public") that `RestrictPublicBuckets` does not stop, or a public ACL (`AllUsers`, `AuthenticatedUsers`) with ACLs enabled that `IgnorePublicAcls` does not ignore (an unknown counts) | T1530 |
 
+**Administrator takeover floor (item 26).** A path finding whose path takes
+over an administrator (an unrestricted "any permission" principal or the
+root, a real role or user with `*` on `*` and no Deny or boundary, a
+cluster-admin subject or one escalated to that cluster-wide, or the legacy
+token of a cluster-admin service account) scores `max(formula, 450)`; the
+evidence names it. The access builder marks the administrators
+(`graph.Node.Admin`, `access.markAdmins`), `scoring.Path` applies the floor
+(SCORING.md 1.5).
+
 **Decisions (Phase 4 review):**
 
 1. **Posture rules and unstated settings.** A setting the input does not state

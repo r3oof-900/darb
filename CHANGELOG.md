@@ -181,6 +181,18 @@ these.
   entirely off (medium; high when a bucket of the account has a public
   policy or ACL that its own settings do not stop).
 
+### Administrator takeover floor (item 26)
+
+- **Scores change.** A path that takes over an administrator scores at
+  least 450 (high): an "any permission" principal or the root with no
+  boundary, a real role or user with `*` on `*` and no Deny or boundary
+  (AdministratorAccess), a cluster-admin subject or one that escalated to
+  that cluster-wide, or the legacy token of a cluster-admin service
+  account. Before, the 400 weight of an entry inside the cluster kept such
+  paths at low or medium (cluster takeover 233-235). The factors are
+  unchanged; the finding's evidence names the administrator. More scans
+  now exit 1 under the default `--fail-on high` (SCORING.md 1.5).
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,

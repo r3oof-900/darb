@@ -211,3 +211,62 @@ func TestPropertyEveryResolutionScoresAtMostTheReported(t *testing.T) {
 		}
 	})
 }
+
+// Item 26 (SCORING.md 1.5): a path that takes over an administrator - one
+// on the path, or one whose legacy token a node on the path leads to
+// (CAN_ESCALATE[sa-token]) - scores max(formula, 450): the floor never
+// lowers a score, and only raises one below it.
+func TestPropertyAdminFloorNeverLowers(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		n := rapid.IntRange(1, 7).Draw(t, "edges")
+		admin := rapid.IntRange(-1, n).Draw(t, "admin node (-1: none)")
+		token := rapid.Bool().Draw(t, "admin through a token")
+		exposure := rapid.SampledFrom([]int{1000, 800, 700, 500, 400}).Draw(t, "exposure")
+		class := rapid.SampledFrom([]int{1000, 900, 700, 600, 400, 100}).Draw(t, "classification")
+		jewels := rapid.IntRange(0, 8).Draw(t, "jewels")
+		build := func(mark bool) (*graph.Graph, []graph.EdgeID) {
+			b := graph.NewBuilder()
+			node := func(i int) graph.NodeID {
+				id := fmt.Sprintf("n%d", i)
+				return b.Node(model.ID(id), "k", id)
+			}
+			prev := node(0)
+			for i := 1; i <= n; i++ {
+				next := node(i)
+				b.Edge(&graph.Edge{From: prev, To: next, Kind: graph.Assumes, For: graph.NoNode, Verdict: eval.Allow, Confidence: graph.High})
+				prev = next
+			}
+			if mark && admin > 0 {
+				who := fmt.Sprintf("n%d", admin)
+				if token { // the path reads the token of an admin outside it
+					b.Node("sa", "k", "sa")
+					sa, _ := b.Lookup("sa")
+					from, _ := b.Lookup(model.ID(who))
+					b.Edge(&graph.Edge{From: from, To: sa, Kind: graph.CanEscalate, Sub: "sa-token", For: graph.NoNode, Verdict: eval.Allow, Confidence: graph.High})
+					who = "sa"
+				}
+				b.SetAdmin(model.ID(who), who)
+			}
+			g := b.Build()
+			path := make([]graph.EdgeID, 0, n)
+			for i := 0; i < g.NumEdges(); i++ {
+				if g.Edge(graph.EdgeID(i)).Kind == graph.Assumes {
+					path = append(path, graph.EdgeID(i))
+				}
+			}
+			return g, path
+		}
+		g0, p0 := build(false)
+		g1, p1 := build(true)
+		plain := Path(g0, p0, exposure, class, jewels)
+		got := Path(g1, p1, exposure, class, jewels)
+		want := plain.Score
+		if admin > 0 {
+			want = max(plain.Score, AdminFloor)
+		}
+		if got.Score != want || got.Score < plain.Score || got.Severity != Severity(got.Score) ||
+			(got.Floor != "") != (got.Score != plain.Score) || got.Likelihood != plain.Likelihood || got.Impact != plain.Impact {
+			t.Fatalf("admin %d token %t: formula %+v, floored %+v", admin, token, plain, got)
+		}
+	})
+}
