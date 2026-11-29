@@ -71,7 +71,11 @@ type builder struct {
 	// rewrites: the resource policies each rewritten principal grants
 	// itself, by resource ARN (rewritegrants.go).
 	rewrites map[model.ID]map[string]*rewriteGrant
-	notes    []Note
+	// escalated: the grants an RBAC bind or escalate gives (item 22), each
+	// with its synthetic subject; they join inv.RBAC in rbacGrants.
+	escalated map[*model.RBACGrant]model.ID
+	extraRBAC []*model.RBACGrant
+	notes     []Note
 }
 
 // Build derives the access graph from the inventory (DESIGN.md §7.2): each
@@ -87,9 +91,11 @@ func Build(inv *model.Inventory, opts *Options) *Result {
 		resources: map[string]*model.Resource{}, clusters: map[string]*model.Cluster{},
 		accounts: map[string][]*model.ServiceAccount{}, workloads: map[string][]*model.Workload{},
 		minters: map[model.ID]bool{}, selfMinters: map[model.ID]eval.Verdict{}, rewritten: map[model.ID]*model.Principal{},
+		escalated: map[*model.RBACGrant]model.ID{},
 	}
 	b.index()
 	b.accessKeys()
+	b.rbacEscalations()
 	b.kubernetes()
 	b.exposures()
 	b.mappings()

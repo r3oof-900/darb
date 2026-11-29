@@ -174,6 +174,10 @@ type RBACGrant struct {
 	SubjectNamespace string
 	SubjectName      string
 	Rules            []RBACRule
+	// RoleKind and RoleName: the binding's roleRef (Role or ClusterRole);
+	// "" for an EKS access policy association. Escalate needs them: the
+	// subject may rewrite the role it is bound to (item 22).
+	RoleKind, RoleName string
 	// Unresolved explains why Rules are unknown (e.g. a referenced role that is
 	// not in the input); "" when Rules are complete.
 	Unresolved string

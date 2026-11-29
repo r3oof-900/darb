@@ -67,6 +67,16 @@ these.
   bundle, or not one darb wrote) is a usage error: **exit 2**, with the
   reason. It was exit 3.
 
+### Kubernetes RBAC (item 22)
+
+- The RBAC verbs `bind` and `escalate` are escalations: new edge subs
+  `CAN_ESCALATE[rbac-bind]` and `CAN_ESCALATE[rbac-escalate]`, to the
+  subject as an admin of the scope. A path through them has the step
+  `CAN_ESCALATE <the subject>` (scenario 31). Binding a named ClusterRole
+  other than `view` or `cluster-admin`, or binding Roles, is UNKNOWN.
+- `DARB-POST-004` now also counts a grant to a group the service account is
+  in (`system:serviceaccounts[:<ns>]`, `system:authenticated`); it counted
+  only grants naming the account.
 ### Classification (item 7)
 
 - **Behaviour change:** a classification tag's value (and an explicit

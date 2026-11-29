@@ -22,7 +22,7 @@ func (b *builder) k8sSecretReads(j *model.Resource) {
 	if !ok {
 		return
 	}
-	for _, g := range b.inv.RBAC {
+	for _, g := range b.rbacGrants() {
 		if g.Cluster != cluster || g.Namespace != "" && g.Namespace != ns {
 			continue
 		}
@@ -127,7 +127,7 @@ func (b *builder) mounts(j *model.Resource, cluster, ns, name string) {
 			}}
 		})
 	}
-	for _, g := range b.inv.RBAC {
+	for _, g := range b.rbacGrants() {
 		if g.Cluster != cluster || g.Namespace != "" && g.Namespace != ns || g.Unresolved != "" || !createsPods(g.Rules) {
 			continue
 		}
@@ -160,6 +160,9 @@ func createsPods(rules []model.RBACRule) bool {
 // rbacSubject is the node of a grant's subject: a service account in the
 // input, a Kubernetes user or group, or an IAM principal (EKS access policy).
 func (b *builder) rbacSubject(g *model.RBACGrant) (model.ID, bool) {
+	if id, ok := b.escalated[g]; ok {
+		return id, true // a grant an RBAC bind or escalate gives (item 22)
+	}
 	switch g.SubjectKind {
 	case "ServiceAccount":
 		id := saID(g.Cluster, g.SubjectNamespace, g.SubjectName)

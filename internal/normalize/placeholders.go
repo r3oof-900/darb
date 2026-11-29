@@ -82,7 +82,7 @@ func eksStrings(inv *model.Inventory) []string {
 		add(ng.Cluster, ng.Name, ng.RoleARN, ng.HTTPTokens, ng.HTTPEndpoint)
 	}
 	for _, g := range inv.RBAC {
-		add(g.Cluster, g.Namespace, g.SubjectKind, g.SubjectNamespace, g.SubjectName)
+		add(g.Cluster, g.Namespace, g.SubjectKind, g.SubjectNamespace, g.SubjectName, g.RoleKind, g.RoleName)
 		for _, r := range g.Rules {
 			add(r.APIGroups...)
 			add(r.Resources...)
