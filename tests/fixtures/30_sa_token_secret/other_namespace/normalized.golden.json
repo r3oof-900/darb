@@ -93,8 +93,8 @@
           "ResourceNames": null
         }
       ],
-      "source": "k8s/system.yaml:30 (ClusterRoleBinding//cspm-scanner-cluster-admin)",
-      "subject": "ServiceAccount:kube-system/cspm-scanner",
+      "source": "k8s/system.yaml:30 (ClusterRoleBinding//scanner-cluster-admin)",
+      "subject": "ServiceAccount:kube-system/scanner",
       "unresolved": ""
     },
     {
@@ -137,16 +137,6 @@
       "source": "terraform/pii_kms_bucket.tf:9-14 (aws_s3_bucket.customer_pii)"
     },
     {
-      "account": "",
-      "arn": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token",
-      "classification": "secret",
-      "classified_by": "heuristic:sa-token",
-      "defaulted": [],
-      "kind": "k8s:secret",
-      "region": "",
-      "source": "k8s/system.yaml:12 (Secret/kube-system/cspm-scanner-admin-token)"
-    },
-    {
       "account": "111122223333",
       "arn": "arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii",
       "classification": "pii",
@@ -156,6 +146,16 @@
       "kind": "aws:kms:key",
       "region": "us-east-1",
       "source": "terraform/pii_kms_bucket.tf:1-7 (aws_kms_key.pii)"
+    },
+    {
+      "account": "",
+      "arn": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/scanner-admin-token",
+      "classification": "secret",
+      "classified_by": "heuristic:sa-token",
+      "defaulted": [],
+      "kind": "k8s:secret",
+      "region": "",
+      "source": "k8s/system.yaml:12 (Secret/kube-system/scanner-admin-token)"
     }
   ],
   "service_accounts": [
@@ -192,8 +192,8 @@
         "k8s.automountServiceAccountToken"
       ],
       "role_arn": "",
-      "source": "k8s/system.yaml:6 (ServiceAccount/kube-system/cspm-scanner)",
-      "subject": "system:serviceaccount:kube-system:cspm-scanner"
+      "source": "k8s/system.yaml:6 (ServiceAccount/kube-system/scanner)",
+      "subject": "system:serviceaccount:kube-system:scanner"
     }
   ],
   "trusts": [

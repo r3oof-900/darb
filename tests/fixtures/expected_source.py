@@ -1589,9 +1589,9 @@ E["29_credential_leak/credential_unknown"] = {
 # 30 - a service-account token Secret (item 15, after the live EKS test;
 # written by hand before the engine changed). ci/runner (not exposed: 400)
 # may get secrets in kube-system; its token is mounted by default.
-# kube-system/cspm-scanner is bound to cluster-admin (* on * in *) and its
-# legacy token Secret, cspm-scanner-admin-token, carries
-# kubernetes.io/service-account.name: cspm-scanner and type
+# kube-system/scanner is bound to cluster-admin (* on * in *) and its
+# legacy token Secret, scanner-admin-token, carries
+# kubernetes.io/service-account.name: scanner and type
 # kubernetes.io/service-account-token. payments/api (400, token not
 # mounted) reads the PII bucket through its own IRSA role payments-api.
 # The token Secret is classified secret (1000) by heuristic:sa-token: its
@@ -1608,7 +1608,7 @@ E["29_credential_leak/credential_unknown"] = {
 #     entry) against the RBAC read (rbac, revoke, 5), the alternative; it
 #     also breaks the PII path, which starts with it.
 #   runner -> PII (PATH-002): RUNS_AS[k8s-token], CAN_READ_PLAINTEXT
-#     token, CAN_ESCALATE cspm-scanner, CAN_ESCALATE payments/api, ASSUMES
+#     token, CAN_ESCALATE scanner, CAN_ESCALATE payments/api, ASSUMES
 #     payments-api, CAN_READ_PLAINTEXT PII: 6 edges: path factor 1000,
 #     900, 810, 729, 656, 590 -> 590; entry 400 x 590 = 236; impact pii 900
 #     x blast 1100 = 990; 236 x 990 = 233, low. Cut: the decrypt, as
@@ -1622,12 +1622,12 @@ E["29_credential_leak/credential_unknown"] = {
 # workload): 245, low.
 RUNNER = f"k8s:{PROD}/ci/Deployment/runner"
 SA_RUNNER = f"k8s:{PROD}/ci/ServiceAccount/runner"
-SA_CSPM = f"k8s:{PROD}/kube-system/ServiceAccount/cspm-scanner"
-TOKEN_30 = f"k8s:{PROD}/kube-system/Secret/cspm-scanner-admin-token"
+SA_SCANNER = f"k8s:{PROD}/kube-system/ServiceAccount/scanner"
+TOKEN_30 = f"k8s:{PROD}/kube-system/Secret/scanner-admin-token"
 NS_CI = f"k8s:{PROD}//Namespace/ci"
 MOUNT_30 = f"RUNS_AS[k8s-token] {RUNNER} -> {SA_RUNNER}"
 READ_TOKEN_30 = f"CAN_READ_PLAINTEXT {SA_RUNNER} -> {TOKEN_30}"
-PII_PATH_30 = [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}", f"CAN_ESCALATE {SA_CSPM}",
+PII_PATH_30 = [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}", f"CAN_ESCALATE {SA_SCANNER}",
                f"CAN_ESCALATE {SA_API}", f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {PII}"]
 PII_DEFAULTS_30 = sorted(IRSA_DEFAULTS + [AUTOMOUNT_DEFAULT])
 
@@ -1660,7 +1660,7 @@ E["30_sa_token_secret/vulnerable"] = {"derived_from": "item 15: a cluster-admin 
 # group_grant: cluster-admin is bound to the group
 # system:serviceaccounts:kube-system, of which every service account of
 # kube-system is a member (Kubernetes › Authenticating › Service account
-# tokens): cspm-scanner is as privileged, the token is classified secret,
+# tokens): scanner is as privileged, the token is classified secret,
 # and the findings are those of the vulnerable variant.
 E["30_sa_token_secret/group_grant"] = {"derived_from": "item 15: the privilege through system:serviceaccounts:<ns>",
                                        "findings": BOTH_30 + POSTURE_30}
@@ -1673,7 +1673,7 @@ E["30_sa_token_secret/annotation_only"] = {
         token_read(360, "medium", confidence="medium", also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}]),
         token_to_pii(confidence="medium"), api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}])] + POSTURE_30,
     "notes": [{"subject": "Service account tokens by annotation", "contains": [TOKEN_30]}]}
-# fixed: cspm-scanner is bound to a read-only role (view: get, list, watch
+# fixed: scanner is bound to a read-only role (view: get, list, watch
 # on pods, services, configmaps): it controls no service account, so the
 # token is not classified (unclassified, 400) and it leads nowhere. runner
 # reaches no classified jewel: blast 1000. runner -> token: 360 x
@@ -1702,12 +1702,12 @@ E["30_sa_token_secret/explicit_internal"] = {
     "notes": [{"subject": "Classification kept over the sa-token heuristic", "contains": [TOKEN_30, "heuristic:sa-token", "secret"]}]}
 
 # secret_through_token (review of #10: the 5 <-> 5 tie). As vulnerable, plus
-# payments/db (DataClass secret), which only cluster-admin (cspm-scanner)
+# payments/db (DataClass secret), which only cluster-admin (scanner)
 # reads: CAN_READ_PLAINTEXT[k8s] and [pod-create] from the same
 # ClusterRoleBinding (one change, one unit). runner now reaches three
 # classified jewels: blast radius 1000 + 100 x floor(log2 3) = 1100.
 #   runner -> db (PATH-002): RUNS_AS[k8s-token], CAN_READ_PLAINTEXT token,
-#     CAN_ESCALATE cspm-scanner, CAN_READ_PLAINTEXT db: 4 edges: path
+#     CAN_ESCALATE scanner, CAN_READ_PLAINTEXT db: 4 edges: path
 #     factor 729; entry 400 x 729 = 291; impact secret 1000 x 1100, capped
 #     at 1000; 291 x 1000 = 291, medium. Every edge costs 5: the mount
 #     (workload, revoke), the RBAC read of the token (rbac, revoke),
@@ -1726,7 +1726,7 @@ E["30_sa_token_secret/secret_through_token"] = {
                                               {"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": DB_30}]),
         token_to_pii(), api_to_pii(also_fixes=[{"rule": "DARB-PATH-002", "entry": RUNNER, "jewel": PII}]),
         path_finding("DARB-PATH-002", RUNNER, DB_30, [f"RUNS_AS[k8s-token] {SA_RUNNER}", f"CAN_READ_PLAINTEXT {TOKEN_30}",
-                                                     f"CAN_ESCALATE {SA_CSPM}", f"CAN_READ_PLAINTEXT {DB_30}"],
+                                                     f"CAN_ESCALATE {SA_SCANNER}", f"CAN_READ_PLAINTEXT {DB_30}"],
                      291, "medium", [MOUNT_30], [READ_TOKEN_30], defaults=[AUTOMOUNT_DEFAULT],
                      fix=[step(MOUNT_30, "workload", "revoke", 5)], other_side=[],
                      alternative_detail=[step(READ_TOKEN_30, "rbac", "revoke", 5)],
