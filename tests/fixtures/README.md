@@ -64,6 +64,7 @@ diff is a behaviour change.
 | 33 | `33_likely_intended` | scenario 1 with a bucket policy naming payments-api by its exact ARN | api → PII 729, the read not cut (likely intended): the IRSA trust is the fix, and the finding names the `intended_access` entry to confirm | declared: not reported, verified; another role named: scenario 1's cut; the trust uncuttable: the likely read's decrypt is cut (91), with the note |
 | 34 | `34_shortest_paths` | ci reads PII directly and may CreateAccessKey for three admins who reach 40 reader roles: more than 100 paths | the direct PATH-001 (630, 2 edges) is listed and cut with the escalations; the pair is a `paths-truncated` gap; K8s: an escalated subject reads a token in 3 edges (324) past longer controller chains | — |
 | 35 | `35_k8s_split_tree` | scenario 8's manifests split by kind into `k8s/workloads/`, `k8s/service-accounts/`, `k8s/rbac/`, read as `darb scan <dir>` detects them (three directories, no cluster named) | scenario 8's findings, no "is not in the input" gap (item 30) | scenario 8 fixed |
+| 36 | `36_owned_pods` | scenario 8 plus the ReplicaSet of `ci-runner` and one of its Pods, as `kubectl get -o yaml` exports them (`ownerReferences`, controller) | scenario 8's findings: the ReplicaSet and the Pod are the Deployment, no entries of their own (item 17) | scenario 8 fixed |
 
 For the "no path" scenarios (2, 3, 11) the vulnerable variant is the near-miss
 configuration that must *not* produce a path; the fixed variant is a hardened

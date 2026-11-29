@@ -2083,6 +2083,22 @@ E["35_k8s_split_tree/fixed"] = {"derived_from": "item 30: scenario 8 fixed, spli
                                 "findings": E["08_rbac_create_pods/fixed"]["findings"],
                                 "absent": E["08_rbac_create_pods/fixed"]["absent"]}
 
+# 36 - item 17: scenario 8 plus what `kubectl get -o yaml` exports next to
+# the Deployment ci-runner: its ReplicaSet (controller owner: the
+# Deployment) and a Pod of that ReplicaSet (controller owner: the
+# ReplicaSet, by name and UID). Both are attributed to their top owner in
+# the input, the Deployment, whose template is analysed (as a live scan
+# skips them, DESIGN.md "Owned objects"). So they are no entries of their
+# own: the findings are scenario 8's, with no second or third
+# DARB-PATH-002 and no duplicate DARB-POST-004 for the ReplicaSet or the
+# Pod. Before item 17 each was a workload, an entry with the path and the
+# posture finding of ci-runner.
+E["36_owned_pods/vulnerable"] = {"derived_from": "item 17: scenario 8 vulnerable plus an owned ReplicaSet and Pod",
+                                 "findings": E["08_rbac_create_pods/vulnerable"]["findings"]}
+E["36_owned_pods/fixed"] = {"derived_from": "item 17: scenario 8 fixed plus an owned ReplicaSet and Pod",
+                            "findings": E["08_rbac_create_pods/fixed"]["findings"],
+                            "absent": E["08_rbac_create_pods/fixed"]["absent"]}
+
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:
 # a node ID is sha256("darb/v1" NUL kind NUL canonical identity); a path

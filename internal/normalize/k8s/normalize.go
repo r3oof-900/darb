@@ -5,6 +5,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/r3oof-900/darb/internal/collect/k8sraw"
 	"github.com/r3oof-900/darb/internal/coverage"
@@ -48,8 +49,9 @@ func Normalize(objs *k8sraw.Objects, b *normalize.Builder, rec *coverage.Recorde
 			n.saSource[o.Namespace+"/"+o.Name] = loc(o)
 		}
 	}
+	owners := controllers(objs.Items)
 	for _, o := range objs.Items {
-		if spec, labels, ok := podTemplate(o); ok {
+		if spec, labels, ok := podTemplate(o); ok && !owners.owns(o) {
 			n.addWorkload(o, spec, labels)
 		}
 	}
@@ -90,6 +92,40 @@ func loc(o *k8sraw.Object) model.SourceLocation {
 
 func (n *norm) gap(kind coverage.Kind, o *k8sraw.Object, detail string) {
 	n.rec.Add(&coverage.Gap{Kind: kind, Source: Name, File: o.Pos.File, Line: o.Pos.Line, Address: o.Kind + "/" + o.Namespace + "/" + o.Name, Detail: detail})
+}
+
+// workloadControllers are the workloads of the input, by kind, namespace
+// and name, with their UID ("" when the manifest states none).
+type workloadControllers map[string]string
+
+func controllers(items []*k8sraw.Object) workloadControllers {
+	c := workloadControllers{}
+	for _, o := range items {
+		if _, _, ok := podTemplate(o); ok {
+			uid := ""
+			if m, ok := o.Obj.(metav1.Object); ok {
+				uid = string(m.GetUID())
+			}
+			c[o.Kind+"/"+o.Namespace+"/"+o.Name] = uid
+		}
+	}
+	return c
+}
+
+// owns: o's controller owner is a workload controller in the input (item
+// 17). o is then attributed to it: its owner's template is analysed, and
+// transitively its owner's owner (a Pod of a ReplicaSet of a Deployment
+// is the Deployment), as a live scan skips owned objects. When both sides
+// carry a UID they must match. A Pod with no owner, or whose owner is not
+// in the input, or is not a workload controller, stays a workload of its
+// own.
+func (c workloadControllers) owns(o *k8sraw.Object) bool {
+	owner, ok := k8sraw.ControllerOwner(o.Obj)
+	if !ok {
+		return false
+	}
+	uid, present := c[owner.Kind+"/"+o.Namespace+"/"+owner.Name]
+	return present && (uid == "" || owner.UID == "" || uid == string(owner.UID))
 }
 
 // podTemplate extracts the pod spec of every workload kind.

@@ -1,0 +1,56 @@
+# What `kubectl get replicasets,pods -n payments -o yaml` adds for the
+# Deployment ci-runner: its ReplicaSet and one of its Pods.
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: ci-runner-6f9c7d8b5
+  namespace: payments
+  uid: 4b1f0c2e-8d3a-4c5e-9f61-2a7b3c4d5e6f
+  labels:
+    app: ci-runner
+    pod-template-hash: 6f9c7d8b5
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: ci-runner
+      uid: 0d9e8f7a-6b5c-4d3e-a2f1-0e9d8c7b6a5f
+      controller: true
+      blockOwnerDeletion: true
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ci-runner
+      pod-template-hash: 6f9c7d8b5
+  template:
+    metadata:
+      labels:
+        app: ci-runner
+        pod-template-hash: 6f9c7d8b5
+    spec:
+      serviceAccountName: ci
+      containers:
+        - name: runner
+          image: registry.example.com/ci/runner:7.1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ci-runner-6f9c7d8b5-x7k2p
+  namespace: payments
+  uid: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+  labels:
+    app: ci-runner
+    pod-template-hash: 6f9c7d8b5
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: ReplicaSet
+      name: ci-runner-6f9c7d8b5
+      uid: 4b1f0c2e-8d3a-4c5e-9f61-2a7b3c4d5e6f
+      controller: true
+      blockOwnerDeletion: true
+spec:
+  serviceAccountName: ci
+  containers:
+    - name: runner
+      image: registry.example.com/ci/runner:7.1.0

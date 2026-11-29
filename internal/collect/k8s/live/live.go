@@ -151,17 +151,12 @@ func (c *collector) listKind(ctx context.Context, k *kind) error {
 	return nil
 }
 
-// ownerKinds: controllers whose template darb analyses.
-func ownerKinds() []string {
-	return []string{"Deployment", "ReplicaSet", "StatefulSet", "DaemonSet", "Job", "CronJob"}
-}
-
 func (c *collector) add(gvk schema.GroupVersionKind, obj runtime.Object) {
 	m, ok := obj.(metav1.Object)
 	if !ok {
 		return
 	}
-	if owner := metav1.GetControllerOf(m); owner != nil && contains(ownerKinds(), owner.Kind) {
+	if _, owned := k8sraw.ControllerOwner(obj); owned {
 		return
 	}
 	m.SetManagedFields(nil)
@@ -169,15 +164,6 @@ func (c *collector) add(gvk schema.GroupVersionKind, obj runtime.Object) {
 	c.out.Items = append(c.out.Items, &k8sraw.Object{
 		APIVersion: gvk.GroupVersion().String(), Kind: gvk.Kind, Namespace: m.GetNamespace(), Name: m.GetName(), Obj: obj,
 	})
-}
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // secrets lists Secrets as metadata only (PartialObjectMetadataList): the

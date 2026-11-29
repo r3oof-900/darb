@@ -151,6 +151,16 @@ these.
   `inputs` with its own digest. Directories of different clusters
   (`--k8s DIR=CLUSTER`) are still read apart.
 
+### Owned Kubernetes objects (item 17)
+
+- A manifest scan attributes a ReplicaSet, Pod or Job to its controller
+  owner when that owner is in the input, as a live scan already did: a
+  `kubectl get -o yaml` export of a Deployment, its ReplicaSet and its
+  Pods gives one entry, the Deployment. Before, each was an entry, so
+  `DARB-PATH-*` and `DARB-POST-004` findings were duplicated for the
+  ReplicaSet and every Pod. A Pod with no owner, or whose owner is not in
+  the input, is still an entry.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,
