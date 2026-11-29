@@ -238,6 +238,13 @@ func workloadCost(kind graph.Kind, sub, fixKind string) int64 {
 	return 100 // change the workload's identity
 }
 
+// LikelySurcharge is added to each side of a likely-intended read (a
+// bucket policy names the principal exactly, item 9): above every other
+// side (the dearest, an exposure, is 20), below RUNS_AS (100), so the cut
+// takes the route into the principal when it can, and the read, with a
+// note, when only a change of the workload's identity is left.
+const LikelySurcharge = 90
+
 // SubRoot is the HOLDS_KEY sub of the root's access keys ("user" for an
 // IAM user's).
 const SubRoot = "root"

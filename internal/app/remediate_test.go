@@ -138,6 +138,14 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 				if r.Memory.OK || r.Patch != nil || !strings.Contains(strings.Join(r.Memory.Reasons, " "), "role/etl-reader trust policy") {
 					t.Errorf("%s: the trust to change by hand, no patch: %+v %+v", name, r.Memory, r.Patch)
 				}
+			case "27_kms_grant_cross_account", "33_likely_intended":
+				// Item 9: the read is likely intended (the bucket policy names
+				// the role), so the cut is the route into the role, its IRSA
+				// trust; as for 28, the trust generator is not written yet: the
+				// plan names the trust to change by hand, no patch.
+				if r.Memory.OK || r.Patch != nil || !strings.Contains(strings.Join(r.Memory.Reasons, " "), "trust policy") {
+					t.Errorf("%s: the trust to change by hand, no patch: %+v %+v", name, r.Memory, r.Patch)
+				}
 			case "29_credential_leak", "32_tag_value_classes":
 				// Users (item 4; 32 is a user's reads too): their policy patches
 				// and the generators for the IAM escalations of users come with
@@ -168,9 +176,10 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 	// 24 (the read of the unclassified bucket), 25 (the read; the grant is the alternative),
 	// 27 (the cross-account read: the path is unconfirmed, its cut is known).
 	// Scenario 30 (item 15): three more path findings; 31 (item 22): two,
-	// runner's escalation and api's own read, both cut at the decrypt.
-	if fixed != 33 {
-		t.Fatalf("%d findings fixed, want 33", fixed)
+	// runner's escalation and api's own read, both cut at the decrypt; 27
+	// (item 9): one less, its cut is now the IRSA trust, changed by hand.
+	if fixed != 32 {
+		t.Fatalf("%d findings fixed, want 32", fixed)
 	}
 }
 

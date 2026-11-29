@@ -105,7 +105,13 @@ func analyze(l *Loaded, cfg *config.Config, failOn string, edit func(*graph.Grap
 	entries, entryInfo := entryPoints(g, l, *cfg.ThreatModel.AssumeCompromised)
 	routes := intendedRoutes(g, inv, cfg, intended)
 	uncuttable := intendedEdges(g, routes)
-	opts := paths.Options{Cost: costs(g, cfg, uncuttable)}
+	likely := likelyIntended(g, inv)
+	opts := paths.Options{Cost: costs(g, cfg, uncuttable), Surcharge: func(id graph.EdgeID) int64 {
+		if _, ok := likely[id]; ok {
+			return scoring.LikelySurcharge // inferred, not declared: dear, never uncuttable (review of #17)
+		}
+		return 0
+	}}
 
 	jewelNodes := map[graph.NodeID]*model.Resource{}
 	var dataJewels []graph.NodeID
@@ -116,7 +122,7 @@ func analyze(l *Loaded, cfg *config.Config, failOn string, edit func(*graph.Grap
 		}
 	}
 	pairs, routeNotes := withoutIntended(paths.Analyze(g, entries, dataJewels, opts), g, cfg, intended, routes)
-	in := &rules.Input{Inventory: inv, Graph: g, Pairs: pairs, Entries: entryInfo, Jewels: jewelNodes, Partition: partition(cfg), Cuts: &opts}
+	in := &rules.Input{Inventory: inv, Graph: g, Pairs: pairs, Entries: entryInfo, Jewels: jewelNodes, Partition: partition(cfg), Cuts: &opts, LikelyIntended: likely}
 	fs := findings.Finish(reg.Evaluate(in), reg)
 	a := &Analysis{
 		Findings: fs, Notes: slices.Concat(built.Notes, l.Notes, unclassifiedNotes(l.Inventory, cfg), notModelled(l.Inventory), routeNotes, timeNote(l.Inventory, l.Now)),

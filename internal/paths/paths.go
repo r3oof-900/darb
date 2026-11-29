@@ -65,6 +65,10 @@ type Options struct {
 	// Cost is an edge's cut cost (>= 0), Uncuttable, or Default: priced
 	// from its fixes (graph.Edge.Fixes).
 	Cost func(graph.EdgeID) int64
+	// Surcharge, when set, is added to every known side of an edge (a
+	// likely-intended read, item 9); its sides resting only on a resolve
+	// step do not count.
+	Surcharge func(graph.EdgeID) int64
 }
 
 // Path is a sequence of edges from an entry to a jewel.

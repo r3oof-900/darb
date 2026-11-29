@@ -199,6 +199,9 @@ type Finding struct {
 	// for every path finding).
 	AlsoFixes  *[]FindingRef     `json:"also_fixes,omitempty"`
 	Uncuttable *[]UncuttableEdge `json:"uncuttable,omitempty"`
+	// LikelyIntended: pairs a bucket policy names exactly, whose reads the
+	// cut does not take; confirm each in darb.yaml (item 9).
+	LikelyIntended []LikelyIntended `json:"likely_intended,omitempty"`
 	// RemediationStatus: "complete", or "partial_pending_resolution" when the
 	// cut has a resolve step (decide the unknowns, then rescan).
 	RemediationStatus string    `json:"remediation_status,omitempty"`
@@ -268,6 +271,17 @@ type FindingRef struct {
 	Rule  string `json:"rule"`
 	Entry string `json:"entry"`
 	Jewel string `json:"jewel"`
+}
+
+// LikelyIntended is a pair a bucket policy names by the principal's exact
+// ARN (item 9): Declare are the workloads whose intended_access entry
+// would confirm it.
+type LikelyIntended struct {
+	Principal string   `json:"principal"`
+	Resource  string   `json:"resource"`
+	Evidence  string   `json:"evidence"`
+	Declare   []string `json:"declare"`
+	Cut       bool     `json:"cut"` // the cut takes the read: it removes access the bucket policy grants
 }
 
 // UncuttableEdge is an underlying edge no single change breaks.
