@@ -5,9 +5,205 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
-## Unreleased
+## v0.1.0 (dated at the tag; not released yet)
+
+Everything since `v0.1.0-rc.1` (2026-11-22): PRs #3 to #27. Rule catalog
+`2.0.0` → `2.3.0`; report schema `darb-report/v1` (additive, one bound
+widened).
+
+### Upgrade notes
+
+- **The AWS permissions changed.** IAM users are now entries, so the
+  collector reads the credential report: `iam:GenerateCredentialReport`
+  and `iam:GetCredentialReport` (and `iam:ListAccessKeys`;
+  `iam:GetAccessKeyLastUsed` only when the report cannot be read).
+  - `SecurityAudit` is enough: it grants every action darb calls,
+    the report's included.
+  - `ViewOnlyAccess` alone is **no longer enough**: it lacks both report
+    calls. Without them each user's key state is a coverage gap, and every
+    user is an entry at the worst case, `unconfirmed`.
+  - The minimal custom policy and the reasons are in
+    [docs/PERMISSIONS.md](docs/PERMISSIONS.md).
+- Suppressions and baselines keep matching: fingerprints use the rule's
+  major version, and no rule's major version changed. Scores, severities,
+  statuses and exit codes do change (below).
+
+### Read this first: scores, severities and exit codes change
+
+A report from v0.1.0 is not comparable finding-for-finding with rc.1.
+Fingerprints are stable (rule major versions are unchanged), so
+`.darb-ignore.yaml` suppressions and baselines keep matching, but scores,
+severities, statuses and exit codes move:
+
+- **Administrator takeover is at least high (item 26).** A path that
+  takes over an administrator (an unrestricted "any permission" principal
+  or the root, a real role or user with `*` on `*` and no Deny or
+  boundary, a cluster-admin subject, or a cluster-admin's legacy token)
+  scores `max(formula, 450)`. Cluster takeover from a pod went from LOW
+  233–235 to HIGH 450. More scans exit 1 under the default
+  `--fail-on high`. SCORING.md §1.5.
+- **Unclassified data stores are jewels (default `include`).** An
+  untagged bucket, secret, SecureString or Kubernetes Secret is a jewel of
+  class `unclassified` (400): paths to it are reported (at most medium on
+  their own) and a note lists the stores. `crown_jewels.unclassified:
+  ignore` restores the old behaviour.
+- **Tag values map to classes (item 7).** `Restricted-PII` is pii,
+  `HighlyConfidential` confidential; containment only raises a class,
+  never lowers it (`Non-PII` stays pii). Some stores move up.
+- **Legacy service account token Secrets are classified `secret` and
+  reading one acts as the account (item 15).** A path to a cluster-admin
+  token was INFO 84; it is now a real path (and, with item 26, high).
+- **Attacker-chosen condition keys (item 2).** Keys the caller picks
+  (`aws:SecureTransport`, `s3:TlsVersion`, `s3:signatureversion`,
+  `s3:authType`, `aws:UserAgent`, `aws:Referer`, `s3:prefix`, ...) are
+  resolved in the attacker's favour instead of UNKNOWN, so the near
+  universal `DenyInsecureTransport` statement no longer makes every read
+  `confirmed_unless_denied`. Statuses move to `confirmed`.
+  - Keys the documentation does not settle are taken at the worst case:
+    `aws:MultiFactorAuthPresent` for a role session (absent or false: the
+    pages disagree) and `aws:CalledVia*` on a forward access session.
+  - S3's decrypt through KMS carries `kms:ViaService =
+    s3.<region>.amazonaws.com` and `kms:CallerAccount` = the principal's
+    account, as the KMS guide documents. A key policy limited to them is
+    evaluated, not left unknown.
+- **S3 public access (item 12).** `RestrictPublicBuckets`, not
+  `BlockPublicPolicy`, is what stops a public policy in place; it applies
+  only to a policy that is public by S3's definition, and it also stops
+  other accounts. `DARB-POST-008` is high for a public bucket even with
+  `unclassified: ignore`, and medium when Block Public Access really stops
+  the anonymous caller (was high).
+- **Service-linked roles (item 33).** No IAM change reaches a role under
+  `/aws-service-role/`; paths through one are gone.
+- **Path listing (items 32, 18).** Shortest paths first; a pair with more
+  than 100 paths or 10 edges is listed partially with a `paths-truncated`
+  gap. Both caps are set in darb.yaml: `paths.max_per_pair` (default 100)
+  and `paths.max_depth` (default 10). The cut always covers every path. A same-account read granted by both an identity and a bucket policy
+  is one side with two parts, not two separate sides.
+- **Exit codes.** `scan --aws-snapshot DIR` without `manifest.json` is
+  exit 2 (was 3). A scan whose live collection timed out keeps the partial
+  result and exits 3.
 
 ### Report contract (`darb-report/v1`)
+
+- `factors.blast_radius` maximum is 1500 (was 1000 in the schema; the
+  formula always allowed 1500).
+- New fields: `findings[].jewel_classified_by`; `findings[].likely_intended`
+  (with `cut`); `findings[].paths_truncated_detail`; fix side `credential`
+  in `fix[]`, `other_side_fix[]`, `alternative_fix_detail[]`.
+- New entry reason `credential-leak` (an IAM user or the root with an
+  active access key, exposure 700; the path starts `HOLDS_KEY`).
+- New coverage notes and gap kinds: `intended-access-other-route`,
+  `scan-time`, `Service account tokens by annotation`, `IAM users in
+  Terraform`, a classification note, `paths-truncated`, `timeout`.
+- Report `inputs` list what was read (each directory with its digest),
+  not the units of analysis.
+- The evidence of a floored path names the administrator it takes over.
+
+### Rule catalog `2.0.0` → `2.3.0`
+
+- 2.1.0: the path rules reach unclassified data stores.
+- 2.2.0: **`DARB-POST-009`** — the root user has an active access key
+  (critical).
+- 2.3.0: **`DARB-POST-010`** — the account's S3 Block Public Access is
+  entirely off (medium; high when a bucket of the account has a public
+  policy or ACL its own settings do not stop). `DARB-POST-008` 1.2.0
+  counts the anonymous caller only through its edge to the resource.
+
+### By area
+
+#### Inputs and CLI
+- `darb scan [PATHS...]` and `darb graph [PATHS...]` detect Terraform,
+  manifests and snapshots; every usage error prints a message (#3).
+- A Kubernetes tree split across directories (`workloads/`, `rbac/`, ...)
+  is read as one cluster: no false "not in the input" gaps (item 30).
+- A manifest export with a Deployment, its ReplicaSets and Pods gives one
+  entry, the top owner, as a live scan already did (item 17).
+
+#### AWS evaluation
+- KMS grants (collected and evaluated as resource-side allows, with their
+  constraints) and S3 Object Ownership / ACLs (#4); a bucket ACL lists,
+  it does not read; object ACLs are a stated gap.
+- The AWS managed-policy snapshot holds 1622 policies (it held 3) (#8).
+- IAM users with an active access key are entries; the credential report
+  and access-key metadata are collected (item 4); deactivating a leaked
+  key is a fix (item 21).
+- New escalations, each an edge with its own fix:
+  - users: `iam:CreateAccessKey` (a user with fewer than two keys),
+    `iam:CreateLoginProfile` / `iam:UpdateLoginProfile`,
+    `iam:AttachUserPolicy` / `iam:PutUserPolicy`, `iam:AddUserToGroup`,
+    `iam:PutGroupPolicy` / `iam:AttachGroupPolicy`;
+  - policy versions: `iam:CreatePolicyVersion` (the five-version limit is
+    modelled: a policy at five versions cannot take a sixth) and
+    `iam:SetDefaultPolicyVersion`;
+  - boundaries: `iam:DeleteUserPermissionsBoundary` /
+    `iam:DeleteRolePermissionsBoundary`;
+  - resource policy rewrites: `s3:PutBucketPolicy`, `kms:PutKeyPolicy`,
+    `kms:CreateGrant`;
+  - service-linked roles are protected: no IAM change reaches a role
+    under `/aws-service-role/` (item 33).
+- Denies on a resource policy are fixed on the right side (item 28).
+- S3 public access as above (item 12).
+
+#### Kubernetes
+- RBAC `bind` / `escalate` to cluster-admin are escalations (item 22).
+- `DARB-POST-004` now counts a grant to a group the service account is in
+  (`system:serviceaccounts`, `system:serviceaccounts:<ns>`), not only one
+  naming the account (#14).
+- Service account token Secrets (item 15), split trees (item 30), owned
+  objects (item 17).
+
+#### Remediation
+- Intended access protects only the workload's own route; other routes
+  to an intended pair are reported (item 1, #6).
+- A likely-intended read (a bucket policy naming the role) is dear, not
+  uncuttable, and the report says how to declare it (item 9).
+- The cut is computed on every state the entry reaches and verified; a
+  cut that leaves a path is flagged as a darb bug (item 32).
+
+#### Live collection
+- A failed call no longer ends the collection; it is a gap (item 16).
+- `--aws-call-timeout` bounds each HTTP attempt; new `--aws-max-attempts`
+  and `--aws-timeout`; only transient errors are retried;
+  `collect-snapshot --force` writes the bundle atomically (items 11, 16).
+
+#### Performance
+- Dominated escalations are not built: 10 admins × 500 roles from 57 s to
+  1.4 s, with no change to any finding (item 25).
+
+### Not in this release (known limits)
+
+What darb v0.1.0 does **not** see. A clean result means "nothing found in
+what is modelled", never "secure".
+
+- **AWS-only entry points are not analysed (item 11).** Public EC2
+  instances, ALB / NLB, Lambda function URLs, API Gateway and ECS
+  services are not entries. In an account without Kubernetes, paths start
+  only from IAM users (leaked keys) and the anonymous caller; the rest is
+  the posture rules.
+- **SCPs and RCPs are not collected.** The evaluator applies them when
+  present, but no collector reads AWS Organizations, so a path an SCP
+  denies can be reported; that is why `confirmed_unless_denied` exists.
+- **Pod creation that reaches the node's role is not modelled (item
+  23).** A subject that may create pods could set `hostNetwork` or
+  `privileged` and reach the node's IMDS; only existing workloads'
+  `NODE_ROLE` edges are modelled.
+- **Remediation on snapshots and live scans is mostly manual steps
+  (items 5, 20, 31).** Patches are generated for Terraform; for a snapshot
+  or a live scan the plan names the policy to change and the CLI to run
+  by hand. There is no unified fix plan across findings (item 8).
+- **NetworkPolicy and third-party admission controllers are not
+  barriers.** NetworkPolicies are reported (`DARB-POST-007`), never used
+  to cut a path; Kyverno, Gatekeeper and similar are not visible.
+- The AWS SDK update (Dependabot #20, retry behaviour 2.1) is deferred to
+  item 35, after v0.1.0; v0.1.0 ships the SDK the live test used.
+- `aws:ResourceTag` from collected tags (item 34), after v0.1.0.
+- Terraform IAM users and groups are not analysed (the `IAM users in
+  Terraform` note names them); object ACLs are not collected; an IRSA
+  trust patch is not generated (the plan names the trust to change).
+
+### Detailed changes since v0.1.0-rc.1
+
+#### Report contract (`darb-report/v1`)
 
 - **`factors.blast_radius`: the schema's maximum is now 1500** (it was
   1000). SCORING.md §1.2 has always defined it as `1000 + 100 ×
@@ -34,7 +230,7 @@ these.
   usually the alternative. `entry` and `fingerprint` are unchanged, so
   suppressions and baselines hold.
 
-### Live collection
+#### Live collection
 
 - **A failed call no longer ends the collection** (item 16). A denied
   `GetAccountAuthorizationDetails` or `ListBuckets` used to cancel every
@@ -61,13 +257,13 @@ these.
   `<out>` is a complete bundle or nothing. New `--force` replaces an
   existing bundle; any other existing directory is still refused.
 
-### Exit codes
+#### Exit codes
 
 - `scan --aws-snapshot DIR` with no `manifest.json` in `DIR` (an unfinished
   bundle, or not one darb wrote) is a usage error: **exit 2**, with the
   reason. It was exit 3.
 
-### Kubernetes RBAC (item 22)
+#### Kubernetes RBAC (item 22)
 
 - The RBAC verbs `bind` and `escalate` are escalations: new edge subs
   `CAN_ESCALATE[rbac-bind]` and `CAN_ESCALATE[rbac-escalate]`, to the
@@ -77,7 +273,7 @@ these.
 - `DARB-POST-004` now also counts a grant to a group the service account is
   in (`system:serviceaccounts[:<ns>]`, `system:authenticated`); it counted
   only grants naming the account.
-### Likely-intended access (item 9)
+#### Likely-intended access (item 9)
 
 - New field `findings[].likely_intended` (path findings): the pairs a bucket
   policy names by the principal's exact ARN (`principal`, `resource`,
@@ -90,7 +286,7 @@ these.
   (93). When the read is cut, `likely_intended[].cut` is true and the console
   says it removes access the bucket policy grants explicitly.
 
-### Classification (item 7)
+#### Classification (item 7)
 
 - **Behaviour change:** a classification tag's value (and an explicit
   classification) is mapped to a known class by normalised containment
@@ -104,7 +300,7 @@ these.
   unclassified; a negation before a heavier class keeps it (`Non-PII` is
   `pii`).
 
-### Remediation fixes (item 28)
+#### Remediation fixes (item 28)
 
 - A snapshot's bucket or key policy (`<ARN>#bucket-policy`,
   `<ARN>#key-policy`) is the resource's own policy: a resource-side Deny goes
@@ -114,7 +310,7 @@ these.
   with no generated edit says what to change by hand, or which side of which
   edge.
 
-### Path listing and cuts (items 32 and 18)
+#### Path listing and cuts (items 32 and 18)
 
 - **Behaviour change:** each pair's paths are listed shortest first, so at
   the cap of 100 the longest are dropped (a direct read was missed before,
@@ -126,20 +322,20 @@ these.
   account is cut by changing both (one side of two parts, their sum, two
   steps); it was uncuttable.
 
-### Performance (item 25)
+#### Performance (item 25)
 
 - Dominated escalations are no longer built: 10 administrators x 500 roles
   went from 57 s and 796 205 graph edges to 1.4 s and 32 505 edges. No
   finding, score, status, path or cut changes (checked on every golden and
   on 1000 random cases). The `graph` edge counts in reports are lower.
 
-### Service-linked roles (item 33)
+#### Service-linked roles (item 33)
 
 - No `modify-policy`, `update-trust` or `boundary` escalation reaches a
   service-linked role (path `/aws-service-role/`): IAM refuses those changes
   (`UnmodifiableEntity`). Paths that went through one are gone.
 
-### Kubernetes manifests split across directories (item 30)
+#### Kubernetes manifests split across directories (item 30)
 
 - The manifest directories of one cluster are read together: a tree split
   by kind (`workloads/`, `service-accounts/`, `rbac/`), which `darb scan
@@ -151,7 +347,7 @@ these.
   `inputs` with its own digest. Directories of different clusters
   (`--k8s DIR=CLUSTER`) are still read apart.
 
-### Owned Kubernetes objects (item 17)
+#### Owned Kubernetes objects (item 17)
 
 - A manifest scan attributes a ReplicaSet, Pod or Job to its controller
   owner when that owner is in the input, as a live scan already did: a
@@ -161,7 +357,7 @@ these.
   ReplicaSet and every Pod. A Pod with no owner, or whose owner is not in
   the input, is still an entry.
 
-### S3 public access (item 12)
+#### S3 public access (item 12)
 
 - The anonymous caller now gets a read edge to every bucket it can really
   read, jewel or not, so `DARB-POST-008` (rule 1.2.0) is **high** for a
@@ -181,7 +377,7 @@ these.
   entirely off (medium; high when a bucket of the account has a public
   policy or ACL that its own settings do not stop).
 
-### Administrator takeover floor (item 26)
+#### Administrator takeover floor (item 26)
 
 - **Scores change.** A path that takes over an administrator scores at
   least 450 (high): an "any permission" principal or the root with no
@@ -193,7 +389,7 @@ these.
   unchanged; the finding's evidence names the administrator. More scans
   now exit 1 under the default `--fail-on high` (SCORING.md 1.5).
 
-### Rule catalog
+#### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,
   critical).
