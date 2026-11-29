@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,27 +71,50 @@ func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 // k8sInputs: k8s/ is one cluster's manifests (the cluster is resolved as
 // for --k8s DIR); k8s/<region>/ directories (scenario 18) are the clusters
 // darb.yaml declares in those regions, passed by ARN as --k8s DIR=ARN.
+// Subdirectories named for no region (scenario 35, item 30) are read as
+// `darb scan <dir>` reads them: the directories DetectInputs finds, none
+// named for a cluster.
 func k8sInputs(t *testing.T, dir string, cfg *config.Config) []K8sDir {
 	t.Helper()
 	entries, err := os.ReadDir(filepath.Join(dir, "k8s"))
 	if err != nil {
 		return nil
 	}
+	region := func(name string) string {
+		for i := range cfg.Clusters {
+			if cfg.Clusters[i].Region == name {
+				return cfg.Clusters[i].Key(cfg.Terraform.Partition)
+			}
+		}
+		return ""
+	}
+	if !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.IsDir() && region(e.Name()) != "" }) {
+		return detectedK8s(t, dir)
+	}
 	var out []K8sDir
 	for _, e := range entries {
 		if !e.IsDir() {
-			return []K8sDir{{Path: "k8s"}}
+			t.Fatalf("k8s/%s: a file next to region directories", e.Name())
 		}
-		key := ""
-		for i := range cfg.Clusters {
-			if cfg.Clusters[i].Region == e.Name() {
-				key = cfg.Clusters[i].Key(cfg.Terraform.Partition)
-			}
-		}
+		key := region(e.Name())
 		if key == "" {
 			t.Fatalf("k8s/%s: no cluster in darb.yaml has that region", e.Name())
 		}
 		out = append(out, K8sDir{Path: "k8s/" + e.Name(), Cluster: key})
+	}
+	return out
+}
+
+// detectedK8s: the manifest directories DetectInputs finds under k8s/.
+func detectedK8s(t *testing.T, dir string) []K8sDir {
+	t.Helper()
+	d, err := DetectInputs(dir, []string{"k8s"}, []string{"k8s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := make([]K8sDir, 0, len(d.K8s))
+	for _, p := range d.K8s {
+		out = append(out, K8sDir{Path: p})
 	}
 	return out
 }

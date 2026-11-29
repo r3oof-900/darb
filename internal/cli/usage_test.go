@@ -2,8 +2,10 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -108,5 +110,43 @@ func TestScanPathsSnapshotAndHidden(t *testing.T) {
 	}
 	if code, _, errOut := run(t, "scan", dir); code != ExitUsage || !strings.Contains(errOut, "no Terraform files (.tf), Kubernetes manifests or darb snapshot found") {
 		t.Fatalf("exit %d %q", code, errOut)
+	}
+}
+
+// Item 30: a cluster's manifests split by kind are detected as three
+// directories and read as one cluster: `darb scan DIR` reports the findings
+// and gaps of --k8s on their root; only the inputs listed differ.
+func TestScanSplitK8sTreeIsOneCluster(t *testing.T) {
+	fx := fixtures + "35_k8s_split_tree/vulnerable"
+	_, explicit, _ := run(t, "scan", "--root", fx, "--terraform", "terraform", "--k8s", "k8s", "--format", "json")
+	code, positional, errOut := run(t, "scan", fx, "--format", "json")
+	if code != ExitFindings {
+		t.Fatalf("exit %d %s", code, errOut)
+	}
+	type report struct {
+		Findings []json.RawMessage `json:"findings"`
+		Coverage struct {
+			Gaps []json.RawMessage `json:"gaps"`
+		} `json:"coverage"`
+		Inputs []struct {
+			Kind string `json:"kind"`
+			Path string `json:"path"`
+		} `json:"inputs"`
+	}
+	var e, p report
+	if json.Unmarshal([]byte(explicit), &e) != nil || json.Unmarshal([]byte(positional), &p) != nil {
+		t.Fatal("not JSON")
+	}
+	if len(p.Findings) == 0 || !reflect.DeepEqual(e.Findings, p.Findings) || !reflect.DeepEqual(e.Coverage.Gaps, p.Coverage.Gaps) {
+		t.Fatalf("the split tree differs from --k8s on its root:\n%s\n%s", explicit, positional)
+	}
+	var dirs []string
+	for _, in := range p.Inputs {
+		if in.Kind == "k8s-manifests" {
+			dirs = append(dirs, in.Path)
+		}
+	}
+	if strings.Join(dirs, " ") != "k8s/rbac k8s/service-accounts k8s/workloads" {
+		t.Fatalf("manifest inputs %v", dirs)
 	}
 }

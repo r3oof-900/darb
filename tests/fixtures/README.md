@@ -12,7 +12,7 @@ fails if `git diff --exit-code -- tests/fixtures` is not clean after the tests.
 | `darb.yaml` | configuration (account, region, cluster `prod` and its IRSA issuer, intended access) |
 | `terraform/` | Terraform scanned statically (HCL) |
 | `plan.json` | Terraform plan JSON; when present, the variant is scanned from the plan, and `terraform/` separately in static mode |
-| `k8s/` | Kubernetes manifests of cluster `prod` |
+| `k8s/` | Kubernetes manifests of cluster `prod`; `k8s/<region>/` are the clusters darb.yaml declares in those regions (scenario 18); other subdirectories are read as `darb scan` detects them (scenario 35) |
 | `snapshot/` | an offline AWS snapshot (`darb-snapshot/v1`) |
 | `normalized.golden.json` | the normalized inventory, coverage gaps and entry points (Phase 3) |
 | `normalized.static.golden.json` | the same for the static scan, when a plan is present |
@@ -63,6 +63,7 @@ diff is a behaviour change.
 | 32 | `32_tag_value_classes` | the IAM user reports (700) reads a `Restricted-PII` and a `Confidential` bucket | PII 693 > Confidential 539 (both high), with a note on the mapping; default `tag_values`: PII 630, Confidential unclassified 280; containment never lowers: `NonPublic`, `Not-Public`, `Public-Assets` unclassified (280), `Public` public (70), `Non-PII` pii (630) | — |
 | 33 | `33_likely_intended` | scenario 1 with a bucket policy naming payments-api by its exact ARN | api → PII 729, the read not cut (likely intended): the IRSA trust is the fix, and the finding names the `intended_access` entry to confirm | declared: not reported, verified; another role named: scenario 1's cut; the trust uncuttable: the likely read's decrypt is cut (91), with the note |
 | 34 | `34_shortest_paths` | ci reads PII directly and may CreateAccessKey for three admins who reach 40 reader roles: more than 100 paths | the direct PATH-001 (630, 2 edges) is listed and cut with the escalations; the pair is a `paths-truncated` gap; K8s: an escalated subject reads a token in 3 edges (324) past longer controller chains | — |
+| 35 | `35_k8s_split_tree` | scenario 8's manifests split by kind into `k8s/workloads/`, `k8s/service-accounts/`, `k8s/rbac/`, read as `darb scan <dir>` detects them (three directories, no cluster named) | scenario 8's findings, no "is not in the input" gap (item 30) | scenario 8 fixed |
 | 36 | `36_owned_pods` | scenario 8 plus the ReplicaSet of `ci-runner` and one of its Pods, as `kubectl get -o yaml` exports them (`ownerReferences`, controller) | scenario 8's findings: the ReplicaSet and the Pod are the Deployment, no entries of their own (item 17) | scenario 8 fixed |
 
 For the "no path" scenarios (2, 3, 11) the vulnerable variant is the near-miss

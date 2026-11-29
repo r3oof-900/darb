@@ -2065,6 +2065,24 @@ E["34_shortest_paths/k8s_escalate"] = {
         posture("DARB-POST-004", RUNNER, 350, "medium", [AUTOMOUNT_DEFAULT]), no_default_deny(NS_CI)],
     "gaps": [{"kind": "paths-truncated", "contains": ["stopped at 100 paths or 10 edges", "paths.max_per_pair"]}]}
 
+# 35 - item 30: scenario 8's manifests split by kind into k8s/workloads/,
+# k8s/service-accounts/ and k8s/rbac/, read as `darb scan <dir>` reads
+# them (auto-detection finds three directories, none named for a cluster).
+# They are one cluster's manifests: every reference resolves across the
+# three, so the findings are scenario 8's, edge for edge and score for
+# score, and no "is not in the input" gap is left. Before item 30 each
+# directory was normalized alone: the Deployments named service accounts
+# in another directory, and the RoleBinding a subject in another.
+# Correction (first run, before the fix): the path findings were not lost.
+# What was lost is the token mount: ci's service account was not in the
+# workloads' input, so its automount default was unknown. DARB-PATH-002
+# was unconfirmed (low confidence, 234, low) and DARB-POST-004 missing.
+E["35_k8s_split_tree/vulnerable"] = {"derived_from": "item 30: scenario 8 vulnerable, split by kind",
+                                     "findings": E["08_rbac_create_pods/vulnerable"]["findings"]}
+E["35_k8s_split_tree/fixed"] = {"derived_from": "item 30: scenario 8 fixed, split by kind",
+                                "findings": E["08_rbac_create_pods/fixed"]["findings"],
+                                "absent": E["08_rbac_create_pods/fixed"]["absent"]}
+
 # 36 - item 17: scenario 8 plus what `kubectl get -o yaml` exports next to
 # the Deployment ci-runner: its ReplicaSet (controller owner: the
 # Deployment) and a Pod of that ReplicaSet (controller owner: the
