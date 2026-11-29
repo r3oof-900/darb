@@ -1,0 +1,81 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "item 32: an escalated subject reads the token in 3 edges, past 100 longer paths",
+  "findings": [
+    {
+      "rule": "DARB-PATH-002",
+      "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+      "jewel": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/scanner-admin-token",
+      "path": [
+        "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+        "CAN_ESCALATE k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+        "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/scanner-admin-token"
+      ],
+      "confirmed": true,
+      "confidence": "high",
+      "score": 324,
+      "severity": "medium",
+      "chokepoints": [
+        "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner"
+      ],
+      "alternative_fix": [
+        "CAN_ESCALATE[rbac-escalate] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner"
+      ],
+      "defaults_used": [
+        "k8s.automountServiceAccountToken"
+      ],
+      "fix": [
+        {
+          "edge": "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+          "side": "workload",
+          "fix_kind": "revoke",
+          "cost": 5
+        }
+      ],
+      "other_side_fix": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "CAN_ESCALATE[rbac-escalate] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+          "side": "rbac",
+          "fix_kind": "revoke",
+          "cost": 5
+        }
+      ],
+      "status": "confirmed",
+      "also_fixes": [],
+      "uncuttable": [],
+      "remediation_status": "complete",
+      "fingerprint": "7e7c7d1344c1e976354f35457366e6e1e2406490cdbca9d8b14dde346b8cdde1"
+    },
+    {
+      "rule": "DARB-POST-004",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [
+        "k8s.automountServiceAccountToken"
+      ],
+      "fingerprint": "c53ac22d5179e4a298fa9ab490e71fb6578a7708894fb8490da9ec66dc07caf9"
+    },
+    {
+      "rule": "DARB-POST-007",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod//Namespace/ci",
+      "score": 245,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "7a6bcca787271fb6273ec9e6e4eb266f97228a1c84984c359fc9e37cfd8294e3"
+    }
+  ],
+  "gaps": [
+    {
+      "kind": "paths-truncated",
+      "contains": [
+        "stopped at 100 paths or 10 edges",
+        "paths.max_per_pair"
+      ]
+    }
+  ],
+  "absent": [],
+  "intended_access": [],
+  "no_edges": []
+}

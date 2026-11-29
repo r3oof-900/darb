@@ -1,0 +1,292 @@
+{
+  "addons": [],
+  "boundaries": [],
+  "clusters": [
+    {
+      "account": "111122223333",
+      "arn": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "name": "prod",
+      "oidc_issuer": "https://oidc.eks.us-east-1.amazonaws.com/id/EXAMPLED539D4633E53DE1B716D3041E",
+      "region": "us-east-1",
+      "source": "darb.yaml (clusters.prod)"
+    }
+  ],
+  "collected": 18,
+  "entry_points": [
+    {
+      "public": "unknown",
+      "reason": "assume-compromised",
+      "workload": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner"
+    }
+  ],
+  "exposures": [],
+  "gaps": [],
+  "mappings": [],
+  "network_policies": [],
+  "node_groups": [],
+  "pod_identity": [],
+  "policies": [],
+  "principals": [],
+  "rbac": [
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            "rbac.authorization.k8s.io"
+          ],
+          "Resources": [
+            "clusterroles"
+          ],
+          "Verbs": [
+            "escalate",
+            "update"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/ci.yaml:40 (ClusterRoleBinding//runner-role-editor)",
+      "subject": "ServiceAccount:ci/runner",
+      "unresolved": ""
+    },
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            "*"
+          ],
+          "Resources": [
+            "*"
+          ],
+          "Verbs": [
+            "*"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/system.yaml:30 (ClusterRoleBinding//scanner-cluster-admin)",
+      "subject": "ServiceAccount:kube-system/scanner",
+      "unresolved": ""
+    },
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            ""
+          ],
+          "Resources": [
+            "pods"
+          ],
+          "Verbs": [
+            "create"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/tools.yaml:45 (ClusterRoleBinding//controllers-pod-creator)",
+      "subject": "ServiceAccount:tools/ctl1",
+      "unresolved": ""
+    },
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            ""
+          ],
+          "Resources": [
+            "pods"
+          ],
+          "Verbs": [
+            "create"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/tools.yaml:45 (ClusterRoleBinding//controllers-pod-creator)",
+      "subject": "ServiceAccount:tools/ctl2",
+      "unresolved": ""
+    },
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            ""
+          ],
+          "Resources": [
+            "pods"
+          ],
+          "Verbs": [
+            "create"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/tools.yaml:45 (ClusterRoleBinding//controllers-pod-creator)",
+      "subject": "ServiceAccount:tools/ctl3",
+      "unresolved": ""
+    },
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            ""
+          ],
+          "Resources": [
+            "pods"
+          ],
+          "Verbs": [
+            "create"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/tools.yaml:45 (ClusterRoleBinding//controllers-pod-creator)",
+      "subject": "ServiceAccount:tools/ctl4",
+      "unresolved": ""
+    },
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            ""
+          ],
+          "Resources": [
+            "pods"
+          ],
+          "Verbs": [
+            "create"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/tools.yaml:45 (ClusterRoleBinding//controllers-pod-creator)",
+      "subject": "ServiceAccount:tools/ctl5",
+      "unresolved": ""
+    }
+  ],
+  "resources": [
+    {
+      "account": "",
+      "arn": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/scanner-admin-token",
+      "classification": "secret",
+      "classified_by": "heuristic:sa-token",
+      "defaulted": [],
+      "kind": "k8s:secret",
+      "region": "",
+      "source": "k8s/system.yaml:12 (Secret/kube-system/scanner-admin-token)"
+    }
+  ],
+  "service_accounts": [
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "true",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience",
+        "k8s.automountServiceAccountToken"
+      ],
+      "role_arn": "",
+      "source": "k8s/tools.yaml:24 (ServiceAccount/tools/ctl4)",
+      "subject": "system:serviceaccount:tools:ctl4"
+    },
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "true",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience",
+        "k8s.automountServiceAccountToken"
+      ],
+      "role_arn": "",
+      "source": "k8s/tools.yaml:12 (ServiceAccount/tools/ctl2)",
+      "subject": "system:serviceaccount:tools:ctl2"
+    },
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "true",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience",
+        "k8s.automountServiceAccountToken"
+      ],
+      "role_arn": "",
+      "source": "k8s/tools.yaml:30 (ServiceAccount/tools/ctl5)",
+      "subject": "system:serviceaccount:tools:ctl5"
+    },
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "true",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience",
+        "k8s.automountServiceAccountToken"
+      ],
+      "role_arn": "",
+      "source": "k8s/ci.yaml:6 (ServiceAccount/ci/runner)",
+      "subject": "system:serviceaccount:ci:runner"
+    },
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "true",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience",
+        "k8s.automountServiceAccountToken"
+      ],
+      "role_arn": "",
+      "source": "k8s/tools.yaml:18 (ServiceAccount/tools/ctl3)",
+      "subject": "system:serviceaccount:tools:ctl3"
+    },
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "true",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience",
+        "k8s.automountServiceAccountToken"
+      ],
+      "role_arn": "",
+      "source": "k8s/system.yaml:6 (ServiceAccount/kube-system/scanner)",
+      "subject": "system:serviceaccount:kube-system:scanner"
+    },
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "true",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience",
+        "k8s.automountServiceAccountToken"
+      ],
+      "role_arn": "",
+      "source": "k8s/tools.yaml:6 (ServiceAccount/tools/ctl1)",
+      "subject": "system:serviceaccount:tools:ctl1"
+    }
+  ],
+  "trusts": [],
+  "workloads": [
+    {
+      "automount_token": "true",
+      "defaulted": [
+        "k8s.automountServiceAccountToken"
+      ],
+      "host_network": false,
+      "identity": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+      "privileged": false,
+      "service_account": "runner",
+      "source": "k8s/ci.yaml:12 (Deployment/ci/runner)"
+    }
+  ]
+}

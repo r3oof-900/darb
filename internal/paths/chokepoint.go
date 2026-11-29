@@ -114,7 +114,7 @@ func ways(g *graph.Graph, id graph.EdgeID, opts *Options) []Way {
 		if extra > 0 && !known {
 			continue // a dear edge is cut only by a known change (item 9)
 		}
-		out = append(out, Way{Edge: id, Fix: i, Known: fx.Cost + extra, HasKnown: known, Detach: fx.Detach, Resolve: fx.Resolve})
+		out = append(out, withParts(&Way{Edge: id, Fix: i, Known: fx.Cost + extra, HasKnown: known, Detach: fx.Detach, Resolve: fx.Resolve}, fx))
 	}
 	return out
 }
@@ -226,12 +226,7 @@ func price(g *graph.Graph, ws []Way) (cost int64, steps []Step, pending bool) {
 			side = g.Edge(way.Edge).Fixes[way.Fix].Side
 		}
 		if way.HasKnown {
-			s := Step{Edge: way.Edge, Fix: way.Fix, Side: side, Cost: way.Known}
-			if way.Fix >= 0 {
-				fx := &g.Edge(way.Edge).Fixes[way.Fix]
-				s.Kind, s.Policy = fx.Kind, fx.Policy
-			}
-			steps = append(steps, s)
+			steps = append(steps, knownSteps(g, way, side)...)
 			// One change on edges into different heads (not one unit, see
 			// cutnet.sameChange) is priced once, as a detach is.
 			if key := knownChange(g, way); key == "" || !changes[key] {

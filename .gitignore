@@ -13,3 +13,9 @@
 # rapid writes failing cases here; reproduce with the printed seed instead.
 **/testdata/rapid/
 dist/
+
+# Test binaries (go test -cpuprofile writes <pkg>.test.exe in the working directory)
+*.test
+*.test.exe
+*.prof
+*.out

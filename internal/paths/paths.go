@@ -1,6 +1,7 @@
 package paths
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/r3oof-900/darb/internal/graph"
@@ -150,92 +151,9 @@ func reachFrom(g *graph.Graph, start state) map[graph.NodeID]bool {
 	return nodes
 }
 
-// enumerate lists simple paths depth-first, in edge order, from the entry
-// to each jewel, up to MaxPaths per jewel and MaxDepth edges. A jewel is
-// marked truncated when a further path exists past its cap (or the walk
-// stopped once every cap was full, so more may exist), or when the depth cap
-// stops a walk from which the jewel is still reachable.
-func enumerate(g *graph.Graph, entry graph.NodeID, jewels []graph.NodeID, opts *Options) (paths map[graph.NodeID][]Path, truncated map[graph.NodeID]bool) {
-	w := &walker{
-		g: g, opts: opts, out: map[graph.NodeID][]Path{}, truncated: map[graph.NodeID]bool{},
-		want: map[graph.NodeID]bool{}, onPath: map[graph.NodeID]bool{entry: true}, deep: map[state]map[graph.NodeID]bool{},
-	}
-	for _, j := range jewels {
-		w.want[j] = true
-	}
-	w.walk(state{entry, full})
-	if w.stopped {
-		for _, j := range jewels {
-			if len(w.out[j]) == opts.MaxPaths {
-				w.truncated[j] = true
-			}
-		}
-	}
-	return w.out, w.truncated
-}
-
-type walker struct {
-	g         *graph.Graph
-	opts      *Options
-	out       map[graph.NodeID][]Path
-	truncated map[graph.NodeID]bool
-	want      map[graph.NodeID]bool
-	onPath    map[graph.NodeID]bool
-	deep      map[state]map[graph.NodeID]bool // reach from a state, for the depth cap
-	stack     Path
-	filled    int
-	stopped   bool
-}
-
-func (w *walker) walk(s state) {
-	for _, id := range w.g.Out(s.node) {
-		e := w.g.Edge(id)
-		if !traversed(e) || !allowed(s.mode, e) || w.onPath[e.To] {
-			continue
-		}
-		if w.filled == len(w.want) {
-			w.stopped = true
-			return
-		}
-		next := state{e.To, target(e)}
-		if len(w.stack) >= w.opts.MaxDepth {
-			w.depthCapped(next)
-			continue
-		}
-		w.stack = append(w.stack, id)
-		w.record(e.To)
-		w.onPath[e.To] = true
-		w.walk(next)
-		delete(w.onPath, e.To)
-		w.stack = w.stack[:len(w.stack)-1]
-	}
-}
-
-func (w *walker) record(node graph.NodeID) {
-	if !w.want[node] {
-		return
-	}
-	if len(w.out[node]) >= w.opts.MaxPaths {
-		w.truncated[node] = true
-		return
-	}
-	w.out[node] = append(w.out[node], slices.Clone(w.stack))
-	if len(w.out[node]) == w.opts.MaxPaths {
-		w.filled++
-	}
-}
-
-// depthCapped marks the jewels still reachable from a state the depth cap
-// did not let the walk enter.
-func (w *walker) depthCapped(s state) {
-	reached, ok := w.deep[s]
-	if !ok {
-		reached = reachFrom(w.g, s)
-		w.deep[s] = reached
-	}
-	for j := range reached {
-		if w.want[j] {
-			w.truncated[j] = true
-		}
-	}
+// TruncationDetail says what a truncated path listing means and how to
+// raise the caps (item 18; the caps are per entry and jewel pair).
+func TruncationDetail(maxPaths, maxDepth int) string {
+	return fmt.Sprintf("the path search for this pair stopped at %d paths or %d edges (paths.max_per_pair, paths.max_depth in darb.yaml raise them): "+
+		"the cut covers every path; the paths listed, the worst case and the score are from the shortest ones found", maxPaths, maxDepth)
 }

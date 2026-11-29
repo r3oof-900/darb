@@ -33,6 +33,9 @@ func TestFingerprintsIgnoreWeights(t *testing.T) {
 	}
 	var all []loaded
 	for _, file := range variants {
+		if strings.Contains(filepath.ToSlash(file), "34_shortest_paths/vulnerable") {
+			continue // built to pass the path cap: an analysis costs 100 times the others (item 25); nothing here is specific to it
+		}
 		dir := copyTree(t, filepath.Dir(file))
 		in := scansFor(t, dir)["normalized.golden.json"]
 		l, err := Load(context.Background(), in)

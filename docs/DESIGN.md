@@ -1258,9 +1258,11 @@ independently of the attack path to Z.
 
 1. **Reachability** from all entry points (multi-source BFS) decides *whether* a
    jewel is reachable. This is exact and linear.
-2. **Path enumeration** for explanation: depth-first, cycle-safe, deterministic,
-   max depth (default 10), and a per-(entry, jewel) cap (default 100). When a cap
-   is hit the report says so; it is never silent.
+2. **Path enumeration** for explanation: shortest first (item 32), cycle-safe,
+   deterministic, max depth (default 10), and a per-(entry, jewel) cap (default
+   100; `paths` in darb.yaml). When a cap is hit the finding says so and a
+   `paths-truncated` coverage gap names the pair, the caps and how to raise them
+   (item 18); it is never silent. The cut never depends on the listing (3).
 3. **Chokepoints** are computed by **weighted minimum cut** (Dinic max-flow,
    integer capacities = cut costs, `∞` for uncuttable edges) between a super-source
    over the entries and the jewel. We choose the canonical cut closest to the source
@@ -1273,13 +1275,31 @@ independently of the attack path to Z.
 **Implementation (Phase 4).** The search runs over (node, mode) states: after
 `RUNS_AS` a pod holds its cloud identity but not its Kubernetes token, after
 `RUNS_AS[k8s-token]` only the token, after creating a pod both (§7.2). Per
-entry: one breadth-first reachability, one depth-first walk that collects the
-paths to all of its jewels (100 per jewel, depth 10; a jewel is marked
+entry: one breadth-first reachability, one walk that collects the paths to all
+of its jewels, shortest first (100 per jewel, depth 10; a jewel is marked
 truncated when a cap or the depth bound stops a walk that could still reach
 it), and one flow network shared by its jewels — each graph edge is a single
 capacity arc shared by its mode copies, so a cut is exact; per jewel only its
 states' arcs to the sink are added. The representative path of a finding is
-its highest-scoring path (ties: fewer edges). A rapid property compares Dinic
+its highest-scoring path (ties: fewer edges).
+
+**Shortest paths first (item 32, after a live test).** The walk was
+depth-first in edge order, and `CAN_ESCALATE` sorts before
+`CAN_READ_PLAINTEXT`: a user's escalations filled the cap of 100 before its
+direct read was listed, so the direct finding (DARB-PATH-001) was missing and a
+long escalation path scored the pair. The walk is now iterative deepening by
+edge count, each pass pruned by the least number of edges from a state to a
+wanted jewel: every path of length d is listed before any of length d+1 (in
+edge order within a length), so at the cap the longest are dropped, and the
+highest-scoring path is among those found. The cut network was, and is,
+built from every state the entry reaches, never from the listed paths; after
+each cut a breadth-first search checks that no path of the finding's
+selection is left once the cut's edges are gone (with the edges its changes
+also break). One left would be a darb bug: the finding carries
+`cut_incomplete` and the console and SARIF say not to trust its fix; every
+golden test asserts it never happens. Scenario 34 (a direct read beside more
+than 100 escalation paths; an escalated subject reading a token in 3 edges
+past longer controller chains) fails on the old walk. A rapid property compares Dinic
 with brute force on random graphs of up to 8 nodes.
 
 **Capacities (third and fourth Phase 4 reviews).** An edge's capacity is the

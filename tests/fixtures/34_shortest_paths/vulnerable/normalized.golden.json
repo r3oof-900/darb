@@ -1,0 +1,423 @@
+{
+  "addons": [],
+  "boundaries": [],
+  "clusters": [],
+  "collected": 1,
+  "entry_points": [
+    {
+      "public": "true",
+      "reason": "credential-leak",
+      "workload": "arn:aws:iam::111122223333:user/ci"
+    }
+  ],
+  "exposures": [],
+  "gaps": [],
+  "mappings": [],
+  "network_policies": [],
+  "node_groups": [],
+  "pod_identity": [],
+  "policies": [
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader02#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader02 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader02",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader10#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader10 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader10",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader11#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader11 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader11",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:user/admin1#inline/inline",
+      "source": "arn:aws:iam::111122223333:user/admin1 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow * on * (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:user/admin1",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader12#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader12 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader12",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader01#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader01 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader01",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader05#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader05 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader05",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:user/ci#inline/inline",
+      "source": "arn:aws:iam::111122223333:user/ci via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)",
+        "Allow iam:CreateAccessKey on * (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:user/ci",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader09#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader09 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader09",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader06#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader06 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader06",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:user/admin3#inline/inline",
+      "source": "arn:aws:iam::111122223333:user/admin3 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow * on * (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:user/admin3",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader03#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader03 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader03",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:user/admin2#inline/inline",
+      "source": "arn:aws:iam::111122223333:user/admin2 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow * on * (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:user/admin2",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader08#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader08 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader08",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader04#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader04 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader04",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:role/reader07#inline/read",
+      "source": "arn:aws:iam::111122223333:role/reader07 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/* (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader07",
+      "unresolved_statements": 0
+    }
+  ],
+  "principals": [
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader02",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader02 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader10",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader10 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader11",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader11 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:user/admin1",
+      "kind": "aws:iam:user",
+      "source": "arn:aws:iam::111122223333:user/admin1 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader12",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader12 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader01",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader01 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader05",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader05 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:user/ci",
+      "kind": "aws:iam:user",
+      "source": "arn:aws:iam::111122223333:user/ci via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader09",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader09 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader06",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader06 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:user/admin3",
+      "kind": "aws:iam:user",
+      "source": "arn:aws:iam::111122223333:user/admin3 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader03",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader03 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:user/admin2",
+      "kind": "aws:iam:user",
+      "source": "arn:aws:iam::111122223333:user/admin2 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader08",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader08 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader04",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader04 via iam:GetAccountAuthorizationDetails"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/reader07",
+      "kind": "aws:iam:role",
+      "source": "arn:aws:iam::111122223333:role/reader07 via iam:GetAccountAuthorizationDetails"
+    }
+  ],
+  "rbac": [],
+  "resources": [
+    {
+      "account": "111122223333",
+      "arn": "arn:aws:s3:::acme-customer-pii",
+      "classification": "pii",
+      "classified_by": "tag:DataClass",
+      "defaulted": [],
+      "encryption": {
+        "Type": "AES256",
+        "KeyARN": "",
+        "BucketKey": "true"
+      },
+      "kind": "aws:s3:bucket",
+      "region": "us-east-1",
+      "restrict_public_buckets": "true",
+      "source": "arn:aws:s3:::acme-customer-pii via s3:GetBucketPolicy"
+    }
+  ],
+  "service_accounts": [],
+  "trusts": [
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader02#trust",
+      "source": "arn:aws:iam::111122223333:role/reader02 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader02",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader10#trust",
+      "source": "arn:aws:iam::111122223333:role/reader10 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader10",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader11#trust",
+      "source": "arn:aws:iam::111122223333:role/reader11 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader11",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader12#trust",
+      "source": "arn:aws:iam::111122223333:role/reader12 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader12",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader01#trust",
+      "source": "arn:aws:iam::111122223333:role/reader01 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader01",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader05#trust",
+      "source": "arn:aws:iam::111122223333:role/reader05 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader05",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader09#trust",
+      "source": "arn:aws:iam::111122223333:role/reader09 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader09",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader06#trust",
+      "source": "arn:aws:iam::111122223333:role/reader06 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader06",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader03#trust",
+      "source": "arn:aws:iam::111122223333:role/reader03 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader03",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader08#trust",
+      "source": "arn:aws:iam::111122223333:role/reader08 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader08",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader04#trust",
+      "source": "arn:aws:iam::111122223333:role/reader04 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader04",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "arn:aws:iam::111122223333:role/reader07#trust",
+      "source": "arn:aws:iam::111122223333:role/reader07 via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/reader07",
+      "unresolved_statements": 0
+    }
+  ],
+  "workloads": []
+}

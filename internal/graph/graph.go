@@ -78,20 +78,20 @@ type Fix struct {
 	// explicit grant), SCORING.md §4.1.
 	Kind   string
 	Policy string // what to change: a policy ID or ARN, or a resource
-	// Resource: for a resource or trust side, the ARN of the resource whose
-	// policy changes (two cut edges on one resource policy can share a fix).
+	// Resource: a resource or trust side's resource ARN (cut edges can share it).
 	Resource string
 	Cost     int64
 	// Grants: the statements that grant the edge on this side, the ones a
 	// remediation narrows or revokes (empty for fact sides).
 	Grants []Grant
-	// Detach: AWS managed policies (in the snapshot) whose grants on this
-	// side are fixed by detaching them; Resolve: unknown grants on this side,
-	// fixed by deciding them (SCORING.md §4.1). Every part of a side must
-	// change for the side to break; Kind is "" when the side has no
-	// statement of its own to narrow or revoke.
+	// Detach: managed policy attachments to remove; Resolve: unknown grants to
+	// decide (SCORING.md §4.1). Every part of a side must change for it to
+	// break; Kind is "" when the side has no statement of its own.
 	Detach  []Detach
 	Resolve []Resolution
+	// With: other sides that must change too (each grants alone: one account's
+	// identity and resource policies; item 32). Cost holds this side only.
+	With []Fix
 }
 
 // Detach is one AWS managed policy attachment to remove: one change for

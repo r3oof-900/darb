@@ -156,6 +156,12 @@ func convert(f *schema.Finding) result {
 	if !f.Confirmed {
 		text += " (unconfirmed: depends on values that are not known)"
 	}
+	if f.PathsTruncatedDetail != "" {
+		text += ". Paths: " + f.PathsTruncatedDetail // item 18
+	}
+	if f.CutIncomplete {
+		text += ". WARNING: the fix leaves a path (a darb bug): do not trust it" // item 32
+	}
 	res := result{
 		RuleID: f.Rule, Level: level(f.Severity), Message: message{text},
 		PartialFingerprints: map[string]string{"darbFingerprint/v1": f.Fingerprint},
