@@ -103,11 +103,18 @@ func ways(g *graph.Graph, id graph.EdgeID, opts *Options) []Way {
 		}
 		return []Way{{Edge: id, Fix: -1, Known: c, HasKnown: true}}
 	}
+	extra := int64(0)
+	if opts.Surcharge != nil {
+		extra = opts.Surcharge(id)
+	}
 	out := make([]Way, 0, len(e.Fixes))
 	for i := range e.Fixes {
 		fx := &e.Fixes[i]
 		known := fx.Kind == graph.FixNarrow || fx.Kind == graph.FixRevoke
-		out = append(out, Way{Edge: id, Fix: i, Known: fx.Cost, HasKnown: known, Detach: fx.Detach, Resolve: fx.Resolve})
+		if extra > 0 && !known {
+			continue // a dear edge is cut only by a known change (item 9)
+		}
+		out = append(out, Way{Edge: id, Fix: i, Known: fx.Cost + extra, HasKnown: known, Detach: fx.Detach, Resolve: fx.Resolve})
 	}
 	return out
 }

@@ -207,6 +207,7 @@ or turning off something specific):
 | `EXPOSED_TO` (internet -> a publicly exposed workload; remove the exposure: the Service becomes ClusterIP) | exposure | revoke | **20** |
 | `HOLDS_KEY` (an IAM user's access keys -> the user; deactivate every active key, a manual step whose CLI darb shows and never runs; item 21) | credential | revoke | **9** |
 | `HOLDS_KEY`, the root's access keys (the root should have none) | credential | revoke | **1** |
+| any side of a **likely-intended read** (a bucket policy names the principal by its exact ARN; the read and decrypt under the derived read; item 9) | as the side | as the side | its cost **+ 90** (above every other side, below `RUNS_AS`; a side resting only on a resolve step does not count) |
 | `CAN_READ_PLAINTEXT` (derived) | none | the cut names the cheaper of its `CAN_READ` / `CAN_DECRYPT` | min of the two |
 
 The edge's capacity is its cheapest side. An edge with no side left is

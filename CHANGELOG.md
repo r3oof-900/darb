@@ -77,6 +77,19 @@ these.
 - `DARB-POST-004` now also counts a grant to a group the service account is
   in (`system:serviceaccounts[:<ns>]`, `system:authenticated`); it counted
   only grants naming the account.
+### Likely-intended access (item 9)
+
+- New field `findings[].likely_intended` (path findings): the pairs a bucket
+  policy names by the principal's exact ARN (`principal`, `resource`,
+  `evidence`, `declare`: the workloads whose `intended_access` entry would
+  confirm it).
+- **Behaviour change:** such a pair's read is dear to cut (each side + 90,
+  never uncuttable: an inference, not a declaration), so the cut is the route
+  into the principal when one is cheaper. Scenario 27's cut moved from the
+  cross-account read (3) to the IRSA trust (7), the read its alternative
+  (93). When the read is cut, `likely_intended[].cut` is true and the console
+  says it removes access the bucket policy grants explicitly.
+
 ### Classification (item 7)
 
 - **Behaviour change:** a classification tag's value (and an explicit

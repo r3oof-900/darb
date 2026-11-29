@@ -79,9 +79,9 @@ type expectedFinding struct {
 	RemediationStatus string              `json:"remediation_status"`
 	SharedFix         []string            `json:"shared_fix_possible"`
 	WorstCasePath     []string            `json:"worst_case_path"`
-	// Remediation: the strategies in output order, which are verified on
-	// both levels, and the advice (DESIGN.md §9.2); or missing: an UNKNOWN
-	// path gets what would decide it, no fix.
+	LikelyIntended    []expectedLikely    `json:"likely_intended"` // item 9; none when not stated
+	// Remediation: the strategies in output order, verified on both levels,
+	// and the advice (§9.2); or missing: an UNKNOWN path gets what decides it.
 	Remediation *expectedRemediation `json:"remediation"`
 }
 
@@ -195,6 +195,7 @@ func compareFinding(e *expectedFinding, a *rules.Finding) []string {
 	if e.Path != nil {
 		diff("path", e.Path, a.Path)
 	}
+	diffs = append(diffs, compareLikely(e, a)...)
 	if e.Confirmed != nil {
 		diff("confirmed", *e.Confirmed, a.Confirmed)
 	}

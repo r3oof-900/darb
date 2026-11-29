@@ -157,6 +157,7 @@ func build(in *rules.Input, p *paths.Pair, s *selection, jewels int) rules.Findi
 	}
 	res := paths.CutFor(g, p.Entry, p.Jewel, &s.sel, opts)
 	cut(g, res, &f)
+	likely(in, s.paths, &res, &f)
 	f.Hops = hops(g, primary, res.Ways)
 	f.Branches = branches(g, primary, p.Jewel, res.Ways)
 	if len(f.WorstCasePath) > 0 {

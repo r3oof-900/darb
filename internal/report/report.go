@@ -110,6 +110,9 @@ func finding(f *rules.Finding) schema.Finding {
 			unc = append(unc, schema.UncuttableEdge(u))
 		}
 		out.AlsoFixes, out.Uncuttable = &also, &unc
+		for _, li := range f.LikelyIntended {
+			out.LikelyIntended = append(out.LikelyIntended, schema.LikelyIntended(li))
+		}
 	}
 	for _, key := range f.DefaultsUsed {
 		d, _ := model.LookupDefault(key)
