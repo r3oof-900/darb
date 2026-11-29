@@ -60,6 +60,7 @@
         "KeyARN": "",
         "BucketKey": "unknown"
       },
+      "ignore_public_acls": "false",
       "kind": "aws:s3:bucket",
       "region": "us-east-1",
       "restrict_public_buckets": "false",

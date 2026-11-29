@@ -1,0 +1,22 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "item 12: RestrictPublicBuckets on for the account only",
+  "findings": [
+    {
+      "rule": "DARB-POST-008",
+      "resource": "arn:aws:s3:::acme-press-kit",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "46cb6260a45909455fff3d325653090ef84055d204375fc1860343a5ea3bb88d"
+    }
+  ],
+  "absent": [
+    {
+      "rule": "DARB-POST-010",
+      "resource": "arn:aws:iam::111122223333:root"
+    }
+  ],
+  "intended_access": [],
+  "no_edges": []
+}

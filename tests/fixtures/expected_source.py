@@ -466,8 +466,10 @@ E["12_public_bucket/vulnerable"] = {"derived_from": "13.2 row 12", "findings": [
 # owner account's authorized users: the anonymous read is denied, no
 # CAN_READ edge, no DARB-PATH-003; the bucket is effectively blocked, no
 # DARB-POST-005. The policy still grants s3:GetObject to "*" with no
-# condition, and the anonymous caller is an entry point, so DARB-POST-008
-# stays as in the vulnerable variant: 600, high (added with BROAD below).
+# condition, so DARB-POST-008 stays, but at medium 350 (item 12, approved:
+# the anonymous caller reaches it only through an edge, which the account
+# block removes; corrected from 600, high, which counted the anonymous
+# caller for merely being an entry point; added with BROAD below).
 E["12_public_bucket/account_block"] = {"derived_from": "DESIGN.md 12.1 priority 2: account-level Block Public Access on",
                                        "findings": [], "absent": [{"rule": "DARB-PATH-003", "jewel": LEADS},
                                                                   {"rule": "DARB-POST-005", "resource": LEADS}]}
@@ -665,7 +667,11 @@ BROAD = {
     "10_kms_principal_org_id/vulnerable": [SHARED_KEY],       # key policy: Principal "*", org condition only
     "11_boundary_deny/vulnerable": [ROLE],                    # boundary allows everything else
     "12_public_bucket/vulnerable": [LEADS],                   # bucket policy: Principal "*"
-    "12_public_bucket/account_block": [LEADS],                # the same policy; the account block does not change it
+    # Item 12 (approved): the account's RestrictPublicBuckets stops the
+    # anonymous caller, so it has no edge to the bucket and does not reach
+    # the grant: medium. Correction: the earlier "the account block does not
+    # change it" counted the anonymous caller for merely being in the graph.
+    "12_public_bucket/account_block": [(LEADS, False)],
     "16_malformed_inputs/vulnerable": [ROLE],                 # kms:Decrypt on "*"
     "16_malformed_inputs/fixed": [ROLE],                      # same role file
     "17_pod_identity_classic/vulnerable": [ROLE],             # kms:Decrypt on "*"
@@ -2098,6 +2104,50 @@ E["36_owned_pods/vulnerable"] = {"derived_from": "item 17: scenario 8 vulnerable
 E["36_owned_pods/fixed"] = {"derived_from": "item 17: scenario 8 fixed plus an owned ReplicaSet and Pod",
                             "findings": E["08_rbac_create_pods/fixed"]["findings"],
                             "absent": E["08_rbac_create_pods/fixed"]["absent"]}
+
+# 37 - item 12: who S3 Block Public Access really stops (S3 User Guide ›
+# Blocking public access to your Amazon S3 storage). Terraform only, one
+# untagged bucket acme-press-kit, crown_jewels.unclassified: ignore, so it
+# is no jewel: no path finding, no DARB-POST-005. The anonymous caller gets
+# a CAN_READ edge to every bucket it can really read, jewel or not, and
+# DARB-POST-008 counts it as a reacher only through that edge.
+#  - RestrictPublicBuckets (not BlockPublicPolicy, which only rejects a new
+#    public policy) keeps a public policy from the anonymous caller; the
+#    stricter of bucket and account applies.
+#  - A policy is public unless every Allow is limited to fixed values of
+#    the keys AWS lists (a fixed aws:SourceIp makes it non-public), and
+#    RestrictPublicBuckets applies only to a public policy.
+#  - DARB-POST-010: the account's Block Public Access is entirely off
+#    (base medium 350); high (600) when a bucket of the account has a
+#    public policy that RestrictPublicBuckets does not stop, or a public
+#    ACL (AllUsers, AuthenticatedUsers) with ACLs enabled that
+#    IgnorePublicAcls does not ignore. Its resource is the account,
+#    named by its root ARN (DESIGN.md 8.1). Confidence high: x 1000.
+# DARB-POST-008 (Principal "*", s3:GetObject, no condition): high 600 when
+# the anonymous edge exists (reachable_from: [anonymous]), else medium 350.
+# A bucket ACL's READ only lists the objects: no read edge (the object ACL
+# gap stays a coverage gap).
+PRESS = "arn:aws:s3:::acme-press-kit"
+ACCOUNT_37 = "arn:aws:iam::111122223333:root"
+E["37_public_access/vulnerable"] = {"derived_from": "item 12: BlockPublicPolicy on, RestrictPublicBuckets off, public policy", "findings": [
+    posture("DARB-POST-008", PRESS, 600, "high"),
+    posture("DARB-POST-010", ACCOUNT_37, 600, "high")]}
+E["37_public_access/restricted"] = {"derived_from": "item 12: RestrictPublicBuckets on for the bucket", "findings": [
+    posture("DARB-POST-008", PRESS, 350, "medium"),
+    posture("DARB-POST-010", ACCOUNT_37, 350, "medium")]}
+E["37_public_access/account_restricts"] = {"derived_from": "item 12: RestrictPublicBuckets on for the account only", "findings": [
+    posture("DARB-POST-008", PRESS, 350, "medium")],
+    "absent": [{"rule": "DARB-POST-010", "resource": ACCOUNT_37}]}
+# source_ip: the statement has a condition other than an organization or
+# account key, so it is no broad grant (no DARB-POST-008); the bucket is
+# not exposed (non-public policy), so DARB-POST-010 stays medium.
+E["37_public_access/source_ip"] = {"derived_from": "item 12: fixed aws:SourceIp, not public", "findings": [
+    posture("DARB-POST-010", ACCOUNT_37, 350, "medium")],
+    "absent": [{"rule": "DARB-POST-008", "resource": PRESS}]}
+E["37_public_access/public_acl"] = {"derived_from": "item 12: public-read bucket ACL, ACLs enabled", "findings": [
+    posture("DARB-POST-010", ACCOUNT_37, 600, "high")]}
+E["37_public_access/acl_ignored"] = {"derived_from": "item 12: public-read bucket ACL, IgnorePublicAcls on", "findings": [
+    posture("DARB-POST-010", ACCOUNT_37, 350, "medium")]}
 
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:

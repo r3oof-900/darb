@@ -5,8 +5,8 @@
     {
       "rule": "DARB-POST-008",
       "resource": "arn:aws:s3:::acme-marketing-leads",
-      "score": 600,
-      "severity": "high",
+      "score": 350,
+      "severity": "medium",
       "defaults_used": [],
       "fingerprint": "8f670339c387cb9520e2109c6be977a22503c87c83c52f6460551f882db498da"
     }

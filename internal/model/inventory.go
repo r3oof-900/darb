@@ -20,6 +20,9 @@ type Encryption struct {
 // S3Settings are the S3 facts the evaluator needs.
 type S3Settings struct {
 	RestrictPublicBuckets Tri // bucket-level Block Public Access (Unknown when not stated)
+	// IgnorePublicAcls: bucket-level, S3 ignores every public ACL of the
+	// bucket and its objects (Unknown when not stated).
+	IgnorePublicAcls Tri
 	// ACLs: whether ACLs affect access to the bucket's data: False with
 	// Object Ownership BucketOwnerEnforced ("ACLs are disabled ... ACLs no
 	// longer affect permissions to data", S3 User Guide › Controlling
@@ -43,9 +46,21 @@ type S3Settings struct {
 // then Amazon S3 applies the most restrictive combination of the access
 // point, bucket, and account settings.").
 type AccountPublicAccessBlock struct {
-	Account               string
-	RestrictPublicBuckets Tri // Unknown when the call failed or the value is not known
-	Source                SourceLocation
+	Account string
+	// The four settings, each Unknown when the call failed or the value is
+	// not known. RestrictPublicBuckets keeps a public policy from anyone but
+	// AWS services and the account's own principals; IgnorePublicAcls makes
+	// S3 ignore public ACLs; BlockPublicAcls and BlockPublicPolicy only
+	// reject new public ACLs and policies (S3 User Guide › Blocking public
+	// access to your Amazon S3 storage).
+	BlockPublicAcls, IgnorePublicAcls, BlockPublicPolicy, RestrictPublicBuckets Tri
+	Source                                                                      SourceLocation
+}
+
+// Off reports whether all four settings are known off (an account with no
+// configuration has every setting off, s3control GetPublicAccessBlock).
+func (a *AccountPublicAccessBlock) Off() bool {
+	return a.BlockPublicAcls == False && a.IgnorePublicAcls == False && a.BlockPublicPolicy == False && a.RestrictPublicBuckets == False
 }
 
 // AttachedPolicy binds a policy document to a principal or resource.
@@ -242,7 +257,16 @@ func (inv *Inventory) CredentialsOf(id ID) *Credentials {
 // input does not change the bucket's (DESIGN.md 4.4: that can report a
 // path the account setting blocks, never hide one).
 func (inv *Inventory) RestrictPublic(r *Resource) Tri {
-	v := r.S3().RestrictPublicBuckets
+	return inv.effective(r, r.S3().RestrictPublicBuckets, func(a *AccountPublicAccessBlock) Tri { return a.RestrictPublicBuckets })
+}
+
+// IgnorePublic is a bucket's effective IgnorePublicAcls, combined as
+// RestrictPublic is (the most restrictive of bucket and account).
+func (inv *Inventory) IgnorePublic(r *Resource) Tri {
+	return inv.effective(r, r.S3().IgnorePublicAcls, func(a *AccountPublicAccessBlock) Tri { return a.IgnorePublicAcls })
+}
+
+func (inv *Inventory) effective(r *Resource, v Tri, of func(*AccountPublicAccessBlock) Tri) Tri {
 	if v == True {
 		return True
 	}
@@ -250,10 +274,11 @@ func (inv *Inventory) RestrictPublic(r *Resource) Tri {
 		if a.Account != r.Account() {
 			continue
 		}
-		if a.RestrictPublicBuckets == True {
+		t := of(a)
+		if t == True {
 			return True
 		}
-		if a.RestrictPublicBuckets == Unknown {
+		if t == Unknown {
 			v = Unknown
 		}
 	}

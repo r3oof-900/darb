@@ -18,6 +18,7 @@ type bucketFacts struct {
 	enc          model.Encryption
 	encDefault   bool // no encryption configuration: the documented SSE-S3 default
 	restrict     model.Tri
+	ignore       model.Tri
 	restrictSeen bool
 	// ownership: aws_s3_bucket_ownership_controls (ownershipSeen), and the
 	// public grants of aws_s3_bucket_acl.
@@ -34,7 +35,7 @@ func (n *norm) data(rs []*tfraw.Resource) {
 		if r.Type == "aws_s3_bucket" && r.Mode == "managed" {
 			// Since January 2023 S3 encrypts new objects with SSE-S3 by default
 			// (S3 User Guide › "Default encryption"); a config resource overrides it.
-			f := &bucketFacts{r: r, enc: model.Encryption{Type: "AES256", BucketKey: model.Unknown}, encDefault: true, restrict: model.Unknown}
+			f := &bucketFacts{r: r, enc: model.Encryption{Type: "AES256", BucketKey: model.Unknown}, encDefault: true, restrict: model.Unknown, ignore: model.Unknown}
 			buckets[r.Root+"|"+n.nameOf(r)], buckets[r.Root+"|"+r.Address] = f, f
 		}
 	}
@@ -93,12 +94,22 @@ func (n *norm) bucketPart(r *tfraw.Resource, buckets map[string]*bucketFacts) {
 			}
 		}
 	case "aws_s3_bucket_public_access_block":
-		f.restrictSeen = true
-		if v, ok := r.Attrs.Get("restrict_public_buckets"); ok && v.Kind == tfraw.KBool {
-			f.restrict = model.TriOf(v.Bool)
-		}
+		publicAccessPart(r, f)
 	case "aws_s3_bucket_ownership_controls", "aws_s3_bucket_acl":
 		n.aclPart(r, f)
+	}
+}
+
+// publicAccessPart: the bucket's RestrictPublicBuckets and IgnorePublicAcls
+// (aws_s3_bucket_public_access_block); a value that is not a literal stays
+// unknown.
+func publicAccessPart(r *tfraw.Resource, f *bucketFacts) {
+	f.restrictSeen = true
+	if v, ok := r.Attrs.Get("restrict_public_buckets"); ok && v.Kind == tfraw.KBool {
+		f.restrict = model.TriOf(v.Bool)
+	}
+	if v, ok := r.Attrs.Get("ignore_public_acls"); ok && v.Kind == tfraw.KBool {
+		f.ignore = model.TriOf(v.Bool)
 	}
 }
 
@@ -170,14 +181,14 @@ func (n *norm) addBuckets(buckets map[string]*bucketFacts) {
 			// A bucket the plan creates gets all four Block Public Access
 			// settings (DESIGN.md §4.7); deterministic, since nothing outside
 			// the input has changed it yet.
-			f.restrict = model.True
+			f.restrict, f.ignore = model.True, model.True
 			defaulted = append(defaulted, model.DefaultS3NewBucketBPA)
 		default:
 			// No deterministic default: an existing bucket's settings (or any
 			// bucket's, read statically) can be changed outside this input.
 			n.gap(coverage.KindUnresolved, r, "Block Public Access of this bucket is not in the input (no aws_s3_bucket_public_access_block); unknown")
 		}
-		s3 := model.S3Settings{RestrictPublicBuckets: f.restrict, ACLs: model.Unknown, Ownership: f.ownership, PublicACL: f.publicACL}
+		s3 := model.S3Settings{RestrictPublicBuckets: f.restrict, IgnorePublicAcls: f.ignore, ACLs: model.Unknown, Ownership: f.ownership, PublicACL: f.publicACL}
 		switch {
 		case f.ownershipSeen:
 			s3.ACLs = normalize.ACLsOf(f.ownership)
@@ -231,14 +242,17 @@ func (n *norm) accountBlock(r *tfraw.Resource) {
 	if v := attr(r, "account_id"); v != nil && v.Kind == tfraw.KString {
 		account = v.Str
 	}
-	restrict := model.Unknown
-	switch v := attr(r, "restrict_public_buckets"); {
-	case v != nil && v.Kind == tfraw.KBool:
-		restrict = model.TriOf(v.Bool)
-	default:
-		n.gap(coverage.KindUnresolved, r, "restrict_public_buckets of the account's Block Public Access is not known statically; unknown")
+	setting := func(name string) model.Tri {
+		if v := attr(r, name); v != nil && v.Kind == tfraw.KBool {
+			return model.TriOf(v.Bool)
+		}
+		n.gap(coverage.KindUnresolved, r, name+" of the account's Block Public Access is not known statically; unknown")
+		return model.Unknown
 	}
-	n.b.AddAccountBlock(&model.AccountPublicAccessBlock{Account: account, RestrictPublicBuckets: restrict, Source: src(r)})
+	n.b.AddAccountBlock(&model.AccountPublicAccessBlock{
+		Account: account, BlockPublicAcls: setting("block_public_acls"), IgnorePublicAcls: setting("ignore_public_acls"),
+		BlockPublicPolicy: setting("block_public_policy"), RestrictPublicBuckets: setting("restrict_public_buckets"), Source: src(r),
+	})
 }
 
 func (n *norm) kmsKey(r *tfraw.Resource) {

@@ -2,6 +2,9 @@
   "account_public_access_blocks": [
     {
       "account": "111122223333",
+      "block_public_acls": "true",
+      "block_public_policy": "true",
+      "ignore_public_acls": "true",
       "restrict_public_buckets": "true",
       "source": "terraform/account.tf:4-9 (aws_s3_account_public_access_block.this)"
     }
@@ -67,6 +70,7 @@
         "KeyARN": "",
         "BucketKey": "unknown"
       },
+      "ignore_public_acls": "false",
       "kind": "aws:s3:bucket",
       "region": "us-east-1",
       "restrict_public_buckets": "false",

@@ -32,8 +32,7 @@ func Summary(l *Loaded) ([]byte, error) {
 			m["key_rotation"] = r.KeyRotation().String()
 		}
 		if r.Kind() == model.KindS3Bucket { // these facts only mean something for buckets
-			m["encryption"] = r.Encryption()
-			m["restrict_public_buckets"] = r.S3().RestrictPublicBuckets.String()
+			bucketSummary(m, r)
 		}
 		return m
 	})
@@ -41,7 +40,10 @@ func Summary(l *Loaded) ([]byte, error) {
 	// goldens are unchanged.
 	if len(inv.AccountBlocks) > 0 {
 		s["account_public_access_blocks"] = mapSlice(inv.AccountBlocks, func(a *model.AccountPublicAccessBlock) any {
-			return map[string]any{"account": a.Account, "restrict_public_buckets": a.RestrictPublicBuckets.String(), "source": loc(&a.Source)}
+			return map[string]any{
+				"account": a.Account, "block_public_acls": a.BlockPublicAcls.String(), "ignore_public_acls": a.IgnorePublicAcls.String(),
+				"block_public_policy": a.BlockPublicPolicy.String(), "restrict_public_buckets": a.RestrictPublicBuckets.String(), "source": loc(&a.Source),
+			}
 		})
 	}
 	kubernetesSummary(s, inv, names)
@@ -197,4 +199,15 @@ func entrySummary(e *classify.EntryPoint, names map[model.ID]string) any {
 		who = e.Principal
 	}
 	return map[string]any{"workload": names[who], "reason": e.Reason, "public": e.Public.String()}
+}
+
+// bucketSummary adds a bucket's encryption and Block Public Access;
+// ignore_public_acls only when the input states it (item 12), so other
+// goldens are unchanged.
+func bucketSummary(m map[string]any, r *model.Resource) {
+	m["encryption"] = r.Encryption()
+	m["restrict_public_buckets"] = r.S3().RestrictPublicBuckets.String()
+	if v := r.S3().IgnorePublicAcls; v != model.Unknown {
+		m["ignore_public_acls"] = v.String()
+	}
 }

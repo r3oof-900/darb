@@ -1,0 +1,17 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "item 12: public-read bucket ACL, IgnorePublicAcls on",
+  "findings": [
+    {
+      "rule": "DARB-POST-010",
+      "resource": "arn:aws:iam::111122223333:root",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "84d5182ddf56aa298ff4cbc7fc7bda1157c776bbfb12e030e41e8cd885de9901"
+    }
+  ],
+  "absent": [],
+  "intended_access": [],
+  "no_edges": []
+}

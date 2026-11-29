@@ -103,6 +103,9 @@ func coreRules() []*Rule {
 			Package: "internal/access", Layer: LayerCore,
 			Internal:     coreModel("internal/eval", "internal/eval/match", "internal/eval/condition", "internal/graph", "internal/scoring"),
 			TestInternal: []string{"internal/iampolicy"},
+			// net/netip: the prefix length of an aws:SourceIp value (S3's
+			// "public", item 12); pure address parsing, as for the evaluator.
+			ExtraStd: []string{"net/netip"},
 		},
 		{Package: "internal/paths", Layer: LayerCore, Internal: []string{"internal/model", "internal/graph"}, TestInternal: []string{"internal/eval"}},
 		{Package: "internal/classify", Layer: LayerCore, Internal: coreModel()},
