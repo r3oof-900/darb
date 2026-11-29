@@ -67,6 +67,9 @@ type ResourceInput struct {
 	// Grants: KMS keys: how far the key's grants are known (GrantsListed,
 	// GrantsTerraform, or GrantsNotCollected).
 	Grants string
+	// Token: a Kubernetes Secret that holds a service account's legacy
+	// token (item 15); zero for any other resource.
+	Token ServiceAccountToken
 	// Defaulted lists the settings that took a documented default
 	// (DocumentedDefaults keys).
 	Defaulted []string
@@ -99,6 +102,7 @@ type Resource struct {
 	tier           string
 	keyRotation    Tri
 	grants         string
+	token          ServiceAccountToken
 	defaulted      []string
 	source         SourceLocation
 }
@@ -113,7 +117,8 @@ func NewResource(in *ResourceInput) *Resource {
 	return &Resource{
 		id: NewID(in.Kind, in.ARN), kind: in.Kind, arn: in.ARN, account: in.Account, region: in.Region,
 		tags: tags, classification: in.Classification, classifiedBy: in.ClassifiedBy,
-		encryption: in.Encryption, s3: in.S3.clone(), keyRotation: in.KeyRotation, tier: in.Tier, grants: in.Grants, defaulted: sortedSet(in.Defaulted), source: in.Source,
+		encryption: in.Encryption, s3: in.S3.clone(), keyRotation: in.KeyRotation, tier: in.Tier, grants: in.Grants, token: in.Token,
+		defaulted: sortedSet(in.Defaulted), source: in.Source,
 	}
 }
 

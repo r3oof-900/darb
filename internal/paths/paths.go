@@ -21,8 +21,8 @@ const (
 
 func target(e *graph.Edge) mode {
 	switch {
-	case e.Kind == graph.RunsAs && e.Sub == "k8s-token", e.Kind == graph.MapsTo:
-		return k8s // Kubernetes API access as that subject
+	case e.Kind == graph.RunsAs && e.Sub == "k8s-token", e.Kind == graph.MapsTo, e.Kind == graph.CanEscalate && e.Sub == "sa-token":
+		return k8s // Kubernetes API access as that subject (a legacy token: RBAC only)
 	case e.Kind == graph.RunsAs:
 		return identity
 	}

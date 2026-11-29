@@ -280,8 +280,26 @@ func (n *norm) secrets(items []*k8sraw.Object) {
 		if s, ok := o.Obj.(*corev1.Secret); ok {
 			n.b.AddResource(model.NewResource(&model.ResourceInput{
 				Kind: model.KindK8sSecret, ARN: model.K8sIdentity(n.cluster, o.Namespace, "Secret", o.Name),
-				Tags: s.Labels, Source: loc(o),
+				Tags: s.Labels, Token: tokenOf(s), Source: loc(o),
 			}))
 		}
 	}
+}
+
+// tokenOf: a Secret of type kubernetes.io/service-account-token names its
+// account in the annotation kubernetes.io/service-account.name. With the
+// annotation and no type (a live list could not filter on it), it is a
+// token at the worst case, by the annotation alone; with another type it
+// is not one.
+func tokenOf(s *corev1.Secret) model.ServiceAccountToken {
+	account := s.Annotations[model.AnnotationServiceAccountName]
+	switch {
+	case account == "":
+		return model.ServiceAccountToken{}
+	case string(s.Type) == model.SecretTypeServiceAccountToken:
+		return model.ServiceAccountToken{Account: account, ByType: true}
+	case s.Type == "":
+		return model.ServiceAccountToken{Account: account}
+	}
+	return model.ServiceAccountToken{}
 }

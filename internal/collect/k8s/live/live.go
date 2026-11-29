@@ -204,12 +204,47 @@ func (c *collector) secrets(ctx context.Context) error {
 		opts.Continue = cont
 	}
 	c.listed++
+	tokens, typed := c.tokenSecrets(ctx, res)
 	for i := range items {
 		meta := items[i].ObjectMeta
 		meta.ManagedFields = nil
-		c.add(gvk("", "v1", "Secret"), &corev1.Secret{ObjectMeta: meta})
+		s := &corev1.Secret{ObjectMeta: meta}
+		if typed { // the type is known for every Secret: a token or not
+			s.Type = corev1.SecretTypeOpaque
+			if tokens[meta.Namespace+"/"+meta.Name] {
+				s.Type = corev1.SecretTypeServiceAccountToken
+			}
+		}
+		c.add(gvk("", "v1", "Secret"), s)
 	}
 	return nil
+}
+
+// tokenSecrets lists, metadata only, the Secrets of type
+// kubernetes.io/service-account-token (a field selector the API server
+// supports for Secrets; it never returns data): every one is a token.
+// typed is false when the list failed: the type of every Secret is then
+// unknown and the service-account annotation alone decides, at the worst
+// case (the normalizer's note names those Secrets). The failure is not a
+// gap: no decision is lost, only certainty.
+func (c *collector) tokenSecrets(ctx context.Context, res metadata.ResourceInterface) (tokens map[string]bool, typed bool) {
+	tokens = map[string]bool{}
+	opts := metav1.ListOptions{Limit: c.pageSize, FieldSelector: "type=" + string(corev1.SecretTypeServiceAccountToken)}
+	for {
+		cctx, cancel := context.WithTimeout(ctx, c.timeout)
+		l, err := res.List(cctx, opts)
+		cancel()
+		if err != nil {
+			return nil, false
+		}
+		for i := range l.Items {
+			tokens[l.Items[i].Namespace+"/"+l.Items[i].Name] = true
+		}
+		if l.Continue == "" {
+			return tokens, true
+		}
+		opts.Continue = l.Continue
+	}
 }
 
 // awsAuth reads the kube-system/aws-auth ConfigMap (EKS IAM mappings), the

@@ -167,8 +167,8 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 	// 23 (2: the mount, removed from the pod spec; the pod creation, by the token mount),
 	// 24 (the read of the unclassified bucket), 25 (the read; the grant is the alternative),
 	// 27 (the cross-account read: the path is unconfirmed, its cut is known).
-	if fixed != 28 {
-		t.Fatalf("%d findings fixed, want 28", fixed)
+	if fixed != 31 { // scenario 30 (item 15): three more path findings
+		t.Fatalf("%d findings fixed, want 31", fixed)
 	}
 }
 

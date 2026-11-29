@@ -1,0 +1,264 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "review of #10: a tie between deleting the legacy Secret and the RBAC read",
+  "findings": [
+    {
+      "rule": "DARB-PATH-001",
+      "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+      "jewel": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token",
+      "path": [
+        "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+        "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token"
+      ],
+      "confirmed": true,
+      "confidence": "high",
+      "score": 360,
+      "severity": "medium",
+      "chokepoints": [
+        "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner"
+      ],
+      "alternative_fix": [
+        "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token"
+      ],
+      "defaults_used": [
+        "k8s.automountServiceAccountToken"
+      ],
+      "fix": [
+        {
+          "edge": "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+          "side": "workload",
+          "fix_kind": "revoke",
+          "cost": 5
+        }
+      ],
+      "other_side_fix": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token",
+          "side": "rbac",
+          "fix_kind": "revoke",
+          "cost": 5
+        }
+      ],
+      "status": "confirmed",
+      "also_fixes": [
+        {
+          "rule": "DARB-PATH-002",
+          "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+          "jewel": "arn:aws:s3:::acme-customer-pii"
+        },
+        {
+          "rule": "DARB-PATH-002",
+          "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+          "jewel": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Secret/db"
+        }
+      ],
+      "uncuttable": [],
+      "remediation_status": "complete",
+      "fingerprint": "9eca3dacbfb2be5f72786b4e134ad3aa684d8fb35354c8f4162d4b3c1fe3fdcf"
+    },
+    {
+      "rule": "DARB-PATH-002",
+      "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+      "jewel": "arn:aws:s3:::acme-customer-pii",
+      "path": [
+        "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+        "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token",
+        "CAN_ESCALATE k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/ServiceAccount/cspm-scanner",
+        "CAN_ESCALATE k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/ServiceAccount/api",
+        "ASSUMES arn:aws:iam::111122223333:role/payments-api",
+        "CAN_READ_PLAINTEXT arn:aws:s3:::acme-customer-pii"
+      ],
+      "confirmed": true,
+      "confidence": "high",
+      "score": 233,
+      "severity": "low",
+      "chokepoints": [
+        "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii"
+      ],
+      "alternative_fix": [
+        "CAN_READ arn:aws:iam::111122223333:role/payments-api -> arn:aws:s3:::acme-customer-pii"
+      ],
+      "defaults_used": [
+        "eks.irsa.audience",
+        "eks.irsa.oidc-provider-audience",
+        "k8s.automountServiceAccountToken"
+      ],
+      "fix": [
+        {
+          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii",
+          "side": "identity",
+          "fix_kind": "narrow",
+          "cost": 1
+        }
+      ],
+      "other_side_fix": [
+        {
+          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii",
+          "side": "resource",
+          "fix_kind": "narrow",
+          "cost": 2
+        }
+      ],
+      "alternative_fix_detail": [
+        {
+          "edge": "CAN_READ arn:aws:iam::111122223333:role/payments-api -> arn:aws:s3:::acme-customer-pii",
+          "side": "identity",
+          "fix_kind": "revoke",
+          "cost": 3
+        }
+      ],
+      "status": "confirmed",
+      "also_fixes": [
+        {
+          "rule": "DARB-PATH-001",
+          "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/api",
+          "jewel": "arn:aws:s3:::acme-customer-pii"
+        }
+      ],
+      "uncuttable": [],
+      "remediation_status": "complete",
+      "fingerprint": "78c33036595369efd7c12b014ee3b2917eaeffa2a62f20ae29f7ea7aecefdb9d"
+    },
+    {
+      "rule": "DARB-PATH-001",
+      "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/api",
+      "jewel": "arn:aws:s3:::acme-customer-pii",
+      "path": [
+        "RUNS_AS k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/ServiceAccount/api",
+        "ASSUMES arn:aws:iam::111122223333:role/payments-api",
+        "CAN_READ_PLAINTEXT arn:aws:s3:::acme-customer-pii"
+      ],
+      "confirmed": true,
+      "confidence": "high",
+      "score": 291,
+      "severity": "medium",
+      "chokepoints": [
+        "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii"
+      ],
+      "alternative_fix": [
+        "CAN_READ arn:aws:iam::111122223333:role/payments-api -> arn:aws:s3:::acme-customer-pii"
+      ],
+      "defaults_used": [
+        "eks.irsa.audience",
+        "eks.irsa.oidc-provider-audience"
+      ],
+      "fix": [
+        {
+          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii",
+          "side": "identity",
+          "fix_kind": "narrow",
+          "cost": 1
+        }
+      ],
+      "other_side_fix": [
+        {
+          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii",
+          "side": "resource",
+          "fix_kind": "narrow",
+          "cost": 2
+        }
+      ],
+      "alternative_fix_detail": [
+        {
+          "edge": "CAN_READ arn:aws:iam::111122223333:role/payments-api -> arn:aws:s3:::acme-customer-pii",
+          "side": "identity",
+          "fix_kind": "revoke",
+          "cost": 3
+        }
+      ],
+      "status": "confirmed",
+      "also_fixes": [
+        {
+          "rule": "DARB-PATH-002",
+          "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+          "jewel": "arn:aws:s3:::acme-customer-pii"
+        }
+      ],
+      "uncuttable": [],
+      "remediation_status": "complete",
+      "fingerprint": "b2113156f5b8e654d956e2fa48fd29a41a4e344219f79bf274686dcc09d04a66"
+    },
+    {
+      "rule": "DARB-PATH-002",
+      "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+      "jewel": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Secret/db",
+      "path": [
+        "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+        "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token",
+        "CAN_ESCALATE k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/ServiceAccount/cspm-scanner",
+        "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Secret/db"
+      ],
+      "confirmed": true,
+      "confidence": "high",
+      "score": 291,
+      "severity": "medium",
+      "chokepoints": [
+        "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner"
+      ],
+      "alternative_fix": [
+        "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token"
+      ],
+      "defaults_used": [
+        "k8s.automountServiceAccountToken"
+      ],
+      "fix": [
+        {
+          "edge": "RUNS_AS[k8s-token] k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+          "side": "workload",
+          "fix_kind": "revoke",
+          "cost": 5
+        }
+      ],
+      "other_side_fix": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "CAN_READ_PLAINTEXT k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token",
+          "side": "rbac",
+          "fix_kind": "revoke",
+          "cost": 5
+        }
+      ],
+      "status": "confirmed",
+      "also_fixes": [
+        {
+          "rule": "DARB-PATH-001",
+          "entry": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+          "jewel": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/cspm-scanner-admin-token"
+        }
+      ],
+      "uncuttable": [],
+      "remediation_status": "complete",
+      "fingerprint": "92c73c13913542593dcb8094d62b4c1183e2f349063b4efdfb77bf6fb3ba5d28"
+    },
+    {
+      "rule": "DARB-POST-004",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [
+        "k8s.automountServiceAccountToken"
+      ],
+      "fingerprint": "c53ac22d5179e4a298fa9ab490e71fb6578a7708894fb8490da9ec66dc07caf9"
+    },
+    {
+      "rule": "DARB-POST-007",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod//Namespace/ci",
+      "score": 245,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "7a6bcca787271fb6273ec9e6e4eb266f97228a1c84984c359fc9e37cfd8294e3"
+    },
+    {
+      "rule": "DARB-POST-007",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod//Namespace/payments",
+      "score": 245,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "fe1ae67f98c056f873685d2df3e72ae5def9ae84ccea894079e4f039a7565639"
+    }
+  ],
+  "absent": [],
+  "intended_access": [],
+  "no_edges": []
+}

@@ -104,6 +104,9 @@ func Load(ctx context.Context, in *Inputs) (*Loaded, error) {
 		return nil, fmt.Errorf("normalize: %w", err)
 	}
 	inv.Resources = classify.CrownJewels(inv.Resources, jewelRules(in.Config))
+	var kept []*model.Resource
+	inv.Resources, kept = classify.TokenSecrets(inv)
+	l.notes = append(l.notes, tokenNotes(inv, kept)...)
 	intended, err := resolveIdentities(inv, in.Config)
 	if err != nil {
 		return nil, err
