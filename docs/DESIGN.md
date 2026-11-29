@@ -128,7 +128,7 @@ generates. Rules for reading the table:
 | Package | Layer | May import (module) | May import (external) | Extra std / test-only |
 |---|---|---|---|---|
 | `cmd/darb` | entry | `internal/cli` | — | — |
-| `internal/access` | core | `internal/model`, `internal/arn`, `internal/eval`, `internal/eval/match`, `internal/eval/condition`, `internal/graph`, `internal/scoring` | — | tests: `internal/iampolicy` |
+| `internal/access` | core | `internal/model`, `internal/arn`, `internal/eval`, `internal/eval/match`, `internal/eval/condition`, `internal/graph`, `internal/scoring` | — | std: `net/netip`; tests: `internal/iampolicy` |
 | `internal/app` | entry | `internal/config`, `internal/collect/...`, `internal/normalize/...`, `internal/model`, `internal/classify`, `internal/iampolicy`, `internal/eval`, `internal/access`, `internal/graph`, `internal/paths`, `internal/rules`, `internal/rules/catalog`, `internal/scoring`, `internal/findings`, `internal/remediate`, `internal/verify`, `internal/patch`, `internal/report/...`, `internal/llm/...`, `internal/coverage`, `internal/redact`, `internal/safeio`, `internal/version`, `internal/managedpolicies`, `pkg/schema` | `golang.org/x/sync` | tests: `internal/eval/condition`, `internal/eval/match`, `internal/collect/awslive/awsfake` |
 | `internal/archtest` | tooling | — (leaf) | — | — |
 | `internal/arn` | core | — (leaf) | — | — |
@@ -888,7 +888,45 @@ is unknown; an account whose setting is not in the input leaves the bucket's).
 Sources: `s3control GetPublicAccessBlock` (live, snapshot file
 `<account>/s3control/get-public-access-block.json`) and Terraform
 `aws_s3_account_public_access_block` (`account_id`, else the provider's account;
-a `restrict_public_buckets` that is not a literal is unknown, a gap).
+a setting that is not a literal is unknown, a gap).
+
+*Who it stops (item 12).* `RestrictPublicBuckets`, not `BlockPublicPolicy`, is
+the setting that stops a public policy already in place: `BlockPublicPolicy` only
+rejects a new public policy (`PutBucketPolicy`), so `BlockPublicPolicy = true`
+with `RestrictPublicBuckets = false` and a public policy is still public
+(scenario 37). `RestrictPublicBuckets` "only applies to buckets that have public
+policies", and then keeps the bucket from the anonymous caller **and from every
+other account** ("blocks all cross-account access ... except by AWS service
+principals"); the owner's own principals keep the policy's grant
+(`TestRestrictPublicBucketsBlocksOtherAccounts`). `IgnorePublicAcls` makes S3
+ignore every public ACL of the bucket and its objects; `BlockPublicAcls` only
+rejects new ones. Both ACL settings combine as `RestrictPublicBuckets` does
+(`Inventory.IgnorePublic`).
+
+*"Public"* (› The meaning of "public", `access.PublicPolicy`): S3 "begins by
+assuming that the policy is public"; a statement is non-public when its
+principal is fixed (no wildcard; not `"*"`, not `NotPrincipal`), or when one
+condition limits, with a positive operator (`StringEquals`,
+`StringEqualsIgnoreCase`, `StringLike`, `ArnEquals`, `ArnLike`, `IpAddress`,
+optionally under `ForAnyValue:`/`ForAllValues:`; not a negated operator, not
+`IfExists`), one of `aws:PrincipalArn`, `aws:PrincipalAccount`,
+`aws:PrincipalOrgID`, `aws:SourceIp`, `aws:SourceArn`, `aws:SourceVpc`,
+`aws:SourceVpce`, `aws:SourceOwner`, `aws:SourceAccount`, `aws:userid`,
+`s3:DataAccessPointArn`, `s3:DataAccessPointAccount` to fixed values (no wildcard,
+no policy variable). An `aws:SourceIp` range broader than `/8` (IPv4) or `/32`
+(IPv6) is public; an access point ARN may have a wildcard name when its account
+is fixed. A value the input does not resolve makes the answer unknown. A policy
+is public when one Allow statement is.
+
+*The anonymous edge.* The anonymous caller gets `CAN_READ` (and the derived
+read) to every bucket it can really read, **jewel or not** (`publicReads`): a
+bucket that is no jewel gets a node only for that edge, so `DARB-POST-008` sees
+the grant reached (rule 1.2.0 counts the anonymous caller only through its edge
+to the resource) even with `crown_jewels.unclassified: ignore`. This keeps the
+jewel design: paths, blast radius and cuts still end at jewels, so such a
+bucket has no path finding; the graph (and `darb graph`) shows the node. A
+public bucket ACL is still no edge (below): it lists the objects, it does not
+read them.
 
 **S3 ACLs** (after v0.1.0-rc.1). A bucket ACL's `READ` "Allows grantee to list
 the objects in the bucket" (`s3:ListBucket`); an object's `READ` "Allows grantee
@@ -1535,8 +1573,9 @@ per rule only after they are checked against the benchmark text.
 | `DARB-POST-004` | posture | a workload automounts its service account token and that service account has RBAC permissions | medium | T1528 |
 | `DARB-POST-005` | posture | a crown-jewel bucket's Block Public Access `restrict_public_buckets` is known off (stated in the input; no default exists, §4.7) | high | T1530 |
 | `DARB-POST-006` | posture | a symmetric customer managed KMS key has rotation off (Terraform `enable_key_rotation` false, or unset: documented default `false`, §4.7) | medium | — |
-| `DARB-POST-008` | posture | a sensitive action (`kms:Decrypt`, `sts:AssumeRole`, `iam:PassRole`, `s3:GetObject`, `secretsmanager:GetSecretValue`, `ssm:GetParameter`, or a wildcard covering one) is allowed on every resource (`"*"`, `NotResource`, or an ARN whose resource part is `*`, `*/*` or `<type>/*` for a non-S3 type) by an identity policy whose permissions boundary keeps it, or to every principal (`Principal "*"`) by a bucket, key or trust policy; in both cases with no condition or only organization/account conditions. One finding per principal or resource (added in the Phase 5 review: a mitigation leaves the grant, and this keeps it visible) | graded by reachability (rule 1.1.0, catalog 1.2.0): **high** when an entry point reaches the principal holding the grant — a workload directly, IRSA, Pod Identity, `CAN_ESCALATE`, an `ASSUMES` chain; for a grant to every principal, any reached principal, or the anonymous caller when it has no condition — so a mitigated scan of a reachable grant is not clean at `--fail-on high`; **medium** when no path reaches it (real accounts hold intended admin roles: break-glass, platform). The evidence says `reachable_from: [<entries>]` or `reachable_from: none`. 06 fixed: `analytics-admin` medium, exit 0 | T1078.004 |
+| `DARB-POST-008` | posture | a sensitive action (`kms:Decrypt`, `sts:AssumeRole`, `iam:PassRole`, `s3:GetObject`, `secretsmanager:GetSecretValue`, `ssm:GetParameter`, or a wildcard covering one) is allowed on every resource (`"*"`, `NotResource`, or an ARN whose resource part is `*`, `*/*` or `<type>/*` for a non-S3 type) by an identity policy whose permissions boundary keeps it, or to every principal (`Principal "*"`) by a bucket, key or trust policy; in both cases with no condition or only organization/account conditions. One finding per principal or resource (added in the Phase 5 review: a mitigation leaves the grant, and this keeps it visible) | graded by reachability (rule 1.1.0, catalog 1.2.0): **high** when an entry point reaches the principal holding the grant — a workload directly, IRSA, Pod Identity, `CAN_ESCALATE`, an `ASSUMES` chain; for a grant to every principal, any reached principal, or the anonymous caller when it has an edge to the resource (rule 1.2.0, item 12: before, any public grant with no condition counted it, even one `RestrictPublicBuckets` stops) — so a mitigated scan of a reachable grant is not clean at `--fail-on high`; **medium** when no path reaches it (real accounts hold intended admin roles: break-glass, platform). The evidence says `reachable_from: [<entries>]` or `reachable_from: none`. 06 fixed: `analytics-admin` medium, exit 0 | T1078.004 |
 | `DARB-POST-007` | posture | a namespace has workloads in the input and no NetworkPolicy that selects every pod with an `Ingress` policy type and no ingress rules (default deny) | medium, `confidence: medium` (policies may live outside the input) | — |
+| `DARB-POST-010` | posture | (item 12, catalog 2.3.0) an account's S3 Block Public Access is entirely off: all four settings known false, or none configured (`GetPublicAccessBlock` answers `NoSuchPublicAccessBlockConfiguration`). Not reported when the settings could not be read (unknown) or, in Terraform, when no `aws_s3_account_public_access_block` is in the input. The resource is the account, named by its root ARN | **medium**; **high** when a bucket of the account has a public policy (§6.1 "Public") that `RestrictPublicBuckets` does not stop, or a public ACL (`AllUsers`, `AuthenticatedUsers`) with ACLs enabled that `IgnorePublicAcls` does not ignore (an unknown counts) | T1530 |
 
 **Decisions (Phase 4 review):**
 

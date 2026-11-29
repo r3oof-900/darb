@@ -134,6 +134,7 @@
         "KeyARN": "arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii",
         "BucketKey": "unknown"
       },
+      "ignore_public_acls": "true",
       "kind": "aws:s3:bucket",
       "region": "us-east-1",
       "restrict_public_buckets": "true",

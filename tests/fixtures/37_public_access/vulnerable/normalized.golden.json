@@ -1,0 +1,61 @@
+{
+  "account_public_access_blocks": [
+    {
+      "account": "111122223333",
+      "block_public_acls": "false",
+      "block_public_policy": "false",
+      "ignore_public_acls": "false",
+      "restrict_public_buckets": "false",
+      "source": "terraform/account.tf:1-6 (aws_s3_account_public_access_block.this)"
+    }
+  ],
+  "addons": [],
+  "boundaries": [],
+  "clusters": [],
+  "collected": 5,
+  "entry_points": [],
+  "exposures": [],
+  "gaps": [],
+  "mappings": [],
+  "network_policies": [],
+  "node_groups": [],
+  "pod_identity": [],
+  "policies": [
+    {
+      "kind": "resource",
+      "policy": "aws_s3_bucket_policy.press_kit",
+      "source": "terraform/bucket.tf:23-35 (aws_s3_bucket_policy.press_kit)",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-press-kit/* (0 conditions)"
+      ],
+      "target": "arn:aws:s3:::acme-press-kit",
+      "unresolved_statements": 0
+    }
+  ],
+  "principals": [],
+  "rbac": [],
+  "resources": [
+    {
+      "account": "111122223333",
+      "arn": "arn:aws:s3:::acme-press-kit",
+      "classification": "",
+      "classified_by": "",
+      "defaulted": [
+        "s3.default-encryption"
+      ],
+      "encryption": {
+        "Type": "AES256",
+        "KeyARN": "",
+        "BucketKey": "unknown"
+      },
+      "ignore_public_acls": "true",
+      "kind": "aws:s3:bucket",
+      "region": "us-east-1",
+      "restrict_public_buckets": "false",
+      "source": "terraform/bucket.tf:4-6 (aws_s3_bucket.press_kit)"
+    }
+  ],
+  "service_accounts": [],
+  "trusts": [],
+  "workloads": []
+}

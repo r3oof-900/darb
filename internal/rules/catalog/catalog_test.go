@@ -35,6 +35,15 @@ var pinned = map[string][]string{
 		"DARB-POST-001@1.0.1", "DARB-POST-002@1.0.0", "DARB-POST-003@1.0.0", "DARB-POST-004@1.0.0",
 		"DARB-POST-005@1.0.0", "DARB-POST-006@1.0.0", "DARB-POST-007@1.0.0", "DARB-POST-008@1.1.0", "DARB-POST-009@1.0.0",
 	},
+	// 2.3.0 (item 12): DARB-POST-010, the account's S3 Block Public Access
+	// is off; DARB-POST-008 1.2.0 counts the anonymous caller only through
+	// its edge to the resource.
+	"2.3.0": {
+		"DARB-PATH-001@1.1.0", "DARB-PATH-002@1.1.0", "DARB-PATH-003@1.1.0",
+		"DARB-POST-001@1.0.1", "DARB-POST-002@1.0.0", "DARB-POST-003@1.0.0", "DARB-POST-004@1.0.0",
+		"DARB-POST-005@1.0.0", "DARB-POST-006@1.0.0", "DARB-POST-007@1.0.0", "DARB-POST-008@1.2.0", "DARB-POST-009@1.0.0",
+		"DARB-POST-010@1.0.0",
+	},
 }
 
 func TestCatalogVersion(t *testing.T) {

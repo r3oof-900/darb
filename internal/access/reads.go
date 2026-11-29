@@ -85,6 +85,7 @@ func (b *builder) reads() {
 			b.read(nil, j)
 		}
 	}
+	b.publicReads()
 	for _, j := range b.opts.Jewels {
 		if j.Kind() == model.KindKMSKey && !protected[j.ARN()] {
 			b.notes = append(b.notes, Note{
@@ -93,6 +94,46 @@ func (b *builder) reads() {
 			})
 		}
 	}
+}
+
+// publicReads (item 12): the anonymous caller's read of every bucket that
+// is no crown jewel. A bucket it can really read (a public policy that
+// RestrictPublicBuckets does not stop) gets a node and the anonymous
+// caller's CAN_READ, whatever its classification, so DARB-POST-008 sees the
+// grant reached; no path is listed to it, since paths end at jewels.
+func (b *builder) publicReads() {
+	jewels := map[model.ID]bool{}
+	for _, j := range b.opts.Jewels {
+		jewels[j.ID()] = true
+	}
+	for _, r := range b.inv.Resources {
+		if r.Kind() != model.KindS3Bucket || jewels[r.ID()] || len(b.policies[r.ID()]) == 0 {
+			continue
+		}
+		if grants(b.anonymousRead(r)) {
+			b.g.Node(r.ID(), r.Kind(), r.ARN())
+			b.read(nil, r)
+		}
+	}
+}
+
+// anonymousRead is the anonymous caller's s3:GetObject verdict on bucket j.
+func (b *builder) anonymousRead(j *model.Resource) eval.Verdict {
+	object := j.ARN() + "/" + model.UnresolvedPlaceholder("object-key")
+	req := &eval.Request{Principal: match.RequestPrincipal{Kind: match.KindAnonymous}, Action: "s3:GetObject", Resource: object, ResourceAccount: j.Account(), Context: b.context(nil, "s3:GetObject", object, bucketRegion(j))}
+	return publicAccess(eval.Evaluate(req, &eval.PolicySet{Resource: b.policies[j.ID()]}).Verdict, b.restrictsPublic(j))
+}
+
+// restrictsPublic: whether RestrictPublicBuckets stops a grant to a public
+// principal on j: only a public policy is restricted (S3 User Guide › The
+// meaning of "public"), so a policy limited to fixed values (a fixed
+// aws:SourceIp) is not.
+func (b *builder) restrictsPublic(j *model.Resource) model.Tri {
+	public := model.False
+	for _, d := range b.policies[j.ID()] {
+		public = public.Or(PublicPolicy(d))
+	}
+	return public.And(b.inv.RestrictPublic(j))
 }
 
 // readers: how each AWS data kind is read; nil for S3 (read).
@@ -117,8 +158,11 @@ func (b *builder) read(role *model.Principal, j *model.Resource) {
 	object := j.ARN() + "/" + model.UnresolvedPlaceholder("object-key")
 	req := &eval.Request{Principal: principal, Action: "s3:GetObject", Resource: object, ResourceAccount: j.Account(), Context: b.context(role, "s3:GetObject", object, bucketRegion(j))}
 	read := eval.Evaluate(req, set)
-	if role == nil {
-		read.Verdict = publicAccess(read.Verdict, b.inv.RestrictPublic(j))
+	if role == nil || role.Account() != j.Account() {
+		// RestrictPublicBuckets on a public policy keeps the bucket from
+		// everyone but AWS services and the owner's own account: the
+		// anonymous caller and every other account (item 12).
+		read.Verdict = publicAccess(read.Verdict, b.restrictsPublic(j))
 	}
 	if !grants(read.Verdict) {
 		return

@@ -120,9 +120,8 @@ func boundaryKeeps(b *model.PolicyDocument, action string) bool {
 type broadHit struct {
 	location model.SourceLocation
 	evidence []string
-	// toEveryone: a grant to every principal (a resource or trust policy);
-	// public: one with no condition at all (the anonymous caller too).
-	toEveryone, public bool
+	// toEveryone: a grant to every principal (a resource or trust policy).
+	toEveryone bool
 }
 
 // broadSet collects the broad grants per principal or resource.
@@ -136,7 +135,6 @@ func (b broadSet) add(target model.ID, doc *model.PolicyDocument, s *model.State
 	}
 	if what == "to every principal" {
 		h.toEveryone = true
-		h.public = h.public || len(s.Conditions()) == 0
 	}
 	h.evidence = append(h.evidence, doc.ID()+" "+s.Label()+": "+strings.Join(actions, ", ")+" "+what)
 }
@@ -233,7 +231,9 @@ func reachedFrom(in *rules.Input) map[graph.NodeID][]string {
 
 // reachers: the entries that can use the grant. An identity grant is used
 // by its principal; a grant to every principal by any reached principal,
-// and, with no condition, by the anonymous caller.
+// and by the anonymous caller when it can really use it: when it has an
+// edge to the resource (item 12: a bucket whose public policy
+// RestrictPublicBuckets does not stop, jewel or not).
 func (h *broadHit) reachers(in *rules.Input, reach map[graph.NodeID][]string, id model.ID) []string {
 	var out []string
 	add := func(names []string) {
@@ -250,11 +250,17 @@ func (h *broadHit) reachers(in *rules.Input, reach map[graph.NodeID][]string, id
 	} else {
 		for n, names := range reach {
 			k := in.Graph.Node(n).Kind
-			if k == model.KindIAMRole || k == model.KindIAMRoleAnyPermission || h.public && k == model.KindAnonymous {
+			if k == model.KindIAMRole || k == model.KindIAMRoleAnyPermission || k == model.KindAnonymous && anonymousUses(in.Graph, n, id) {
 				add(names)
 			}
 		}
 	}
 	slices.Sort(out)
 	return out
+}
+
+// anonymousUses: the anonymous node has an edge to the resource.
+func anonymousUses(g *graph.Graph, anonymous graph.NodeID, id model.ID) bool {
+	to, ok := g.Lookup(id)
+	return ok && slices.ContainsFunc(g.Out(anonymous), func(e graph.EdgeID) bool { return g.Edge(e).To == to })
 }

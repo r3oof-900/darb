@@ -83,7 +83,7 @@ func metaV(id, version, title, rationale string, base int, techniques []string, 
 
 // Rules returns the posture rules.
 func Rules() []rules.Rule {
-	return append(postureRules(), rootKeyRule())
+	return append(postureRules(), rootKeyRule(), accountBlockRule())
 }
 
 func postureRules() []rules.Rule {
@@ -145,8 +145,8 @@ func postureRules() []rules.Rule {
 			graph.Medium, defaultDeny,
 		},
 		&rule{
-			metaV(BroadGrant, "1.1.0", "Sensitive action granted on every resource or to every principal",
-				"kms:Decrypt, sts:AssumeRole, iam:PassRole, s3:GetObject, secretsmanager:GetSecretValue or ssm:GetParameter on \"*\" (or to Principal \"*\"), scoped at most to an organization or account: every new key, role, bucket or secret is reachable the moment it exists. A fix that blocks one path leaves this grant; this finding keeps it in view. High when an entry point reaches the principal holding the grant, medium when none does (accounts hold intended admin roles); the evidence says which entries (reachable_from).",
+			metaV(BroadGrant, "1.2.0", "Sensitive action granted on every resource or to every principal",
+				"kms:Decrypt, sts:AssumeRole, iam:PassRole, s3:GetObject, secretsmanager:GetSecretValue or ssm:GetParameter on \"*\" (or to Principal \"*\"), scoped at most to an organization or account: every new key, role, bucket or secret is reachable the moment it exists. A fix that blocks one path leaves this grant; this finding keeps it in view. High when an entry point reaches the principal holding the grant, or, for a grant to every principal, any reached principal or the anonymous caller when it has an edge to the resource (a bucket whose public policy RestrictPublicBuckets does not stop, rule 1.2.0); medium when none does (accounts hold intended admin roles); the evidence says which entries (reachable_from).",
 				scoring.BaseHigh, []string{"T1078.004"},
 				[]rules.Reference{ref("IAM › Security best practices: apply least-privilege permissions", "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html")},
 				[]string{"01_classic/vulnerable", "10_kms_principal_org_id/vulnerable"}, []string{"01_classic/fixed", "11_boundary_deny/fixed"}),

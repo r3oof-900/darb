@@ -161,7 +161,30 @@ these.
   ReplicaSet and every Pod. A Pod with no owner, or whose owner is not in
   the input, is still an entry.
 
+### S3 public access (item 12)
+
+- The anonymous caller now gets a read edge to every bucket it can really
+  read, jewel or not, so `DARB-POST-008` (rule 1.2.0) is **high** for a
+  public bucket even with `crown_jewels.unclassified: ignore`. It counts
+  the anonymous caller only through that edge: a public grant that
+  `RestrictPublicBuckets` stops is **medium** (`reachable_from: none`),
+  where it was high.
+- `RestrictPublicBuckets` applies only to a public policy (S3's
+  definition: a fixed `aws:SourceIp`, `aws:SourceVpce`, `aws:PrincipalOrgID`
+  ... makes a policy non-public), and it also stops every other account,
+  not only the anonymous caller. `BlockPublicPolicy` alone does not stop a
+  public policy already in place.
+- `IgnorePublicAcls` (bucket and account) and all four account settings
+  are read. The normalized inventory shows `ignore_public_acls` when the
+  input states it.
+- New rule `DARB-POST-010`: the account's S3 Block Public Access is
+  entirely off (medium; high when a bucket of the account has a public
+  policy or ACL that its own settings do not stop).
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,
   critical).
+- 2.3.0: `DARB-POST-010` (the account's S3 Block Public Access is off,
+  medium or high); `DARB-POST-008` 1.2.0 (the anonymous caller counts as a
+  reacher only through its edge to the resource).

@@ -115,9 +115,16 @@ func (n *norm) accountBlock() {
 	loc := apiLoc(a.ID, "s3:GetAccountPublicAccessBlock") // the account, not an ARN: S3 Block Public Access has none
 	switch {
 	case a.PublicAccessBlockFailed:
-		n.b.AddAccountBlock(&model.AccountPublicAccessBlock{Account: a.ID, RestrictPublicBuckets: model.Unknown, Source: loc})
+		n.b.AddAccountBlock(&model.AccountPublicAccessBlock{
+			Account: a.ID, BlockPublicAcls: model.Unknown, IgnorePublicAcls: model.Unknown,
+			BlockPublicPolicy: model.Unknown, RestrictPublicBuckets: model.Unknown, Source: loc,
+		})
 	case a.PublicAccessBlock != nil:
-		n.b.AddAccountBlock(&model.AccountPublicAccessBlock{Account: a.ID, RestrictPublicBuckets: model.TriOf(a.PublicAccessBlock.RestrictPublicBuckets), Source: loc})
+		p := a.PublicAccessBlock
+		n.b.AddAccountBlock(&model.AccountPublicAccessBlock{
+			Account: a.ID, BlockPublicAcls: model.TriOf(p.BlockPublicAcls), IgnorePublicAcls: model.TriOf(p.IgnorePublicAcls),
+			BlockPublicPolicy: model.TriOf(p.BlockPublicPolicy), RestrictPublicBuckets: model.TriOf(p.RestrictPublicBuckets), Source: loc,
+		})
 	}
 }
 
@@ -132,12 +139,13 @@ func (n *norm) buckets() {
 				enc.KeyARN = n.keyARN(b.Region, b.Encryption.KMSMasterKeyID, "alias/aws/s3")
 			}
 		}
-		restrict := model.Unknown
+		restrict, ignore := model.Unknown, model.Unknown
 		if b.PublicAccessBlock != nil {
 			restrict = model.TriOf(b.PublicAccessBlock.RestrictPublicBuckets)
+			ignore = model.TriOf(b.PublicAccessBlock.IgnorePublicAcls)
 		}
 		s3 := n.ownership(b, arn)
-		s3.RestrictPublicBuckets = restrict
+		s3.RestrictPublicBuckets, s3.IgnorePublicAcls = restrict, ignore
 		res := model.NewResource(&model.ResourceInput{
 			Kind: model.KindS3Bucket, ARN: arn, Account: n.acct.ID, Region: b.Region, Tags: tagMap(b.Tags),
 			Encryption: enc, S3: s3, Source: loc,
