@@ -26,6 +26,15 @@ these.
 - New entry reason `credential-leak` (an IAM user or the root with an
   active access key, exposure 700).
 
+### Live collection
+
+- **A failed call no longer ends the collection** (item 16). A denied
+  `GetAccountAuthorizationDetails` or `ListBuckets` used to cancel every
+  other service and fail the whole run: `collect-snapshot` wrote nothing
+  and `scan --live-aws` had no AWS data. Now the failure is a coverage gap,
+  the rest is collected, and the exit code is 3 (incomplete), with the
+  partial bundle written.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,
