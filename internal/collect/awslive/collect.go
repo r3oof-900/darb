@@ -32,13 +32,18 @@ type Options struct {
 	// Concurrency bounds the calls in flight per service and region
 	// (errgroup.SetLimit); default 4.
 	Concurrency int
-	// CallTimeout bounds every API call (each page of a list); default 30s.
-	CallTimeout time.Duration
+	// Timeout bounds the whole collection (--aws-timeout); default 15m.
+	// When it expires the collection ends with what it has: every call in
+	// flight, and every call it had still to make, is recorded as a
+	// timeout. Each HTTP attempt has its own bound (SDKOptions).
+	Timeout time.Duration
 	// ReportWait bounds the wait for IAM to prepare the credential report
 	// (GenerateCredentialReport is asynchronous); default 60s. Sleep waits
 	// between polls (nil: a timer); tests replace it.
 	ReportWait time.Duration
 	Sleep      func(ctx context.Context, d time.Duration) error
+
+	abort context.Context // the caller's ctx: its end is an error
 }
 
 // ErrNoRegion is returned when no region is given.
@@ -50,15 +55,16 @@ var ErrNothingCollected = errors.New(Name + ": no account could be collected")
 
 // Collect reads every target account, read-only. A call that fails (access
 // denied, throttled after retries, timed out) is recorded with its outcome
-// and is a coverage gap; it never stops the collection. Only the caller
-// cancelling ctx does.
+// and is a coverage gap; it never stops the collection. The overall
+// timeout ends it with a partial result; only the caller cancelling ctx
+// ends it with an error.
 func Collect(ctx context.Context, opts *Options, rec *coverage.Recorder) (*awsraw.Snapshot, error) {
 	if len(opts.Regions) == 0 {
 		return nil, ErrNoRegion
 	}
 	o := *opts
 	o.Concurrency = cmp.Or(o.Concurrency, 4)
-	o.CallTimeout = cmp.Or(o.CallTimeout, 30*time.Second)
+	o.Timeout = cmp.Or(o.Timeout, 15*time.Minute)
 	o.ReportWait = cmp.Or(o.ReportWait, 60*time.Second)
 	if o.Sleep == nil {
 		o.Sleep = sleep
@@ -67,9 +73,12 @@ func Collect(ctx context.Context, opts *Options, rec *coverage.Recorder) (*awsra
 	if len(targets) == 0 {
 		targets = []Target{{}}
 	}
+	o.abort = ctx
+	octx, cancel := context.WithTimeout(ctx, o.Timeout)
+	defer cancel()
 	snap := &awsraw.Snapshot{}
 	for _, t := range targets {
-		a, err := collectAccount(ctx, &o, t)
+		a, err := collectAccount(octx, &o, t)
 		if err != nil {
 			return nil, err
 		}
@@ -146,17 +155,27 @@ func partitionOf(callerARN string) string {
 	return parts[1]
 }
 
-// call runs one API call (or one whole paginated listing) with the call
-// timeout and records its outcome. It returns an error only when the
-// caller's ctx is done: a failed call is a recorded outcome, not an error.
+// call runs one API call (or one whole paginated listing) and records its
+// outcome. It returns an error only when the caller's ctx is done: a
+// failed call is a recorded outcome, not an error. Once the overall
+// timeout has expired (ctx), a call in flight and every later call are
+// recorded as timeouts, named, so the partial result says what it lacks.
 func (a *account) call(ctx context.Context, service, region, api, target string, fn func(context.Context) error) error {
-	cctx, cancel := context.WithTimeout(ctx, a.o.CallTimeout)
-	err := fn(cctx)
-	cancel()
-	if ctx.Err() != nil {
-		return fmt.Errorf("%s: %w", Name, ctx.Err())
+	var err error
+	started := ctx.Err() == nil
+	if started {
+		err = fn(ctx)
+	}
+	if abort := a.o.abort; abort != nil && abort.Err() != nil {
+		return fmt.Errorf("%s: %w", Name, abort.Err())
 	}
 	status, detail := classify(err)
+	switch {
+	case !started:
+		status, detail = awsraw.StatusTimeout, "not made: the collection's overall timeout had expired"
+	case err != nil && ctx.Err() != nil:
+		status, detail = awsraw.StatusTimeout, "did not complete before the collection's overall timeout expired"
+	}
 	a.mu.Lock()
 	a.acct.Calls = append(a.acct.Calls, awsraw.Call{Service: service, Region: region, API: api, Target: target, Status: status, Error: detail})
 	a.mu.Unlock()
@@ -187,8 +206,9 @@ func classify(err error) (status, detail string) {
 	if err == nil {
 		return awsraw.StatusOK, ""
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return awsraw.StatusTimeout, "the call did not complete within the call timeout"
+	var timeout interface{ Timeout() bool }
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {
+		return awsraw.StatusTimeout, "no attempt completed within the attempt timeout, after the SDK's retries: " + err.Error()
 	}
 	var ae smithy.APIError
 	if errors.As(err, &ae) {

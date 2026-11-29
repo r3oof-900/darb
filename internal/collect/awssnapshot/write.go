@@ -15,14 +15,11 @@ import (
 // ErrWrite is returned when a bundle cannot be written.
 var ErrWrite = errors.New("awssnapshot: cannot write the bundle")
 
-// Write writes snap as a new bundle in dir (the layout Collect reads; see
-// the package comment). dir must not exist: a bundle is never written over
-// another directory. Every file goes through an os.Root on dir, so no name
-// in the data can place a file outside it. The output is deterministic.
-func Write(dir string, snap *awsraw.Snapshot) error {
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		return fmt.Errorf("%w: %w (collect-snapshot writes a new directory)", ErrWrite, err)
-	}
+// writeBundle writes snap into dir, an empty directory (the layout Collect
+// reads; see the package comment), manifest.json last. Every file goes
+// through an os.Root on dir, so no name in the data can place a file
+// outside it. The output is deterministic.
+func writeBundle(dir string, snap *awsraw.Snapshot) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrWrite, err)

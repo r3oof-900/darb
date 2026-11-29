@@ -1,12 +1,17 @@
 package awslive
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"sync"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/ratelimit"
 	"github.com/aws/aws-sdk-go-v2/aws/retry"
+	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
 	"github.com/aws/aws-sdk-go-v2/service/eks"
@@ -19,15 +24,72 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 )
 
+// SDKOptions are the request settings of every client (item 16).
+type SDKOptions struct {
+	// AttemptTimeout bounds each HTTP attempt: one page, one retry
+	// (--aws-call-timeout); default 30s.
+	AttemptTimeout time.Duration
+	// MaxAttempts is the attempts per request, the first included
+	// (--aws-max-attempts); default 5.
+	MaxAttempts int
+	// MaxBackoff caps the wait between attempts; default 20s.
+	MaxBackoff time.Duration
+}
+
+func (so SDKOptions) withDefaults() SDKOptions {
+	so.AttemptTimeout = cmp.Or(so.AttemptTimeout, 30*time.Second)
+	so.MaxAttempts = cmp.Or(so.MaxAttempts, 5)
+	so.MaxBackoff = cmp.Or(so.MaxBackoff, 20*time.Second)
+	return so
+}
+
+// LoadOptions are the configuration options that apply so: a per-attempt
+// timeout on the HTTP client and the retryer.
+func (so SDKOptions) LoadOptions() []func(*config.LoadOptions) error {
+	so = so.withDefaults()
+	return []func(*config.LoadOptions) error{
+		config.WithHTTPClient(awshttp.NewBuildableClient().WithTimeout(so.AttemptTimeout)),
+		config.WithRetryer(func() aws.Retryer { return newRetryer(so) }),
+	}
+}
+
+// newRetryer: the SDK's adaptive mode (it also rate-limits the client
+// after throttling) with so's attempts and backoff. It retries only
+// transient errors: throttling, 5xx, network errors and timed-out attempts
+// (the SDK's own list). An access-denied or validation error is never
+// retried, whatever the SDK's list says: it is recorded at once. No retry
+// quota: a long throttled collection keeps retrying within MaxAttempts.
+func newRetryer(so SDKOptions) aws.Retryer {
+	return retry.NewAdaptiveMode(func(o *retry.AdaptiveModeOptions) {
+		o.StandardOptions = append(o.StandardOptions, func(s *retry.StandardOptions) {
+			s.MaxAttempts = so.MaxAttempts
+			s.MaxBackoff = so.MaxBackoff
+			s.RateLimiter = ratelimit.None
+			s.Retryables = append([]retry.IsErrorRetryable{neverRetry{}}, s.Retryables...)
+		})
+	})
+}
+
+// neverRetry answers "no" for the errors a retry cannot change.
+type neverRetry struct{}
+
+func (neverRetry) IsErrorRetryable(err error) aws.Ternary {
+	if isCode(err, slices.Concat(accessDeniedCodes(), validationCodes())...) {
+		return aws.FalseTernary
+	}
+	return aws.UnknownTernary
+}
+
+func validationCodes() []string {
+	return []string{"ValidationError", "ValidationException", "InvalidParameterValue", "InvalidParameterException", "InvalidInput", "MalformedPolicyDocument", "InvalidRequest"}
+}
+
 // LoadConfig loads the shared AWS configuration: the SDK's default chain
 // (environment, shared config and credentials files, SSO, IMDS), with
 // profile selecting a profile when set. Credentials are read by the SDK
-// and never by darb, and are never logged. Retries use the SDK's
-// adaptive mode, which also rate-limits the client after throttling.
-func LoadConfig(ctx context.Context, profile, region string) (aws.Config, error) {
-	opts := []func(*config.LoadOptions) error{
-		config.WithRetryer(func() aws.Retryer { return retry.NewAdaptiveMode() }),
-	}
+// and never by darb, and are never logged. Requests use so (SDKOptions).
+func LoadConfig(ctx context.Context, profile, region string, so SDKOptions) (aws.Config, error) {
+	opts := so.LoadOptions()
 	if profile != "" {
 		opts = append(opts, config.WithSharedConfigProfile(profile))
 	}

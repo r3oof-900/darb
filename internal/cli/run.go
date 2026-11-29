@@ -24,9 +24,10 @@ const usage = `usage:
              [--format console|json|sarif|html|markdown|junit] [--output FILE] [--fail-on critical|high|medium|low|info]
              [--ignore FILE] [--baseline PREVIOUS.json] [--fixes] [--timestamps]
              [--llm anthropic [--llm-model M] [--llm-redact-identifiers]]
-  darb collect-snapshot --out DIR [AWS flags]
+  darb collect-snapshot --out DIR [--force] [AWS flags]
              AWS flags: [--aws-profile P] [--aws-region R]... [--aws-assume-role ARN]...
-             [--aws-external-id ID] [--aws-concurrency N] [--aws-call-timeout D]
+             [--aws-external-id ID] [--aws-concurrency N] [--aws-call-timeout D per HTTP attempt]
+             [--aws-max-attempts N] [--aws-timeout D overall]
   darb remediate [scan input flags] [--write [--allow-revoke] [--force]] FINGERPRINT
   darb explain [scan input flags] [--llm anthropic [--llm-model M] [--llm-redact-identifiers]] FINGERPRINT
              (the API key of --llm is read from ANTHROPIC_API_KEY only)
@@ -202,10 +203,7 @@ func scan(ctx context.Context, args []string, stdout, stderr io.Writer, env *Env
 	l, err := app.Load(ctx, in)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
-		if errors.Is(err, config.ErrInvalid) {
-			return ExitUsage
-		}
-		return ExitIncomplete
+		return loadExit(err)
 	}
 	logLoaded(env.logger(), f, l)
 	start := time.Now()
@@ -333,4 +331,14 @@ func unused(fs *flag.FlagSet, cmd string, stderr io.Writer, names ...string) boo
 		_, _ = fmt.Fprintf(stderr, "darb: %s does not use %s\n", cmd, strings.Join(set, ", "))
 	}
 	return len(set) > 0
+}
+
+// loadExit is the exit code of an input that could not be loaded: a
+// configuration error or a directory that is not a complete snapshot
+// bundle is a usage error (2); anything else leaves coverage incomplete (3).
+func loadExit(err error) ExitCode {
+	if errors.Is(err, config.ErrInvalid) || errors.Is(err, app.ErrSnapshotFormat) {
+		return ExitUsage
+	}
+	return ExitIncomplete
 }

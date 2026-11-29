@@ -16,7 +16,7 @@ func collectWith(t *testing.T, ff *awsfake.Factory, wait time.Duration) (*awsraw
 	t.Helper()
 	var slept []time.Duration
 	opts := &awslive.Options{
-		Factory: ff, Regions: []string{"eu-west-1"}, CallTimeout: 50 * time.Millisecond, ReportWait: wait,
+		Factory: ff, Regions: []string{"eu-west-1"}, ReportWait: wait,
 		Sleep: func(_ context.Context, d time.Duration) error { slept = append(slept, d); return nil },
 	}
 	snap, err := awslive.Collect(context.Background(), opts, &coverage.Recorder{})

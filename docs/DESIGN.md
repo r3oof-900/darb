@@ -412,6 +412,29 @@ Mechanics:
 
 - A failed call is a coverage gap. Live and snapshot data map calls to gaps the
   same way (`awsraw.Call.Gap`).
+- **Requests (item 16).** `--aws-call-timeout` (default 30s) bounds each
+  HTTP attempt: one page, one retry. Before item 16 it bounded a whole
+  listing with all its pages and retries, so a slow listing failed at 30s.
+  `--aws-max-attempts` (default 5, the first included) applies to the SDK's
+  adaptive retryer, with backoff capped at 20s and no retry quota. Only
+  transient errors are retried: throttling, 5xx, network errors and
+  timed-out attempts. An access-denied or validation error is never retried
+  and is a gap at once (`TestRetryOnlyTransientErrors`, on a real SDK client
+  against a fake endpoint).
+- **Overall timeout.** `--aws-timeout` (default 15m) bounds the whole
+  collection. When it expires the collection ends with what it has. A call
+  in flight is recorded as a timeout ("did not complete before the
+  collection's overall timeout expired"), and so is every call it had still
+  to make ("not made"), so the manifest names what the bundle lacks.
+  `collect-snapshot` writes that partial bundle and `scan --live-aws`
+  reports the partial result; both exit 3. Ctrl-C (the caller's
+  cancellation) is an error: no bundle, no result.
+- **Atomic bundle.** `collect-snapshot` writes into `<DIR>.tmp-<random>`,
+  `manifest.json` last, then renames it to `DIR`. A failure, a panic or
+  Ctrl-C before the rename removes it, so `DIR` is a complete bundle or
+  nothing. A process killed outright can leave `<DIR>.tmp-*`, which is never
+  at `DIR`. `scan --aws-snapshot` refuses a directory without
+  `manifest.json` (exit 2) and says why.
 - A failed call stops only the calls that need its answer: a failed
   `GetAccountAuthorizationDetails` skips the users' credentials, a failed
   `ListBuckets` skips the buckets (the account's Block Public Access is still
@@ -1774,12 +1797,14 @@ Commands: `scan`, `explain`, `graph`, `remediate`, `rules list|show`,
 
 **Phase 6 commands and flags.**
 
-- `darb collect-snapshot --out DIR`: live, read-only, writes a new bundle.
-  Exit 3 when calls failed, and no bundle when nothing was collected.
+- `darb collect-snapshot --out DIR [--force]`: live, read-only, writes a new
+  bundle (`--force` replaces an existing bundle, never another directory).
+  Exit 3 when calls failed or timed out, and no bundle when nothing was
+  collected.
 - On `darb scan`:
   - `--live-aws` with the AWS flags (`--aws-profile`, `--aws-region`,
     `--aws-assume-role`, `--aws-external-id`, `--aws-concurrency`,
-    `--aws-call-timeout`);
+    `--aws-call-timeout`, `--aws-max-attempts`, `--aws-timeout`; §4.4);
   - `--aws-snapshot DIR` (was `--snapshot`);
   - `--live-k8s CONTEXT[=CLUSTER]`, `--k8s-eks NAME`, `--kubeconfig`,
     `--insecure`;

@@ -83,6 +83,8 @@ type awsFlags struct {
 	externalID  string
 	concurrency int
 	timeout     time.Duration
+	attempts    int
+	overall     time.Duration
 }
 
 func (a *awsFlags) on(fs *flag.FlagSet, withLive bool) {
@@ -94,19 +96,24 @@ func (a *awsFlags) on(fs *flag.FlagSet, withLive bool) {
 	fs.Var(&a.roles, "aws-assume-role", "collect the account of this role, assumed with sts:AssumeRole (repeatable)")
 	fs.StringVar(&a.externalID, "aws-external-id", "", "external ID for --aws-assume-role")
 	fs.IntVar(&a.concurrency, "aws-concurrency", 4, "calls in flight per service and region")
-	fs.DurationVar(&a.timeout, "aws-call-timeout", 30*time.Second, "timeout of each AWS API call")
+	fs.DurationVar(&a.timeout, "aws-call-timeout", 30*time.Second,
+		"timeout of each HTTP attempt of an AWS API call: one page, one retry (before item 16, of a whole listing)")
+	fs.IntVar(&a.attempts, "aws-max-attempts", 5,
+		"attempts per AWS request, the first included; only throttling, 5xx, network errors and timed-out attempts are retried")
+	fs.DurationVar(&a.overall, "aws-timeout", 15*time.Minute,
+		"overall timeout of the AWS collection; on expiry the partial result is kept and every unfinished call is a timeout gap (exit 3)")
 }
 
 // options connects and returns the collection options.
 func (a *awsFlags) options(ctx context.Context, env *Env) (*app.AWSLive, error) {
-	if a.concurrency < 1 || a.timeout <= 0 {
-		return nil, fmt.Errorf("%w: --aws-concurrency must be at least 1 and --aws-call-timeout positive", errUsage)
+	if a.concurrency < 1 || a.timeout <= 0 || a.attempts < 1 || a.overall <= 0 {
+		return nil, fmt.Errorf("%w: --aws-concurrency and --aws-max-attempts must be at least 1, --aws-call-timeout and --aws-timeout positive", errUsage)
 	}
-	factory, regions, err := env.AWS(ctx, a.profile, a.regions)
+	factory, regions, err := env.AWS(ctx, a.profile, a.regions, app.AWSRequests{AttemptTimeout: a.timeout, MaxAttempts: a.attempts})
 	if err != nil {
 		return nil, err
 	}
-	o := &app.AWSLive{Factory: factory, Regions: regions, Concurrency: a.concurrency, CallTimeout: a.timeout}
+	o := &app.AWSLive{Factory: factory, Regions: regions, Concurrency: a.concurrency, Timeout: a.overall}
 	for _, r := range a.roles {
 		o.Targets = append(o.Targets, app.AWSTarget{RoleARN: r, ExternalID: a.externalID})
 	}
@@ -119,33 +126,48 @@ var errUsage = errors.New("usage")
 // live, read-only, and writes a darb-snapshot/v1 bundle to DIR (a new
 // directory), which `scan --aws-snapshot DIR` reads offline.
 //
+// The bundle is written atomically: DIR is a complete bundle or nothing
+// (Ctrl-C leaves nothing). On the overall timeout (--aws-timeout) the
+// partial bundle is written, every unfinished call in its manifest.
+//
 // Exit codes: 0 every call succeeded; 3 the bundle was written but some
-// calls failed (recorded in its manifest), or nothing was collected (no
-// bundle); 2 usage or configuration error.
+// calls failed or timed out (recorded in its manifest), or nothing was
+// collected (no bundle); 2 usage or configuration error.
 func collectSnapshot(ctx context.Context, args []string, stdout, stderr io.Writer, env *Env) ExitCode {
 	var out string
+	var force bool
 	a := &awsFlags{}
 	fs := flag.NewFlagSet("collect-snapshot", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&out, "out", "", "directory to create for the bundle (must not exist)")
+	fs.StringVar(&out, "out", "", "directory to create for the bundle (must not exist, unless --force)")
+	fs.BoolVar(&force, "force", false, "replace an existing bundle at --out (only a darb snapshot bundle is replaced)")
 	a.on(fs, false)
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || out == "" {
-		_, _ = fmt.Fprintln(stderr, "usage: darb collect-snapshot --out DIR [--aws-profile P] [--aws-region R]... [--aws-assume-role ARN]...")
+		_, _ = fmt.Fprintln(stderr, "usage: darb collect-snapshot --out DIR [--force] [--aws-profile P] [--aws-region R]... [--aws-assume-role ARN]...")
 		return ExitUsage
 	}
 	if _, err := os.Lstat(out); err == nil {
-		_, _ = fmt.Fprintln(stderr, "darb:", out, "exists; collect-snapshot writes a new directory")
-		return ExitUsage
+		switch {
+		case !force:
+			_, _ = fmt.Fprintln(stderr, "darb:", out, "exists; collect-snapshot writes a new directory (--force replaces an existing bundle)")
+			return ExitUsage
+		case !app.IsSnapshot(out):
+			_, _ = fmt.Fprintln(stderr, "darb:", out, "exists and is not a darb snapshot bundle; --force replaces only a bundle")
+			return ExitUsage
+		}
 	}
 	opts, err := a.options(ctx, env)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		return ExitUsage
 	}
-	res, err := app.CollectSnapshot(ctx, opts, out)
+	res, err := app.CollectSnapshot(ctx, opts, out, force)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		printFailed(stderr, res)
+		if errors.Is(err, app.ErrSnapshotExists) {
+			return ExitUsage // created while collecting
+		}
 		return ExitIncomplete
 	}
 	_, _ = fmt.Fprintf(stdout, "wrote %s: %d account(s) (%s), %d API calls, %d failed\n",

@@ -25,8 +25,12 @@ type AWSTarget = awslive.Target
 
 // AWSConnector makes the clients of a live collection and returns the
 // regions to collect: the given ones, or the configuration's region. The
-// CLI uses ConnectAWS; tests pass a fake, so no test reaches AWS.
-type AWSConnector func(ctx context.Context, profile string, regions []string) (awslive.Factory, []string, error)
+// CLI uses ConnectAWS; tests pass a fake, so no test reaches AWS. so are
+// the clients' request settings (per-attempt timeout, retries).
+type AWSConnector func(ctx context.Context, profile string, regions []string, so AWSRequests) (awslive.Factory, []string, error)
+
+// AWSRequests are the request settings of the AWS clients.
+type AWSRequests = awslive.SDKOptions
 
 // ErrNoRegion is returned when neither --aws-region nor the AWS
 // configuration names a region.
@@ -34,12 +38,12 @@ var ErrNoRegion = errors.New("no AWS region: pass --aws-region or set a region i
 
 // ConnectAWS loads the shared AWS configuration (the SDK reads the
 // credentials; darb never does) and makes SDK clients.
-func ConnectAWS(ctx context.Context, profile string, regions []string) (awslive.Factory, []string, error) {
+func ConnectAWS(ctx context.Context, profile string, regions []string, so AWSRequests) (awslive.Factory, []string, error) {
 	first := ""
 	if len(regions) > 0 {
 		first = regions[0]
 	}
-	cfg, err := awslive.LoadConfig(ctx, profile, first)
+	cfg, err := awslive.LoadConfig(ctx, profile, first, so)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -59,15 +63,29 @@ type SnapshotResult struct {
 	Failed   []coverage.Gap
 }
 
+// ErrSnapshotFormat is returned for a directory that is not a complete
+// snapshot bundle (no manifest.json, or another format): a usage error.
+var ErrSnapshotFormat = awssnapshot.ErrFormat
+
+// ErrSnapshotExists is returned when the bundle's directory exists and may
+// not be replaced.
+var ErrSnapshotExists = awssnapshot.ErrExists
+
+// IsSnapshot reports whether dir is a snapshot bundle (its manifest).
+func IsSnapshot(dir string) bool { return awssnapshot.IsBundle(dir) }
+
 // CollectSnapshot collects live (read-only) and writes the bundle to dir,
-// a new directory. Failed calls are recorded in its manifest and returned.
-func CollectSnapshot(ctx context.Context, opts *AWSLive, dir string) (*SnapshotResult, error) {
+// atomically: dir is a complete bundle or nothing (awssnapshot.Write). An
+// existing dir is replaced only when replace is set and it is a bundle.
+// Failed calls, and on the overall timeout every unfinished one, are
+// recorded in its manifest and returned.
+func CollectSnapshot(ctx context.Context, opts *AWSLive, dir string, replace bool) (*SnapshotResult, error) {
 	rec := &coverage.Recorder{}
 	snap, err := awslive.Collect(ctx, opts, rec)
 	if err != nil {
 		return &SnapshotResult{Failed: rec.Gaps()}, err
 	}
-	if err := awssnapshot.Write(dir, snap); err != nil {
+	if err := awssnapshot.Write(ctx, dir, snap, replace); err != nil {
 		return nil, err
 	}
 	res := &SnapshotResult{Failed: rec.Gaps()}

@@ -150,7 +150,7 @@ func (o *DoctorOptions) probeAWS(ctx context.Context) DoctorCheck {
 	if o.AWS == nil {
 		return DoctorCheck{name, DoctorFail, "no AWS connector"}
 	}
-	factory, regions, err := o.AWS(ctx, o.AWSProfile, o.AWSRegions)
+	factory, regions, err := o.AWS(ctx, o.AWSProfile, o.AWSRegions, AWSRequests{})
 	if err == nil && len(regions) == 0 {
 		err = ErrNoRegion
 	}

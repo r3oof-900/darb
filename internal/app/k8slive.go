@@ -38,7 +38,7 @@ func ConnectKubeconfig(path, kubeContext string, insecure bool) (*K8sClients, er
 // the AWS profile's credentials (the SDK reads them) and returns the
 // cluster's ARN.
 func ConnectEKS(ctx context.Context, profile, region, cluster string) (clients *K8sClients, arn string, err error) {
-	cfg, err := awslive.LoadConfig(ctx, profile, region)
+	cfg, err := awslive.LoadConfig(ctx, profile, region, awslive.SDKOptions{})
 	if err != nil {
 		return nil, "", err
 	}

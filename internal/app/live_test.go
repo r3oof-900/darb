@@ -136,7 +136,7 @@ func TestCollectSnapshotThenScanMatchesLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	res, err := CollectSnapshot(context.Background(), &AWSLive{Factory: &awsfake.Factory{Fail: fail}, Regions: []string{"eu-west-1"}}, filepath.Join(root, "snap"))
+	res, err := CollectSnapshot(context.Background(), &AWSLive{Factory: &awsfake.Factory{Fail: fail}, Regions: []string{"eu-west-1"}}, filepath.Join(root, "snap"), false)
 	if err != nil {
 		t.Fatal(err)
 	}
