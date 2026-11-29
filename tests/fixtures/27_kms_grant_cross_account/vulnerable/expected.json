@@ -17,39 +17,23 @@
       "score": 729,
       "severity": "critical",
       "chokepoints": [
-        "CAN_READ arn:aws:iam::444455556666:role/reader -> arn:aws:s3:::acme-customer-pii"
+        "ASSUMES k8s:arn:aws:eks:us-east-1:444455556666:cluster/prod/payments/ServiceAccount/api -> arn:aws:iam::444455556666:role/reader"
       ],
-      "alternative_fix": [
-        "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::444455556666:role/reader -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii"
-      ],
+      "alternative_fix": [],
       "defaults_used": [
         "eks.irsa.audience",
         "eks.irsa.oidc-provider-audience"
       ],
       "fix": [
         {
-          "edge": "CAN_READ arn:aws:iam::444455556666:role/reader -> arn:aws:s3:::acme-customer-pii",
-          "side": "identity",
+          "edge": "ASSUMES k8s:arn:aws:eks:us-east-1:444455556666:cluster/prod/payments/ServiceAccount/api -> arn:aws:iam::444455556666:role/reader",
+          "side": "trust",
           "fix_kind": "revoke",
-          "cost": 3
+          "cost": 7
         }
       ],
-      "other_side_fix": [
-        {
-          "edge": "CAN_READ arn:aws:iam::444455556666:role/reader -> arn:aws:s3:::acme-customer-pii",
-          "side": "resource",
-          "fix_kind": "revoke",
-          "cost": 4
-        }
-      ],
-      "alternative_fix_detail": [
-        {
-          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::444455556666:role/reader -> arn:aws:kms:us-east-1:111122223333:key/tf-aws_kms_key.pii",
-          "side": "resource",
-          "fix_kind": "revoke",
-          "cost": 4
-        }
-      ],
+      "other_side_fix": [],
+      "alternative_fix_detail": [],
       "status": "unconfirmed",
       "undecided": [
         "aws_kms_grant.reader",
@@ -57,6 +41,15 @@
       ],
       "also_fixes": [],
       "uncuttable": [],
+      "likely_intended": [
+        {
+          "principal": "arn:aws:iam::444455556666:role/reader",
+          "resource": "arn:aws:s3:::acme-customer-pii",
+          "declare": [
+            "k8s:arn:aws:eks:us-east-1:444455556666:cluster/prod/payments/Deployment/api"
+          ]
+        }
+      ],
       "remediation_status": "complete",
       "fingerprint": "ef837c87ed47560637b37eb6813d8000565e77c0230e5ba0f5ae946e9d7ea1e5"
     },

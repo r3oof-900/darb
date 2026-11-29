@@ -139,6 +139,7 @@ func finding(p *printer, f *schema.Finding) {
 	if f.RemediationStatus == "partial_pending_resolution" {
 		p.printf("    resolve the unknowns listed, then rescan: the fix may need more steps once they are known\n")
 	}
+	p.likely(f)
 	for _, r := range f.SharedFixPossible {
 		p.printf("    shared fix possible: one change to the policy of %s breaks several cut edges\n", r)
 	}
@@ -227,6 +228,20 @@ func (p *printer) explanation(indent string, e *schema.Explanation) {
 	for _, part := range []struct{ name, text string }{{"", e.Summary}, {"the attack: ", e.Attack}, {"the fix: ", e.Fix}} {
 		if part.text != "" {
 			p.printf("%s  %s%s\n", indent, part.name, strings.ReplaceAll(part.text, "\n", "\n"+indent+"  "))
+		}
+	}
+}
+
+// likely prints each likely-intended pair (item 9) and the declaration
+// that would confirm it.
+func (p *printer) likely(f *schema.Finding) {
+	for _, li := range f.LikelyIntended {
+		p.printf("    likely intended: %s reads %s (%s); not cut. Confirm it in darb.yaml:\n", li.Principal, li.Resource, li.Evidence)
+		for _, w := range li.Declare {
+			p.printf("      intended_access: - {principal: %q, action: \"s3:GetObject\", resource: \"%s/*\"}\n", w, li.Resource)
+		}
+		if len(li.Declare) == 0 {
+			p.printf("      (no workload has it as its own role: intended_access names workloads; cut the route into it instead)\n")
 		}
 	}
 }

@@ -1550,6 +1550,20 @@ a trust policy is medium, removing a workload's identity (`RUNS_AS`) is very
 expensive, and `PROTECTS` (a structural fact) is uncuttable. This keeps the min-cut
 from "fixing" a path by breaking the application's own identity.
 
+**Likely-intended access (item 9, after the real-account test).** A bucket
+policy `Allow` that names a role or user by its exact ARN (not `"*"`, not an
+account), with an action covering `s3:GetObject` on the bucket's objects, marks
+the pair (principal, bucket) likely intended: someone wrote that principal into
+the bucket's own policy. Its derived read, and the read and decrypt under it,
+are not cut, as for declared intended access; the fix is then the route into
+the principal. The finding lists the pair (`likely_intended`) and, for each
+workload whose own role (IRSA or Pod Identity) the principal is, the
+`intended_access` entry that would confirm it; once declared, the access
+through the workload's own role is not reported (below). A key policy naming
+a principal marks no pair: one key serves many stores. The test showed the
+need: the cut removed a role's access to the key although the bucket policy and
+the key policy named it. Scenario 33; scenario 27's cut moved to the IRSA trust.
+
 **Uncuttable edges.**
 
 ```yaml

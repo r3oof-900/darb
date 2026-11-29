@@ -96,6 +96,19 @@ type Input struct {
 	Partition string
 	// Cuts prices the cut of each path finding (paths.CutFor).
 	Cuts *paths.Options
+	// LikelyIntended: the edges of likely-intended pairs (item 9), which
+	// the cut never takes; each finding through one names its pair.
+	LikelyIntended map[graph.EdgeID]LikelyIntended
+}
+
+// LikelyIntended is a pair a bucket policy names exactly (item 9): likely
+// intended, so its read is not cut; Declare are the workloads whose
+// intended_access declaration in darb.yaml would confirm it.
+type LikelyIntended struct {
+	Principal string   `json:"principal"`
+	Resource  string   `json:"resource"`
+	Evidence  string   `json:"evidence"`
+	Declare   []string `json:"declare"`
 }
 
 // EntryNode is the node a finding from entry n names: its principal for a
@@ -176,8 +189,11 @@ type Finding struct {
 	// Uncuttable: underlying edges of a cut derived read no change breaks;
 	// RemediationStatus: "complete", or "partial_pending_resolution" when
 	// the cut has a resolve step (SCORING.md §4.1, §4.3).
-	AlsoFixes         []FindingRef     `json:"also_fixes"`
-	Uncuttable        []UncuttableEdge `json:"uncuttable"`
+	AlsoFixes  []FindingRef     `json:"also_fixes"`
+	Uncuttable []UncuttableEdge `json:"uncuttable"`
+	// LikelyIntended: the likely-intended pairs on the finding's paths,
+	// which its cut does not take (item 9).
+	LikelyIntended    []LikelyIntended `json:"likely_intended,omitempty"`
 	RemediationStatus string           `json:"remediation_status,omitempty"`
 	// Posture findings.
 	Resource   string   `json:"resource,omitempty"`

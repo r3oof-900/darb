@@ -43,7 +43,7 @@ POD_IDENTITY_DEFAULTS = ["eks.pod-identity.disableSessionTags"]
 def path_finding(rule, entry, jewel, path, score, severity, chokepoints, alternative=None,
                  confirmed=True, confidence="high", defaults=None, fix=None, other_side=None,
                  alternative_detail=None, status=None, undecided=None, also_fixes=None, uncuttable=None,
-                 shared_fix=None):
+                 shared_fix=None, likely_intended=None):
     # Phase 6 review (DESIGN.md 6.2, SCORING.md 1): the score is the worst
     # case of every unknown; the status says what kind of unknown there is.
     status = status or ("confirmed" if confirmed else "unconfirmed")
@@ -66,6 +66,11 @@ def path_finding(rule, entry, jewel, path, score, severity, chokepoints, alterna
         # Phase 6 review: the policies one change to which breaks two or more
         # cut edges (stated where derived).
         **({"shared_fix_possible": shared_fix} if shared_fix is not None else {}),
+        # Item 9: the likely-intended pairs on the finding's paths (a bucket
+        # policy naming the principal exactly), each with the workloads
+        # whose declaration in darb.yaml would confirm it; stated where
+        # derived, none expected otherwise.
+        **({"likely_intended": likely_intended} if likely_intended else {}),
         # Round 7: a cut with a resolve step is pending resolution.
         **({"remediation_status": "partial_pending_resolution"
             if any(x["fix_kind"] == "resolve" for x in fix or []) else "complete"} if chokepoints else {}),
@@ -1175,14 +1180,24 @@ NS_PAYMENTS_B = f"k8s:{PROD_B}//Namespace/payments"
 READER_B = f"arn:aws:iam::{ACCT_B}:role/reader"
 XREAD = f"CAN_READ {READER_B} -> {PII}"
 XDECRYPT = f"CAN_DECRYPT[for {PII}] {READER_B} -> {PII_KEY}"
+# Item 9 (written by hand before the engine changed): the bucket policy
+# names reader by its exact ARN (statement ReaderInAccountB, Allow
+# s3:GetObject on the objects): the pair (reader, PII) is likely intended.
+# Its derived read, and the read and decrypt under it, are no longer cut
+# (as a declared intended access): the fix is the route into reader, the
+# IRSA trust (:sub and :aud exact: revoke, trust, 7), with no other side;
+# no alternative (RUNS_AS is never one). The finding names the pair and the
+# workload whose declaration would confirm it, api (reader is its own IRSA
+# role). Score, status and undecided are unchanged.
+XTRUST = f"ASSUMES {SA_API_B} -> {READER_B}"
 E["27_kms_grant_cross_account/vulnerable"] = {
     "derived_from": "review of darb#4: a KMS grant to a role of another account with no kms permission of its own", "exit_code": 1,
     "findings": [
         path_finding("DARB-PATH-001", API_B, PII, [f"RUNS_AS {SA_API_B}", f"ASSUMES {READER_B}", f"CAN_READ_PLAINTEXT {PII}"],
-                     729, "critical", [XREAD], [XDECRYPT], confirmed=False, confidence="low", defaults=IRSA_DEFAULTS,
+                     729, "critical", [XTRUST], [], confirmed=False, confidence="low", defaults=IRSA_DEFAULTS,
                      undecided=["aws_kms_grant.reader", "another account"],
-                     fix=[step(XREAD, "identity", "revoke", 3)], other_side=[step(XREAD, "resource", "revoke", 4)],
-                     alternative_detail=[step(XDECRYPT, "resource", "revoke", 4)]),
+                     fix=[step(XTRUST, "trust", "revoke", 7)], other_side=[], alternative_detail=[],
+                     likely_intended=[{"principal": READER_B, "resource": PII, "declare": [API_B]}]),
         no_default_deny(NS_PAYMENTS_B)],
     "notes": [kms_runtime_note(PII_KEY)], "gaps_absent": [OWNERSHIP_UNKNOWN]}
 # fixed: reader's identity policy also has an explicit Deny of kms:Decrypt
@@ -1899,6 +1914,40 @@ E["32_tag_value_classes/public_exact"] = {"derived_from": "review of #16: the wh
 E["32_tag_value_classes/non_pii"] = {"derived_from": "review of #16: a negation before a heavier class does not lower it",
                                      "findings": [direct_read_32(DATA_32, 630, "high")],
                                      "notes": [{"subject": "Tag values mapped to classes", "contains": ["DataClass=Non-PII -> pii"]}]}
+
+# 33 - likely-intended access (item 9; written by hand before the engine
+# changed). The real-account test proposed removing a role's access to the
+# key even though the bucket policy and the key policy named it. A bucket
+# policy Allow naming a principal by its exact ARN (not "*", not an
+# account) with an action covering s3:GetObject on the objects marks the
+# pair (principal, bucket) likely intended: its derived read and the edges
+# under it are not cut, as for declared intended access; the finding names
+# the pair and the darb.yaml declaration that would confirm it (the
+# workloads whose own role the principal is). Scenario 1's inputs plus
+# aws_s3_bucket_policy.customer_pii.
+# vulnerable: the bucket policy names payments-api. api -> PII as scenario
+# 1 (729, critical), but the read is no longer cut: the fix is the route
+# into payments-api, the IRSA trust (:sub exact: revoke, trust, 7), no
+# other side, no alternative. Declaring api's access confirms it.
+TRUST_33 = f"ASSUMES {SA_API} -> {ROLE}"
+E["33_likely_intended/vulnerable"] = {
+    "derived_from": "item 9: a bucket policy names the role by its exact ARN", "findings": [
+        path_finding("DARB-PATH-001", API, PII, [f"RUNS_AS {SA_API}", f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {PII}"],
+                     729, "critical", [TRUST_33], [], defaults=IRSA_DEFAULTS,
+                     fix=[step(TRUST_33, "trust", "revoke", 7)], other_side=[], alternative_detail=[],
+                     likely_intended=[{"principal": ROLE, "resource": PII, "declare": [API]}]),
+        no_default_deny(NS_PAYMENTS), broad_grant(ROLE)]}
+# declared: the same, with api's read declared (intended_access api,
+# s3:GetObject, PII/*): the access through api's own role is not reported
+# (DESIGN.md 9.1); the declaration is verified.
+E["33_likely_intended/declared"] = {
+    "derived_from": "item 9: the likely-intended access declared", "findings": [no_default_deny(NS_PAYMENTS), broad_grant(ROLE)],
+    "absent": ABSENT_PII,
+    "intended_access": [{"principal": API, "action": "s3:GetObject", "resource": f"{PII}/*", "status": "verified"}]}
+# other_role: the bucket policy names role/auditor, not on the path: the
+# pair (payments-api, PII) is not marked; scenario 1's finding and cut.
+E["33_likely_intended/other_role"] = {"derived_from": "item 9: the bucket policy names another role",
+                                      "findings": [classic(), no_default_deny(NS_PAYMENTS), broad_grant(ROLE)]}
 
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:
