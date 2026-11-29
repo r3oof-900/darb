@@ -63,14 +63,20 @@ func CrownJewels(resources []*model.Resource, rules *Rules) []*model.Resource {
 
 func classifyOne(r *model.Resource, rules *Rules) (class, by string) {
 	if c, ok := rules.Explicit[r.ARN()]; ok {
+		if known, mapped := ClassOf(c); mapped {
+			c = known // an explicit "Restricted-PII" is pii too (item 7)
+		}
 		return c, "config:crown_jewels.explicit"
 	}
 	if !jewelKind(r.Kind()) {
 		return "", ""
 	}
 	for _, t := range r.Tags() {
-		if containsFold(rules.TagKeys, t.Key) && containsFold(rules.TagValues, t.Value) {
-			return strings.ToLower(t.Value), "tag:" + t.Key
+		if !containsFold(rules.TagKeys, t.Key) {
+			continue
+		}
+		if class, ok := tagClass(t.Value, rules.TagValues); ok {
+			return class, "tag:" + t.Key
 		}
 	}
 	for _, t := range r.Tags() {
@@ -218,4 +224,24 @@ func secretScope(secret *model.Resource) (cluster, ns string, ok bool) {
 		return "", "", false
 	}
 	return head[:j], head[j+1:], true
+}
+
+// MappedTags lists, for a note, each classification tag value that a jewel
+// took as another class ("DataClass=Restricted-PII -> pii"), sorted.
+func MappedTags(jewels []*model.Resource) []string {
+	var out []string
+	for _, r := range jewels {
+		class, by := r.Classification()
+		key, ok := strings.CutPrefix(by, "tag:")
+		if !ok {
+			continue
+		}
+		for _, t := range r.Tags() {
+			if strings.EqualFold(t.Key, key) && !strings.EqualFold(t.Value, class) {
+				out = append(out, t.Key+"="+t.Value+" -> "+class)
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }

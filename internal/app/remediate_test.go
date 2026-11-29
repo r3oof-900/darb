@@ -138,10 +138,10 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 				if r.Memory.OK || r.Patch != nil || !strings.Contains(strings.Join(r.Memory.Reasons, " "), "role/etl-reader trust policy") {
 					t.Errorf("%s: the trust to change by hand, no patch: %+v %+v", name, r.Memory, r.Patch)
 				}
-			case "29_credential_leak":
-				// Users (item 4): their policy patches and the generators for
-				// the IAM escalations of users come with item 5; the plan says
-				// what to change by hand.
+			case "29_credential_leak", "32_tag_value_classes":
+				// Users (item 4; 32 is a user's reads too): their policy patches
+				// and the generators for the IAM escalations of users come with
+				// item 5; the plan says what to change by hand.
 				if r.Accepted() || len(r.Memory.Reasons)+len(r.Files.Reasons) == 0 {
 					t.Errorf("%s: what to change by hand, no verified patch yet: %+v %+v", name, r.Memory, r.Files)
 				}

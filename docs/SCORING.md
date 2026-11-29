@@ -46,7 +46,7 @@ know. `confidence` is still reported per finding, and as the factor
 
 | Factor | Value (per-mille) | Source |
 |---|---|---|
-| **classification** — crown jewel | `secret`, `pci`, `phi` 1000; `pii` 900; `confidential` 700; default heuristic "tagged sensitive" 600; `internal` 400; `unclassified` 400 | crown-jewel marking (configurable map) |
+| **classification** — crown jewel | `secret`, `pci`, `phi` 1000; `pii` 900; `confidential` 700; default heuristic "tagged sensitive" 600; `internal` 400; `unclassified` 400; `public` 100 | crown-jewel marking (configurable map); a tag or explicit value is mapped to one of these classes first (below) |
 | **blast_radius** | `1000 + 100 × floor(log2(N))`, capped at `1500`, where `N` = number of distinct **classified** crown jewels reachable from the same entry point (`unclassified` ones are not counted; `N = 0` gives 1000) | path engine reachability |
 
 **`unclassified` (decided after v0.1.0-rc.1).** A data store that nothing
@@ -60,6 +60,47 @@ not counted in blast radius, and posture rules do not apply to it. Scenario
 24: an untagged bucket read through IRSA by a workload that is not exposed:
 400 × 810 = 324; 324 × 400 = 129, low. `crown_jewels.unclassified: ignore`
 drops these jewels and the report says so.
+
+**Values mapped to classes (item 7, after the real-account test).** A
+classification tag's value, and an explicit classification, is mapped to a
+known class by normalised containment: the value is split into lowercase
+tokens at every character that is not a letter or digit and at camelCase
+boundaries (`RestrictedPII`: `restricted`, `pii`).
+
+**Classification by containment only raises a classification, never lowers
+it** (review of #16). So the classes split in two:
+
+| Class | Matches |
+|---|---|
+| `secret` | containment: secret, secrets, credential, credentials |
+| `pci` | containment: pci, cardholder |
+| `phi` | containment: phi, hipaa |
+| `pii` | containment: pii, personal, gdpr |
+| `confidential` | containment: confidential, restricted |
+| `internal` (400, no heavier than `unclassified`) | the whole value only: `internal`, `internal only`, `internal use` |
+| `public` (100, below `unclassified`) | the whole value only: `public`, `public data` |
+
+For the heavier classes the heaviest one whose word the value holds wins. A
+word of six letters or more also matches inside a token
+(`HighlyConfidential`); a shorter one (pii, pci, phi, gdpr) only as a whole
+token, so `spiiral` is not pii. A negation before one of them does not lower
+it: `Non-PII`, `NotConfidential` and `Unrestricted` keep the class (of
+`unclassified` and the class, the heavier is kept; a store tagged about PII
+in any way is treated as holding it). `internal` and `public` never match by
+containment or a token, so no compound or negation lowers a store:
+`NonPublic`, `Not-Public` and `Public-Assets` are no class, and a value that
+is no class behaves as before (unclassified, unless listed). Only a whole
+value from the list is `public` or `internal`. `crown_jewels.tag_values` stays the list of
+values that classify: a value classifies when it, or the class it maps to, is
+listed (a listed value is mapped the same way); a listed value that maps to
+no class is a class of its own at the "tagged sensitive" weight, 600, as
+before. A note lists every value taken as another class. Why: the real
+account's `Restricted-PII` bucket was its own class (600) and scored 583,
+below the `Confidential` one at 680. Scenario 32, reports (700) reading both
+(blast 1100): `Restricted-PII` 700 × 990 = 693, high; `Confidential` 700 ×
+770 = 539, high. Its review variants (one bucket, `tag_values: [pii,
+public]`): `NonPublic`, `Not-Public`, `Public-Assets` unclassified, 280;
+`Public` public, 70; `Non-PII` pii, 630.
 
 ### 1.3 Severity bands
 

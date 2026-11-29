@@ -1817,6 +1817,89 @@ E["31_rbac_bind_escalate/bind_named"] = {
                                      undecided=["the rules of the ClusterRoles it may bind (deployer) are not modelled"]),
                  API_ALSO_31] + POSTURE_31}
 
+# 32 - tag values mapped to classes (item 7; written by hand before the
+# engine changed). The real-account test classified a Confidential bucket
+# at 680 and a Restricted-PII one at 583: the tag value was the class, and
+# "restricted-pii" is no known class, so it took the default weight (600)
+# below confidential (700). A value now maps to a known class by
+# normalised containment (SCORING.md 1.2): split into tokens (case, "-",
+# "_", camelCase); pii, pci, phi match a whole token, longer words a token
+# or a substring; the heaviest class wins ("Restricted-PII" holds pii and
+# "restricted", which maps to confidential: pii). tag_values stays the list
+# of values that classify; a listed value is mapped the same way.
+# Snapshot of account 111122223333: the IAM user reports (credential-leak,
+# 700) reads two SSE-S3 buckets with explicit inline grants (revoke,
+# identity, 3 each): example-customers (DataClass=Restricted-PII) and
+# example-orders (DataClass=Confidential). reports reaches two classified
+# jewels: blast 1000 + 100 x floor(log2 2) = 1100. Direct reads, 1 edge
+# (HOLDS_KEY is no hop): likelihood 700.
+#   customers: pii 900 x 1100 = 990; 700 x 990 = 693, high.
+#   orders: confidential 700 x 1100 = 770; 700 x 770 = 539, high.
+# Before item 7: 600 x 1100 = 660 -> 462 for the PII bucket, below the
+# Confidential one's 539. Each cut: the read (revoke, 3); the alternative,
+# reports's key (9). A note lists each value mapped to another class.
+CUSTOMERS_32 = "arn:aws:s3:::example-customers"
+ORDERS_32 = "arn:aws:s3:::example-orders"
+
+
+def direct_read_32(jewel, score, severity):
+    read = f"CAN_READ {REPORTS} -> {jewel}"
+    return path_finding("DARB-PATH-001", REPORTS, jewel, [f"HOLDS_KEY {REPORTS}", f"CAN_READ_PLAINTEXT {jewel}"], score, severity,
+                        [read], [holds_key(REPORTS)], fix=[step(read, "identity", "revoke", 3)], other_side=[],
+                        alternative_detail=[key_step(REPORTS)])
+
+
+# (Corrected after the first run: the note first also listed
+# "DataClass=Confidential -> confidential"; that value is its class, only
+# capitalised, so by the rule above it maps to no other class and is not
+# listed.)
+MAPPED_NOTE_32 = {"subject": "Tag values mapped to classes", "contains": ["DataClass=Restricted-PII -> pii"]}
+# vulnerable: darb.yaml lists the values as a real configuration would
+# (tag_values: [Restricted-PII, Confidential]).
+E["32_tag_value_classes/vulnerable"] = {
+    "derived_from": "item 7: Restricted-PII outranks Confidential",
+    "findings": [direct_read_32(CUSTOMERS_32, 693, "high"), direct_read_32(ORDERS_32, 539, "high")],
+    "notes": [MAPPED_NOTE_32]}
+# default_values: the default tag_values (pii, pci, phi, secret). Restricted-
+# PII maps to pii, which is listed: pii. Confidential maps to confidential,
+# which is not listed: orders is not classified by its tag and is an
+# unclassified data store (400), which does not count in the blast radius.
+# Blast 1000: customers 900 x 1000 = 900; 700 x 900 = 630, high; orders
+# 400 x 1000 = 400; 700 x 400 = 280, medium. Notes: the mapping of
+# Restricted-PII, and orders unclassified.
+E["32_tag_value_classes/default_values"] = {
+    "derived_from": "item 7: the default tag_values map Restricted-PII to pii",
+    "findings": [direct_read_32(CUSTOMERS_32, 630, "high"), direct_read_32(ORDERS_32, 280, "medium")],
+    "notes": [{"subject": "Tag values mapped to classes", "contains": ["DataClass=Restricted-PII -> pii"]},
+              unclassified_note(ORDERS_32)]}
+# Review of #16: containment only raises a classification, never lowers it
+# (SCORING.md 1.2). public (100) is below unclassified (400), and internal
+# (400) gives it no weight: these two match only a whole value from a short
+# explicit list (public, public data; internal, internal only, internal
+# use), never a token or a substring, so no negation or compound can lower
+# a store. The heavier classes still match by containment: a negation
+# before one (Non-PII) does not lower either; of unclassified and the class
+# itself the heavier is kept, the class. Each variant: one bucket,
+# example-data, tagged DataClass=<value>, read by reports (700, one edge,
+# revoke 3, the key the alternative); tag_values: [pii, public], so the
+# exact "Public" classifies. Blast 1000 (one classified jewel at most;
+# unclassified ones do not count).
+#   non_public (NonPublic), not_public (Not-Public), public_assets
+#   (Public-Assets): no class; not listed: unclassified, 400; 700 x 400 =
+#   280, medium; the unclassified note names the bucket.
+#   public_exact (Public): public, 100; 700 x 100 = 70, info.
+#   non_pii (Non-PII): pii, 900; 700 x 900 = 630, high; the note lists
+#   "DataClass=Non-PII -> pii".
+DATA_32 = "arn:aws:s3:::example-data"
+for name, value in (("non_public", "NonPublic"), ("not_public", "Not-Public"), ("public_assets", "Public-Assets")):
+    E[f"32_tag_value_classes/{name}"] = {"derived_from": f"review of #16: {value} never lowers a store below unclassified",
+                                         "findings": [direct_read_32(DATA_32, 280, "medium")], "notes": [unclassified_note(DATA_32)]}
+E["32_tag_value_classes/public_exact"] = {"derived_from": "review of #16: the whole value Public is public",
+                                          "findings": [direct_read_32(DATA_32, 70, "info")]}
+E["32_tag_value_classes/non_pii"] = {"derived_from": "review of #16: a negation before a heavier class does not lower it",
+                                     "findings": [direct_read_32(DATA_32, 630, "high")],
+                                     "notes": [{"subject": "Tag values mapped to classes", "contains": ["DataClass=Non-PII -> pii"]}]}
+
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:
 # a node ID is sha256("darb/v1" NUL kind NUL canonical identity); a path

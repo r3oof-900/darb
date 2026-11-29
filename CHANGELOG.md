@@ -77,6 +77,19 @@ these.
 - `DARB-POST-004` now also counts a grant to a group the service account is
   in (`system:serviceaccounts[:<ns>]`, `system:authenticated`); it counted
   only grants naming the account.
+### Classification (item 7)
+
+- **Behaviour change:** a classification tag's value (and an explicit
+  classification) is mapped to a known class by normalised containment
+  before it is used: `Restricted-PII` is `pii` (900), not a class of its
+  own at 600. `findings[].jewel_classification` holds the mapped class. A
+  value classifies when it, or the class it maps to, is in
+  `crown_jewels.tag_values`. New class `public` (100). New coverage note
+  `Tag values mapped to classes`. Containment only raises: `public` and
+  `internal` match only a whole value (`public`, `public data`; `internal`,
+  `internal only`, `internal use`), so `NonPublic` or `Public-Assets` stay
+  unclassified; a negation before a heavier class keeps it (`Non-PII` is
+  `pii`).
 
 ### Rule catalog
 
