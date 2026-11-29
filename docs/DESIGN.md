@@ -1923,7 +1923,16 @@ directories as well as flags: under each, every top-most directory holding
 Kubernetes manifest (a YAML or JSON document with `apiVersion` and `kind`) a
 `--k8s` input, and every directory with a `darb-snapshot/v1` manifest an
 `--aws-snapshot` input; hidden directories are skipped, as the readers skip
-them. With one path and no `--root`, the path is the root, so its `darb.yaml` is
+them. The manifest directories of one cluster (every `--k8s` input that
+resolves to the same cluster key, detected or named) are collected and
+normalized together, so a tree split by kind (`workloads/`,
+`service-accounts/`, `rbac/`) resolves its references across directories
+as `--k8s` on its root does (item 30, scenario 35,
+`TestSplitTreeIsOneCluster`); each directory is still an input of its own in
+the report, with its own digest. The report's `inputs` are provenance: they
+describe what was read (each path and the digest of its files), not the
+units of analysis. The analysis has one Kubernetes input per cluster, however
+many directories it was read from. With one path and no `--root`, the path is the root, so its `darb.yaml` is
 read. A path that is a file, does not exist, or holds none of these is a usage
 error naming it. Flags may follow the paths. `TestScanPathsEqualExplicitFlags`:
 `darb scan DIR` gives the report of the explicit flags byte for byte. Every
@@ -2046,7 +2055,7 @@ Users can raise it per gap kind in `darb.yaml`; the report shows the tolerance u
   policy does not change), the same report gives the same bytes. The
   report states its **scanned inputs** (each path, or live accounts and
   regions, or cluster by key, with the SHA-256 of what was read, schema
-  `inputs`), the tool and rule-catalog versions, and, with `--timestamps`,
+  `inputs`: what was read, not the units of analysis, item 30), the tool and rule-catalog versions, and, with `--timestamps`,
   when it was made (`generated_at`). `scan --fixes` runs the remediation
   of every path finding (the same plans, patches and two-level
   verification as `darb remediate`) and puts it in the report

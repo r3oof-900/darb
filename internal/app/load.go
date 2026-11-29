@@ -17,6 +17,7 @@ import (
 	"github.com/r3oof-900/darb/internal/collect/awssnapshot"
 	"github.com/r3oof-900/darb/internal/collect/k8s/live"
 	"github.com/r3oof-900/darb/internal/collect/k8s/manifests"
+	"github.com/r3oof-900/darb/internal/collect/k8sraw"
 	"github.com/r3oof-900/darb/internal/collect/terraform/hclstatic"
 	"github.com/r3oof-900/darb/internal/collect/terraform/plan"
 	"github.com/r3oof-900/darb/internal/config"
@@ -177,18 +178,37 @@ func (l *loader) kubernetes(ctx context.Context) error {
 			l.notes = append(l.notes, insecureNote(key))
 		}
 	}
+	return l.manifestDirs(ctx)
+}
+
+// manifestDirs reads the manifest directories, one cluster at a time: the
+// directories of one cluster (a tree split into workloads/, rbac/ ... that
+// `darb scan <dir>` detects as several, item 30) are normalized together,
+// so a reference from one to another resolves. Each directory is still
+// listed as an input of its own, with the digest of its files.
+func (l *loader) manifestDirs(ctx context.Context) error {
+	var keys []string
+	objs := map[string]*k8sraw.Objects{}
 	for _, d := range l.in.K8sDirs {
 		key, err := l.clusterKey(d.Cluster)
 		if err != nil {
 			return err
 		}
-		objs, err := manifests.Collect(ctx, input(l.in, d.Path), &manifests.Options{Cluster: key}, l.rec)
+		got, err := manifests.Collect(ctx, input(l.in, d.Path), &manifests.Options{Cluster: key}, l.rec)
 		if err != nil {
 			return err
 		}
-		normk8s.Normalize(objs, l.b, l.rec)
-		l.collected += len(objs.Items)
+		if objs[key] == nil {
+			keys = append(keys, key)
+			objs[key] = &k8sraw.Objects{Cluster: key}
+		}
+		objs[key].Items = append(objs[key].Items, got.Items...)
+		l.collected += len(got.Items)
 		l.recordFiles(inputK8sManifests, d.Path, key, nil)
+	}
+	for _, key := range keys {
+		objs[key].Sort()
+		normk8s.Normalize(objs[key], l.b, l.rec)
 	}
 	return nil
 }
