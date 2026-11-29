@@ -1,0 +1,121 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"slices"
+	"testing"
+
+	"pgregory.net/rapid"
+
+	"github.com/r3oof-900/darb/internal/model"
+	"github.com/r3oof-900/darb/internal/rules"
+)
+
+// The pruning of dominated escalations (access/dominated.go, item 25)
+// must change no result: on every golden and on random changes to them,
+// the analysis with and without it has the same findings, fingerprints,
+// scores, statuses, paths, worst cases, cuts and costs. Any difference is
+// a bug. The paths found and the truncation may differ: fewer edges list
+// fewer paths.
+
+type outcome struct {
+	Rule, Severity, Status, Confidence        string
+	Score                                     int
+	Path, WorstCase, Chokepoints, Alternative []string
+	CutCost                                   int64
+	NoFix                                     bool
+	Fix, OtherSide, AlternativeDetail         []rules.FixStep
+	Uncuttable                                []rules.UncuttableEdge
+}
+
+func outcomes(a *Analysis) map[string]outcome {
+	out := map[string]outcome{}
+	for i := range a.Findings {
+		f := &a.Findings[i]
+		out[f.Fingerprint] = outcome{
+			Rule: f.Rule, Severity: f.Factors.Severity, Status: f.Status, Confidence: f.Confidence, Score: f.Factors.Score,
+			Path: f.Path, WorstCase: f.WorstCasePath, Chokepoints: f.Chokepoints, Alternative: f.Alternative,
+			CutCost: f.CutCost, NoFix: f.NoFix, Fix: f.Fix, OtherSide: f.OtherSideFix, AlternativeDetail: f.AlternativeDetail,
+			Uncuttable: f.Uncuttable,
+		}
+	}
+	return out
+}
+
+// samePruned: the analysis with and without the pruning agree.
+func samePruned(t interface {
+	Fatalf(string, ...any)
+	Fatal(...any)
+}, name string, lv loadedVariant, edit func(*Loaded),
+) {
+	pruned := analyzed(t, lv, edit, nil)
+	kept := analyzed(t, lv, func(l *Loaded) {
+		if edit != nil {
+			edit(l)
+		}
+		l.keepDominated = true
+	}, nil)
+	a, b := outcomes(pruned), outcomes(kept)
+	if len(a) != len(b) {
+		t.Fatalf("%s: %d findings pruned, %d kept", name, len(a), len(b))
+	}
+	for fp := range b {
+		x := b[fp]
+		y, ok := a[fp]
+		if !ok {
+			t.Fatalf("%s: finding %s %v is lost by the pruning", name, x.Rule, x.Path)
+		}
+		wx, _ := json.Marshal(x)
+		wy, _ := json.Marshal(y)
+		if !bytes.Equal(wx, wy) {
+			t.Fatalf("%s: the pruning changes a finding:\nkept   %s\npruned %s", name, wx, wy)
+		}
+	}
+}
+
+func TestPruningChangesNoGolden(t *testing.T) {
+	variants := propertyVariants(t)
+	loaded := loadVariants(t, variants)
+	for _, v := range variants {
+		samePruned(t, v, loaded[v], nil)
+	}
+}
+
+// adminPolicy: Allow "*" on "*", unconditional: its holder is a real admin.
+func adminPolicy(t interface{ Fatal(...any) }, id string) *model.PolicyDocument {
+	d, err := model.NewPolicyDocument(&model.PolicyInput{ID: id, Kind: model.PolicyIdentity, Statements: []*model.StatementInput{
+		{Effect: model.EffectAllow, Action: []string{"*"}, Resource: []string{"*"}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// Random changes: one or two principals of a golden become real admins.
+func TestPruningChangesNoRandomCase(t *testing.T) {
+	variants := slices.DeleteFunc(propertyVariants(t), func(v string) bool { return v == "34_shortest_paths/vulnerable" })
+	loaded := loadVariants(t, variants)
+	rapid.Check(t, func(rt *rapid.T) {
+		v := rapid.SampledFrom(variants).Draw(rt, "scenario")
+		lv := loaded[v]
+		var who []*model.Principal
+		for _, p := range lv.l.Inventory.Principals {
+			if p.Kind() == model.KindIAMRole || p.Kind() == model.KindIAMUser {
+				who = append(who, p)
+			}
+		}
+		if len(who) == 0 {
+			rt.Skip("no role or user")
+		}
+		admins := rapid.SliceOfNDistinct(rapid.SampledFrom(who), 1, min(2, len(who)), func(p *model.Principal) model.ID { return p.ID() }).Draw(rt, "admins")
+		samePruned(rt, v, lv, func(l *Loaded) {
+			pols := slices.Clone(l.Inventory.Policies)
+			for i, p := range admins {
+				pols = append(pols, &model.AttachedPolicy{Target: p.ID(), Doc: adminPolicy(rt, "darb-test-admin-"+string(rune('a'+i)))})
+			}
+			l.Inventory.Policies = pols
+		})
+	})
+}

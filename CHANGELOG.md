@@ -126,6 +126,13 @@ these.
   account is cut by changing both (one side of two parts, their sum, two
   steps); it was uncuttable.
 
+### Performance (item 25)
+
+- Dominated escalations are no longer built: 10 administrators x 500 roles
+  went from 57 s and 796 205 graph edges to 1.4 s and 32 505 edges. No
+  finding, score, status, path or cut changes (checked on every golden and
+  on 1000 random cases). The `graph` edge counts in reports are lower.
+
 ### Rule catalog
 
 - 2.2.0: `DARB-POST-009` (the root user has an active access key,

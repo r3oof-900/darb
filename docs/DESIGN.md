@@ -1299,7 +1299,39 @@ also break). One left would be a darb bug: the finding carries
 `cut_incomplete` and the console and SARIF say not to trust its fix; every
 golden test asserts it never happens. Scenario 34 (a direct read beside more
 than 100 escalation paths; an escalated subject reading a token in 3 edges
-past longer controller chains) fails on the old walk. A rapid property compares Dinic
+past longer controller chains) fails on the old walk.
+
+**Dominated escalations are not built (item 25, measured after item 32).**
+With 10 administrators and 500 roles the graph had 796 205 edges and the
+analysis took 57 s: each role's "any permission" node (an administrator can
+rewrite every role) reached every other role. A node whose identity allows
+everything in its account and that nothing after it can be cut from (SCORING.md
+§4.2: a synthetic "any permission" node, the account root), with no permissions
+boundary, gains nothing from a same-account role or user that nothing singles
+out, so no `CAN_ESCALATE` or `ASSUMES` is built from it to such a principal:
+every path through it is dominated by the one that stays on the node, and the
+cut, always before the node, covers both. A principal is singled out when any
+policy of the input names it (a Principal element or a condition value: a key
+policy naming the role without delegating to the account, a `Deny NotPrincipal`,
+a cross-account grant, a KMS grant), when a Kubernetes mapping or a Pod Identity
+association names it, or when any condition tests a tag (then nothing is pruned).
+A real administrator (Allow `*` on `*`) does **not** qualify: a cut after it, a
+Deny scoped to one of its edges, would leave its route through the pruned
+principal; the equivalence test (`TestPruningChangesNoRandomCase`, 1000 random
+cases) found exactly that. SCPs and RCPs are not collected (no Organizations
+input): the pruning assumes no SCP exception singles a principal out (a
+break-glass role excepted by `aws:PrincipalArn`); when they are collected as
+policies of the input, such a condition names the principal and it is kept. An
+SCP the input does not show is covered by the status `confirmed_unless_denied`.
+Three prefilters skip evaluations that can only deny (no Allow statement can
+match the action; an assume whose trust names only accounts needs the source's
+own `sts:AssumeRole`; `iam:PassRole` on no statement), each role's service trust
+is evaluated once, the documented-keys table is built once, and a request context
+(read-only) is built once per principal, action and region. 10 x 500: 32 505
+edges, 1.4 s; 20 x 1000: 5.1 s. `TestPerformanceAdminsRoles` (CI, without
+`-race`) bounds the edges at 50 000 and the time at 4 s; `TestPruningChangesNoGolden`
+and `TestPruningChangesNoRandomCase` check that the pruning changes no finding,
+fingerprint, score, status, path, worst case, cut or cost. A rapid property compares Dinic
 with brute force on random graphs of up to 8 nodes.
 
 **Capacities (third and fourth Phase 4 reviews).** An edge's capacity is the

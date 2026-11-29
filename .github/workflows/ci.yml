@@ -49,6 +49,12 @@ jobs:
         # internal/app runs every scenario through many checks: under -race it
         # took up to 598s on the runners, against the default 10m timeout.
         run: go test -race -timeout 20m -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+      - name: Performance (10 admins x 500 roles, without -race)
+        # Item 25: dominated escalations exploded to 796 205 edges and 57 s;
+        # the test bounds the edges (exact) and the time (room for runners).
+        env:
+          DARB_PERF: "1"
+        run: go test -count=1 -run TestPerformanceAdminsRoles ./internal/app/
       - name: Fixtures unchanged by tests
         run: git diff --exit-code -- tests/fixtures
       - name: Working tree clean (generated files, go.mod/go.sum)

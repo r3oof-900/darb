@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/r3oof-900/darb/internal/arn"
 	"github.com/r3oof-900/darb/internal/eval"
 	"github.com/r3oof-900/darb/internal/eval/condition"
 	"github.com/r3oof-900/darb/internal/eval/match"
@@ -24,6 +25,9 @@ type Options struct {
 	// Now is the scan time, the value of aws:CurrentTime and aws:EpochTime;
 	// zero leaves them unknown (DESIGN.md §6.2).
 	Now time.Time
+	// KeepDominated builds the escalations dominated.go prunes; for the
+	// equivalence test only (pruning must change no result).
+	KeepDominated bool
 }
 
 // Note is a coverage note about something the graph could not analyse.
@@ -75,7 +79,16 @@ type builder struct {
 	// with its synthetic subject; they join inv.RBAC in rbacGrants.
 	escalated map[*model.RBACGrant]model.ID
 	extraRBAC []*model.RBACGrant
-	notes     []Note
+	// plain: principals nothing names, which an unrestricted node gains
+	// nothing from escalating to (dominated.go); nil: no pruning.
+	plain map[string]bool
+	// trusted: each role's trust for each compute service (passRole).
+	trusted map[string]serviceTrusted
+	// may, accountsOnly: the prefilters' caches (dominated.go).
+	may          map[string]bool
+	accountsOnly map[*model.PolicyDocument]bool
+	contexts     map[string]*condition.Context
+	notes        []Note
 }
 
 // Build derives the access graph from the inventory (DESIGN.md §7.2): each
@@ -91,9 +104,13 @@ func Build(inv *model.Inventory, opts *Options) *Result {
 		resources: map[string]*model.Resource{}, clusters: map[string]*model.Cluster{},
 		accounts: map[string][]*model.ServiceAccount{}, workloads: map[string][]*model.Workload{},
 		minters: map[model.ID]bool{}, selfMinters: map[model.ID]eval.Verdict{}, rewritten: map[model.ID]*model.Principal{},
-		escalated: map[*model.RBACGrant]model.ID{},
+		escalated: map[*model.RBACGrant]model.ID{}, trusted: map[string]serviceTrusted{},
+		may: map[string]bool{}, accountsOnly: map[*model.PolicyDocument]bool{}, contexts: map[string]*condition.Context{},
 	}
 	b.index()
+	if !opts.KeepDominated {
+		b.plain = plainPrincipals(inv)
+	}
 	b.accessKeys()
 	b.rbacEscalations()
 	b.kubernetes()
@@ -278,6 +295,33 @@ func unrestricted(k model.NodeKind) bool {
 // request whose extra keys name kms:ViaService is the service's forward
 // access session.
 func (b *builder) context(role *model.Principal, action, resource string, present map[string][]string) *condition.Context {
+	// A context is read-only once built, and with no keys of the caller's
+	// it depends on the resource only through its region (the documented
+	// keys, eval.DocumentedKeys): one per principal, action and region
+	// (item 25; contexts were most of the allocations).
+	key := ""
+	if len(present) == 0 {
+		who := "anonymous"
+		if role != nil {
+			who = string(role.ID())
+		}
+		region := ""
+		if a, err := arn.Parse(resource); err == nil {
+			region = a.Region
+		}
+		key = who + "|" + action + "|" + region
+		if c, ok := b.contexts[key]; ok {
+			return c
+		}
+	}
+	c := b.newContext(role, action, resource, present)
+	if key != "" {
+		b.contexts[key] = c
+	}
+	return c
+}
+
+func (b *builder) newContext(role *model.Principal, action, resource string, present map[string][]string) *condition.Context {
 	facts := &eval.RequestFacts{Credential: b.credential(role), Action: action, Resource: resource, Now: b.opts.Now}
 	if via := present["kms:ViaService"]; len(via) == 1 {
 		service, _, _ := strings.Cut(via[0], ".")

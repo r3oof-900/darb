@@ -81,6 +81,9 @@ type Loaded struct {
 	Inputs []schema.ScannedInput
 	// Now: the scan time (Inputs.Now).
 	Now time.Time
+	// keepDominated: build the escalations access prunes (the equivalence
+	// test only).
+	keepDominated bool
 }
 
 // Load collects every input and normalizes it into one inventory.

@@ -29,7 +29,7 @@ func (b *builder) identities() {
 		queue = queue[1:]
 		for _, dst := range b.roles {
 			trust, ok := b.trusts[dst.ID()]
-			if !ok {
+			if !ok || b.dominatedEscalation(src, dst) {
 				continue
 			}
 			act := eval.Allow // a role acts as itself
@@ -49,11 +49,14 @@ func (b *builder) identities() {
 }
 
 func (b *builder) chain(src, dst *model.Principal, trust *model.PolicyDocument) eval.Verdict {
+	set := b.identitySet(src, []*model.PolicyDocument{trust}, true)
+	if !b.identityMay(src, "sts:AssumeRole") && !b.trustNames(trust, src.Identity()) {
+		return eval.ImplicitDeny // the trust only delegates to the account, and src may not assume: no grant (item 25)
+	}
 	req := &eval.Request{
 		Principal: b.session(src), Action: "sts:AssumeRole", Resource: dst.Identity(),
 		ResourceAccount: dst.Account(), Context: b.context(src, "sts:AssumeRole", dst.Identity(), nil),
 	}
-	set := b.identitySet(src, []*model.PolicyDocument{trust}, true)
 	d := eval.Evaluate(req, set)
 	if grants(d.Verdict) {
 		rewrite := b.rewriter(src, dst.Identity(), dst.Account(), nil, false, "iam:UpdateAssumeRolePolicy")
@@ -67,7 +70,11 @@ func (b *builder) chain(src, dst *model.Principal, trust *model.PolicyDocument) 
 
 // ask evaluates one action of src's session on a resource of src's account.
 func (b *builder) ask(src *model.Principal, action, resource string, present map[string][]string) eval.Decision {
-	return eval.Evaluate(b.request(src, action, resource, present), b.identitySet(src, nil, false))
+	set := b.identitySet(src, nil, false)
+	if !b.identityMay(src, action) {
+		return eval.Decision{Verdict: eval.ImplicitDeny}
+	}
+	return eval.Evaluate(b.request(src, action, resource, present), set)
 }
 
 func (b *builder) request(src *model.Principal, action, resource string, present map[string][]string) *eval.Request {
@@ -215,14 +222,12 @@ func passRoleServices() map[string]computeService {
 // medium confidence: creating alone runs nothing until something does
 // (DESIGN.md §13.2, scenario 7).
 func (b *builder) passRole(src, dst *model.Principal, trust *model.PolicyDocument) {
+	if !b.identityMay(src, "iam:PassRole") {
+		return // no statement of src can allow iam:PassRole: no service runs as dst for it (item 25)
+	}
 	for _, name := range slices.Sorted(maps.Keys(passRoleServices())) {
 		svc := passRoleServices()[name]
-		service := &eval.Request{
-			Principal: match.RequestPrincipal{Kind: match.KindService, ARN: svc.principal}, Action: "sts:AssumeRole",
-			Resource: dst.Identity(), ResourceAccount: dst.Account(),
-			Context: condition.NewContext(&condition.Input{Default: condition.StateUnknown}),
-		}
-		trusted := eval.Evaluate(service, TrustPolicySet(trust))
+		service, trusted := b.serviceTrust(dst, trust, name, svc.principal)
 		if !grants(trusted.Verdict) {
 			continue
 		}
@@ -286,4 +291,27 @@ func either(a, b eval.Verdict) eval.Verdict {
 		return eval.Deny
 	}
 	return eval.ImplicitDeny
+}
+
+// serviceTrust: whether dst's trust lets the compute service assume it;
+// it depends on dst alone, so it is evaluated once per role and service.
+func (b *builder) serviceTrust(dst *model.Principal, trust *model.PolicyDocument, name, principal string) (*eval.Request, eval.Decision) {
+	key := string(dst.ID()) + "|" + name
+	if t, ok := b.trusted[key]; ok {
+		return t.req, t.d
+	}
+	service := &eval.Request{
+		Principal: match.RequestPrincipal{Kind: match.KindService, ARN: principal}, Action: "sts:AssumeRole",
+		Resource: dst.Identity(), ResourceAccount: dst.Account(),
+		Context: condition.NewContext(&condition.Input{Default: condition.StateUnknown}),
+	}
+	d := eval.Evaluate(service, TrustPolicySet(trust))
+	b.trusted[key] = serviceTrusted{service, d}
+	return service, d
+}
+
+// serviceTrusted is a cached service trust check.
+type serviceTrusted struct {
+	req *eval.Request
+	d   eval.Decision
 }
