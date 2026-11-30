@@ -2130,7 +2130,14 @@ E["34_shortest_paths/vulnerable"] = {
     # (Corrected after the first run: the gap's contains first named the
     # entry too, but the entry and jewel are the gap's address; the detail
     # holds the caps and how to raise them, which the check reads.)
-    "gaps": [{"kind": "paths-truncated", "contains": ["stopped at 100 paths or 10 edges", "paths.max_per_pair"]}]}
+    # Item 36 (approved): a truncated listing hides no finding (the pairs
+    # come from reachability, the cut covers the whole graph and is
+    # verified, the shortest path is listed), so it is a note on the pair,
+    # not a gap: no tolerance, no exit 3. The finding itself lists one
+    # path (the 100 cut off are dominated escalations it does not show):
+    # it is not marked truncated (checked by TestTruncationIsPerFinding).
+    "notes": [{"subject": f"{CI}#access-keys -> {PII}", "contains": ["stopped at 100 paths or 10 edges", "paths.max_per_pair", "no finding is hidden"]}],
+    "gaps_absent": ["stopped at 100 paths"]}
 # k8s_escalate: the cluster of scenario 30's kube-system (scanner bound to
 # cluster-admin, its legacy token Secret classified secret) with ci/runner
 # (400, token mounted by default) whose ClusterRole role-editor allows
@@ -2157,7 +2164,9 @@ E["34_shortest_paths/k8s_escalate"] = {
                              fix=[step(MOUNT_30, "workload", "revoke", 5)], other_side=[],
                              alternative_detail=[step(ESCALATE_34, "rbac", "revoke", 5)])),
         posture("DARB-POST-004", RUNNER, 350, "medium", [AUTOMOUNT_DEFAULT]), no_default_deny(NS_CI)],
-    "gaps": [{"kind": "paths-truncated", "contains": ["stopped at 100 paths or 10 edges", "paths.max_per_pair"]}]}
+    # Item 36: a note on the pair, not a gap (as vulnerable).
+    "notes": [{"subject": f"{RUNNER} -> {TOKEN_30}", "contains": ["stopped at 100 paths or 10 edges", "paths.max_per_pair", "no finding is hidden"]}],
+    "gaps_absent": ["stopped at 100 paths"]}
 
 # 35 - item 30: scenario 8's manifests split by kind into k8s/workloads/,
 # k8s/service-accounts/ and k8s/rbac/, read as `darb scan <dir>` reads

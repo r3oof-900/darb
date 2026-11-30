@@ -66,14 +66,18 @@
       "fingerprint": "7a6bcca787271fb6273ec9e6e4eb266f97228a1c84984c359fc9e37cfd8294e3"
     }
   ],
-  "gaps": [
+  "notes": [
     {
-      "kind": "paths-truncated",
+      "subject": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner -> k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/scanner-admin-token",
       "contains": [
         "stopped at 100 paths or 10 edges",
-        "paths.max_per_pair"
+        "paths.max_per_pair",
+        "no finding is hidden"
       ]
     }
+  ],
+  "gaps_absent": [
+    "stopped at 100 paths"
   ],
   "absent": [],
   "intended_access": [],
