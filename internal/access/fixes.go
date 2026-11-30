@@ -238,7 +238,7 @@ func awsManaged(id string) bool {
 // resolution names what decides an UNKNOWN grant (SCORING.md §4.1).
 func resolution(gd *eval.GrantDetail) graph.Resolution {
 	id := gd.Doc.ID()
-	r := graph.Resolution{Policy: id, Command: "--plan"}
+	r := graph.Resolution{Policy: id, Command: "decide the unknown the finding's undecided names"}
 	switch {
 	case awsManaged(id):
 		r.Command = "tools/refresh-managed-policies"
@@ -257,11 +257,19 @@ func resolution(gd *eval.GrantDetail) graph.Resolution {
 }
 
 // resolveCommand: a Terraform variable is set with -var-file; another value
-// not known statically needs a plan; a context key is assumed in darb.yaml.
+// not known statically needs a plan; a placeholder darb creates, or a
+// user's key state, is decided by what it names, never a plan (item 29);
+// a context key is assumed in darb.yaml.
 func resolveCommand(u *eval.Unresolved) (string, bool) {
+	if u.Element == "Credentials" {
+		return model.CredentialReportStep, true
+	}
 	if ids := model.UnresolvedIDs(u.Reason); len(ids) > 0 {
 		if name, ok := strings.CutPrefix(ids[0], "var."); ok {
 			return "-var-file (" + name + ")", true
+		}
+		if decide, ok := model.DarbUnknown(ids[0]); ok {
+			return decide, true
 		}
 		return "--plan", true
 	}

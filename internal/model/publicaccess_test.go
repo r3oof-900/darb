@@ -27,3 +27,16 @@ func TestIgnorePublicAndOff(t *testing.T) {
 		}
 	}
 }
+
+// Item 29: darb's own placeholders say what decides them; an input value's
+// placeholder is not one of them.
+func TestDarbUnknown(t *testing.T) {
+	for _, id := range []string{"object-key", "region", "name", "bucket-region", "oidc_issuer_of_cluster_x"} {
+		if d, ok := DarbUnknown(id); !ok || d == "" {
+			t.Errorf("%s: %q %t", id, d, ok)
+		}
+	}
+	if _, ok := DarbUnknown("var.bucket"); ok {
+		t.Error("a Terraform variable is an input value")
+	}
+}

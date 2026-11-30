@@ -52,7 +52,13 @@ func (g *Graph) Undecided(path []EdgeID) []string {
 // missingOf says what decides one undecided element: a context key to
 // assume, or a value a plan would resolve.
 func missingOf(u *Unknown) string {
+	if u.Element == "Credentials" { // a user's key state: from the account, never Terraform (item 29)
+		return fmt.Sprintf("%s of %s is not in the input (%s): %s", u.Key, u.Policy, u.Reason, model.CredentialReportStep)
+	}
 	if ids := model.UnresolvedIDs(u.Reason); len(ids) > 0 {
+		if decide, ok := model.DarbUnknown(ids[0]); ok { // no input value: no plan resolves it (item 29)
+			return strings.TrimSpace(u.Element+" "+u.Key) + " of " + u.Policy + ": " + decide
+		}
 		// The value, not the context, is unknown: a Terraform value that is
 		// not known statically (SCORING.md 4.1, resolve steps).
 		how := "scan a Terraform plan (--plan)"
@@ -82,8 +88,9 @@ func missingOf(u *Unknown) string {
 		return fmt.Sprintf("the AWS managed policy %s is not in the managed policy snapshot, so what it grants is unknown: "+
 			"managed policy snapshot is incomplete: run tools/refresh-managed-policies", name)
 	}
-	return fmt.Sprintf("decide %s %s of %s: %s; a Terraform plan (--plan) resolves values that are not known statically",
-		u.Element, u.Key, u.Policy, u.Reason)
+	// No input value is named (those are placeholders, above): a Terraform
+	// plan would not decide it, so none is suggested (item 29).
+	return fmt.Sprintf("decide %s %s of %s: %s", u.Element, u.Key, u.Policy, u.Reason)
 }
 
 // awsManagedPolicy returns the name of an AWS managed policy ARN

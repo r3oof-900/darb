@@ -1,6 +1,8 @@
 package eval
 
 import (
+	"slices"
+
 	"github.com/r3oof-900/darb/internal/eval/condition"
 	"github.com/r3oof-900/darb/internal/eval/match"
 	"github.com/r3oof-900/darb/internal/model"
@@ -94,6 +96,11 @@ func resourceApplies(s *model.Statement, resource string, x expander) condition.
 		v = v.Not()
 	}
 	if v == model.Unknown {
+		if model.ContainsUnresolved(resource) && !slices.ContainsFunc(patterns, model.ContainsUnresolved) {
+			// The request names a resource darb does not know (an object
+			// key): the statement names part of it (item 29).
+			return condition.Result{Value: v, Reason: "the requested resource " + resource + " is not known, and the statement names only part of it"}
+		}
 		return condition.Result{Value: v, Reason: "Resource contains an unresolved policy variable"}
 	}
 	return condition.Result{Value: v}

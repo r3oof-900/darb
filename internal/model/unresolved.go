@@ -81,3 +81,25 @@ func AnyUnresolved(ss []string) bool {
 	}
 	return false
 }
+
+// DarbUnknown explains a placeholder darb itself creates (item 29): it
+// stands for no value of the input, so no Terraform plan resolves it.
+// decide says what does; ok is false for a placeholder of an input value
+// (a Terraform variable or a value known only after apply).
+func DarbUnknown(id string) (decide string, ok bool) {
+	switch {
+	case id == "object-key":
+		return "the policy grants only some object keys of the bucket (a prefix or a pattern): decide whether those objects hold the data", true
+	case id == "region" || id == "name":
+		return "the attacker chooses the name and region of the compute it creates: decide whether the policy's resource pattern can match one", true
+	case id == "bucket-region":
+		return "the bucket's region is not in the input: state it in Terraform, or scan a snapshot of its account (s3:GetBucketLocation)", true
+	case strings.HasPrefix(id, "oidc_issuer_of_cluster_"):
+		return "the cluster's OIDC issuer is not in the input: set clusters[].oidc_issuer in darb.yaml", true
+	}
+	return "", false
+}
+
+// CredentialReportStep says how to learn a user's key state (item 29): it
+// comes from the account, never from Terraform.
+const CredentialReportStep = "collect the account's credential report (iam:GenerateCredentialReport and iam:GetCredentialReport; SecurityAudit grants both) and rescan"
