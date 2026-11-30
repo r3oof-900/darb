@@ -25,9 +25,10 @@ type rewriteGrant struct {
 }
 
 // rewriteResources: for each role and user that can rewrite, in its own
-// account, a crown-jewel bucket's policy (s3:PutBucketPolicy) or the key
-// policy of the key protecting one (kms:PutKeyPolicy, or kms:CreateGrant
-// to itself), the synthetic
+// account, a crown-jewel bucket's policy (s3:PutBucketPolicy), a secret's
+// or a parameter's resource policy (secretsmanager:PutResourcePolicy,
+// ssm:PutResourcePolicy; item 41), or the key policy of the key protecting
+// one (kms:PutKeyPolicy, or kms:CreateGrant to itself), the synthetic
 // principal "with those resource policies granting it", reached by
 // CAN_ESCALATE[rewrite-resource-policy]. That edge is structural (no
 // single change breaks it); the cut is on the edges out of the synthetic
@@ -64,6 +65,13 @@ func (b *builder) rewritable(p *model.Principal) map[string]*rewriteGrant {
 	for _, j := range b.opts.Jewels {
 		if j.Kind() == model.KindS3Bucket && j.Account() == p.Account() {
 			if g := b.rewriteBucket(p, j); g != nil {
+				grants[j.ARN()] = g
+			}
+		}
+		if how := readers()[j.Kind()]; how != nil && j.Account() == p.Account() {
+			// A secret's or a parameter's resource policy (item 41).
+			if g := b.rewriteVia(p, j.ARN(), j.Account(), b.policies[j.ID()], false, how.label,
+				resourceGrant(p, how.actions[0], j.ARN()), putRequest{action: how.rewrite}); g != nil {
 				grants[j.ARN()] = g
 			}
 		}

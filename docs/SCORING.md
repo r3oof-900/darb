@@ -414,8 +414,11 @@ side it can rewrite does not count either; the cut moves before it:
 - a **"role with any permission"** — a principal that can rewrite its own
   policies (DESIGN.md §7.4) — has no identity side on any of its edges;
 - a principal that can **rewrite the target's resource policy** in its own
-  account — `s3:PutBucketPolicy` on the bucket, `kms:PutKeyPolicy` or
-  `kms:CreateGrant` on the key — has that rewrite as an edge of the graph,
+  account — `s3:PutBucketPolicy` on the bucket, `secretsmanager:PutResourcePolicy`
+  on a secret, `ssm:PutResourcePolicy` on a parameter (item 41; the
+  parameter's resource policies are read with `ssm:GetResourcePolicies`),
+  `kms:PutKeyPolicy` or `kms:CreateGrant` on the key — has that rewrite as an
+  edge of the graph,
   **whether or not it already has the access** (item 40):
   `CAN_ESCALATE[rewrite-resource-policy]` to the principal "with those
   resource policies granting it", whose edges are cut where each Put* is
@@ -433,13 +436,16 @@ side it can rewrite does not count either; the cut moves before it:
   grants: the cut prices it once, at its dearest, and the network shares it;
   a change the search makes before and after an escalation (a principal and
   its synthetic twin) is reused rather than paid twice.
-- a principal that can rewrite another resource policy (`iam:UpdateAssumeRolePolicy`
-  on a role, a secret's resource policy), or one across accounts, loses that
-  resource (or trust) side (an UNKNOWN rewrite counts: the side cannot be
-  relied on); in the resource's own account its identity side too, but only
-  if it could still write the grant back after the identity fix: a known
-  ALLOW of the rewrite that the fix leaves in place. Across accounts its
-  identity grant is still required, so that side still counts.
+- a role's **trust policy** (`iam:UpdateAssumeRolePolicy`) is already its
+  own edge, `CAN_ESCALATE[iam:update-trust]`, built beside every `ASSUMES`
+  whether or not the assume is granted (same account only), so its cut is
+  that edge's; the `ASSUMES` it rewrites keeps the guard below.
+- **across accounts** no principal rewrites another account's resource
+  policy (only its owner's principals may: `PutBucketPolicy`,
+  `PutKeyPolicy`, `PutResourcePolicy` are the owner's calls), so no rewrite
+  edge is built there; a resource side such a principal could still rewrite
+  (an UNKNOWN rewrite counts: the side cannot be relied on) is not counted,
+  and its identity grant, still required across accounts, still counts.
 
 The ability to grant oneself access again is not a fixed property of a role:
 it is itself permissions, which the graph holds as `CAN_ESCALATE` edges to the

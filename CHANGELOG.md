@@ -163,10 +163,13 @@ severities, statuses and exit codes move:
   objects (item 17).
 
 #### Remediation
-- **Cuts change (item 40).** A principal that may rewrite a jewel's bucket
-  policy or key policy (`s3:PutBucketPolicy`, `kms:PutKeyPolicy`,
-  `kms:CreateGrant`) gets that rewrite as an edge even when it already has
-  the access, and the cut must break it too. Before, a fix of only the
+- **Cuts change (items 40, 41).** A principal that may rewrite a jewel's
+  bucket policy, secret or parameter resource policy, or key policy
+  (`s3:PutBucketPolicy`, `secretsmanager:PutResourcePolicy`,
+  `ssm:PutResourcePolicy`, `kms:PutKeyPolicy`, `kms:CreateGrant`) gets that
+  rewrite as an edge even when it already has the access, and the cut must
+  break it too. A secret or parameter it may rewrite but not read was no
+  path at all; it is now a `DARB-PATH-002` through the rewrite. Before, a fix of only the
   direct access could be offered while the principal could write the grant
   back (with an unknown condition on the Put*), and a user with a leaked
   key and such rights had only its key as a cut and no alternative (the

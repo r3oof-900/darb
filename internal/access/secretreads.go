@@ -83,7 +83,7 @@ func parameterPaths(j *model.Resource) []string {
 // role to the secret or parameter j.
 func (b *builder) readSecret(role *model.Principal, j *model.Resource, how *secretRead) {
 	principal := b.session(role)
-	set := b.identitySet(role, b.policies[j.ID()], false)
+	set := b.identitySet(role, b.resourceDocs(role, j.ID(), j.ARN()), false)
 	var best *eval.Request
 	read := eval.Decision{Verdict: eval.ImplicitDeny}
 	for _, target := range how.targets(j) {
@@ -100,10 +100,13 @@ func (b *builder) readSecret(role *model.Principal, j *model.Resource, how *secr
 	if !grants(read.Verdict) {
 		return
 	}
-	rewrite := b.rewriter(role, j.ARN(), j.Account(), b.policies[j.ID()], false, how.rewrite)
+	rewrite := b.guard(role, j.Account(), b.rewriter(role, j.ARN(), j.Account(), b.policies[j.ID()], false, how.rewrite))
 	readEdge := b.edge(role.ID(), j.ID(), graph.CanRead, "", &read, func(e *graph.Edge) {
 		e.Fixes = nonNil(b.policyFixes(graph.CanRead, best, set, role, j.ARN(), how.label,
 			&grantTarget{action: best.Action, resource: best.Resource, principal: identityOf(role)}, rewrite))
+		if fx, ok := b.rewriteFixes(role, j.ARN()); ok {
+			e.Fixes = fx // the rewritten principal reads through the policy it wrote (item 41)
+		}
 	})
 	verdict, under := read.Verdict, []graph.EdgeID{readEdge}
 	if enc := j.Encryption(); enc.Type == "aws:kms" {
@@ -144,17 +147,20 @@ func (b *builder) decryptSecret(role *model.Principal, j *model.Resource, how *s
 	present["kms:ViaService"] = []string{how.service + "." + j.Region() + ".amazonaws.com"}
 	present["kms:CallerAccount"] = []string{role.Account()}
 	req := &eval.Request{Principal: b.session(role), Action: "kms:Decrypt", Resource: key.ARN(), ResourceAccount: key.Account(), Context: b.context(role, "kms:Decrypt", key.ARN(), present)}
-	set := b.identitySet(role, b.policies[key.ID()], true)
+	set := b.identitySet(role, b.resourceDocs(role, key.ID(), key.ARN()), true)
 	d := eval.Evaluate(req, set)
 	if !grants(d.Verdict) {
 		return d.Verdict, 0, false
 	}
 	b.g.Node(key.ID(), key.Kind(), key.ARN())
-	rewrite := b.rewriter(role, key.ARN(), key.Account(), b.policies[key.ID()], true, "kms:PutKeyPolicy", "kms:CreateGrant")
+	rewrite := b.guard(role, key.Account(), b.rewriter(role, key.ARN(), key.Account(), b.policies[key.ID()], true, "kms:PutKeyPolicy", "kms:CreateGrant"))
 	e := b.edge(role.ID(), key.ID(), graph.CanDecrypt, "", &d, func(e *graph.Edge) {
 		e.For = b.node(j.ID())
 		e.Fixes = nonNil(b.policyFixes(graph.CanDecrypt, req, set, role, key.ARN(), "key policy",
 			&grantTarget{action: "kms:Decrypt", principal: identityOf(role), context: j.ARN()}, rewrite))
+		if fx, ok := b.rewriteFixes(role, key.ARN()); ok {
+			e.Fixes = fx
+		}
 	})
 	return d.Verdict, e, true
 }
