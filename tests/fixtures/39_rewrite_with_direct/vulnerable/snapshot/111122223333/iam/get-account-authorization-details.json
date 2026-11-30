@@ -1,0 +1,130 @@
+{
+ "UserDetailList": [
+  {
+   "Path": "/",
+   "UserName": "ci",
+   "UserId": "AIDACIXXXXXXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/ci",
+   "UserPolicyList": [],
+   "GroupList": [],
+   "AttachedManagedPolicies": [
+    {
+     "PolicyName": "ci-tools",
+     "PolicyArn": "arn:aws:iam::111122223333:policy/ci-tools"
+    }
+   ],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "UserName": "admin1",
+   "UserId": "AIDAADMIN1XXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/admin1",
+   "UserPolicyList": [],
+   "GroupList": [],
+   "AttachedManagedPolicies": [
+    {
+     "PolicyName": "AdministratorAccess",
+     "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
+    }
+   ],
+   "Tags": []
+  },
+  {
+   "Path": "/",
+   "UserName": "admin2",
+   "UserId": "AIDAADMIN2XXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/admin2",
+   "UserPolicyList": [],
+   "GroupList": [],
+   "AttachedManagedPolicies": [
+    {
+     "PolicyName": "AdministratorAccess",
+     "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
+    }
+   ],
+   "Tags": []
+  }
+ ],
+ "GroupDetailList": [],
+ "RoleDetailList": [],
+ "Policies": [
+  {
+   "PolicyName": "ci-tools",
+   "PolicyId": "ANPACITOOLSXXXXX",
+   "Arn": "arn:aws:iam::111122223333:policy/ci-tools",
+   "DefaultVersionId": "v1",
+   "PolicyVersionList": [
+    {
+     "Document": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "Identity",
+        "Effect": "Allow",
+        "Action": [
+         "iam:AttachRolePolicy",
+         "iam:PutRolePolicy",
+         "iam:CreateAccessKey",
+         "sts:AssumeRole"
+        ],
+        "Resource": "*"
+       },
+       {
+        "Sid": "Buckets",
+        "Effect": "Allow",
+        "Action": [
+         "s3:GetObject",
+         "s3:PutObject",
+         "s3:PutBucketPolicy",
+         "s3:ListBucket"
+        ],
+        "Resource": [
+         "arn:aws:s3:::acme-customer-pii",
+         "arn:aws:s3:::acme-customer-pii/*",
+         "arn:aws:s3:::acme-build-artifacts",
+         "arn:aws:s3:::acme-build-artifacts/*"
+        ]
+       },
+       {
+        "Sid": "Key",
+        "Effect": "Allow",
+        "Action": [
+         "kms:Decrypt",
+         "kms:PutKeyPolicy",
+         "kms:DescribeKey"
+        ],
+        "Resource": "arn:aws:kms:us-east-1:111122223333:key/29292929-2929-2929-2929-292929292929"
+       }
+      ]
+     },
+     "VersionId": "v1",
+     "IsDefaultVersion": true
+    }
+   ]
+  },
+  {
+   "PolicyName": "AdministratorAccess",
+   "PolicyId": "ANPAIWMBCKSKIEE64ZLYK",
+   "Arn": "arn:aws:iam::aws:policy/AdministratorAccess",
+   "Path": "/",
+   "DefaultVersionId": "v1",
+   "PolicyVersionList": [
+    {
+     "Document": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Effect": "Allow",
+        "Action": "*",
+        "Resource": "*"
+       }
+      ]
+     },
+     "VersionId": "v1",
+     "IsDefaultVersion": true
+    }
+   ]
+  }
+ ]
+}
