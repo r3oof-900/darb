@@ -115,6 +115,10 @@ severities, statuses and exit codes move:
 ### By area
 
 #### Inputs and CLI
+- A file named in a flag (`--config`, `--ignore`, `--baseline`,
+  `--aws-snapshot`) may be anywhere: an absolute path (with a drive letter
+  on Windows) works, and a symlink to a snapshot bundle is followed (items
+  6, 13). Files darb finds itself stay confined to the root.
 - `darb version` of a build without release ldflags reads the Go build
   information (item 38): `go install ...@v0.1.0` prints `0.1.0`; `go build`
   in a checkout prints the VCS revision, with `-dirty` when modified.

@@ -265,7 +265,16 @@ type Collector interface {
 Collectors return **raw** provider types (`tfraw`, `k8sraw`, `awsraw`), never
 canonical model types. Every read goes through `internal/safeio`: size cap (default
 16 MiB per file, configurable), JSON/YAML nesting depth cap (default 64), refusal to
-follow symlinks out of the scan root, and regular files only.
+follow symlinks out of the scan root, and regular files only. A file or
+directory the user **names in a flag** (`--config`, `--ignore`, `--baseline`,
+`--aws-snapshot`) is not confined to the root (item 6): it is absolute as
+given (`C:\...` on Windows, `/...` elsewhere) or relative to the root, its
+symlinks are followed (`safeio.ResolveNamed`; a symlinked bundle works, item
+13), and it must be a regular file within the size limit (`ReadNamed`) or
+the bundle's directory. What darb finds by itself stays confined: the
+default `darb.yaml` and `.darb-ignore.yaml` of the root, the files inside a
+bundle, and every directory a positional path's walk discovers
+(`TestNamedPathsOutsideTheRoot`).
 
 ### 4.1 Terraform
 
