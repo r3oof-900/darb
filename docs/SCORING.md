@@ -479,7 +479,7 @@ needs), with the trust side (cost 5) as the other fix.
   | `revoke`), what it changes and its cost, counted once however many
   edges it breaks; `edges` lists them when there are several (`edge` is the
   first). The steps' costs sum to `cut_cost`, always
-  (`TestCutInvariantsOnFixtures`). A statement change is priced at the
+  (`TestConditionalSidesSayRequires`). A statement change is priced at the
   dearest edge kind it breaks in the finding (one statement granting a read
   and the `s3:PutBucketPolicy` of its rewrite: the rewrite's revoke, 4). It
   names the statement (item 44): a revoke, the statement and every action

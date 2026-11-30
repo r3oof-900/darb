@@ -48,25 +48,23 @@ type network struct {
 	order  []*unit
 	sinks  []int
 	jewel  graph.NodeID
-	// free: changes (group names) already paid for: their arcs cost nothing.
-	free map[string]bool
-	// dearest: each change at its dearest way among the finding's moves:
-	// what it costs however many of them it breaks (item 43).
+	// moves: the finding's moves (relevant); dearest: each change at its
+	// dearest way among them, what it costs however many of them it breaks
+	// (item 43).
+	moves   []step
 	dearest map[string]int64
-	// uses: how many arcs each change has (improve tries those with two
-	// or more as paid).
-	uses map[string]int
+	// byName: the arcs of each change (improve tries those with two or
+	// more as paid: solveFree).
+	byName map[string][]int
 }
 
 // newCutNetwork builds the flow network of one finding: the moves on a way
-// from the entry to the jewel; free names the changes already paid for (a
-// search that tries them, improve), whose arcs cost nothing.
-func newCutNetwork(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Options, ex *exclude, free ...map[string]bool) *network {
+// from the entry to the jewel, built once; improve solves it again with
+// changes paid for (solveFree).
+func newCutNetwork(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Options, ex *exclude) *network {
 	w := &network{g: g, opts: opts, sel: sel, ex: ex, states: map[pstate]int{}, units: map[ukey]*unit{}, bySig: map[skey]*unit{}, jewel: jewel}
-	if len(free) > 0 {
-		w.free = free[0]
-	}
 	start, moves, sinks := relevant(g, entry, jewel, sel)
+	w.moves = moves
 	w.dearest = dearest(g, moves, opts, ex)
 	w.source = w.state(start)
 	for _, s := range sinks {
@@ -176,14 +174,18 @@ func (w *network) wayArcs(way *Way, esc bool, cur, end int) []int {
 			c = w.capacity(name, esc, way.Known) + w.tieLoss(way)
 		case strings.HasPrefix(name, "resolve "):
 			c = 1
-			if w.free[name] {
-				c = 0
-			}
 		default:
 			d := way.Detach[slices.IndexFunc(way.Detach, func(d graph.Detach) bool { return d.Group == name })]
 			c = w.capacity(name, esc, d.Cost)
 		}
-		arcs = append(arcs, w.arc(cur, end, c))
+		a := w.arc(cur, end, c)
+		arcs = append(arcs, a)
+		if !strings.HasPrefix(name, "resolve ") {
+			if w.byName == nil {
+				w.byName = map[string][]int{}
+			}
+			w.byName[name] = append(w.byName[name], a)
+		}
 	}
 	return arcs
 }
@@ -207,16 +209,9 @@ func (w *network) rank(x *Way) int {
 	return 0
 }
 
-// capacity: what an arc of the change named group costs: nothing once it
-// is paid for (free). It counts the change's arcs.
+// capacity: what an arc of the change named group costs: its price in the
+// finding (dearest).
 func (w *network) capacity(group string, _ bool, cost int64) int64 {
-	if w.uses == nil {
-		w.uses = map[string]int{}
-	}
-	w.uses[group]++
-	if w.free[group] {
-		return 0
-	}
 	return max(cost, w.dearest[group]) * scale
 }
 
@@ -225,8 +220,8 @@ func (w *network) capacity(group string, _ bool, cost int64) int64 {
 // (item 42).
 func (w *network) multiUse() []string {
 	var out []string
-	for name, n := range w.uses {
-		if n > 1 {
+	for name, arcs := range w.byName {
+		if len(arcs) > 1 {
 			out = append(out, name)
 		}
 	}
@@ -246,8 +241,19 @@ func shared(g *graph.Graph, x *Way) int {
 
 // solve: the minimum cut, as the set of its arcs.
 func (w *network) solve() (map[int]bool, bool) {
+	return w.solveFree(nil)
+}
+
+// solveFree: the minimum cut with the changes in free paid for (their arcs
+// cost nothing), on the network as built.
+func (w *network) solveFree(free map[string]bool) (map[int]bool, bool) {
 	sink := w.n
 	arcs := slices.Clone(w.arcs)
+	for name := range free {
+		for _, a := range w.byName[name] {
+			arcs[a].Cost = 0
+		}
+	}
 	for _, s := range w.sinks {
 		arcs = append(arcs, FlowEdge{From: s, To: sink, Cost: Uncuttable})
 	}

@@ -37,21 +37,32 @@ type cutter struct {
 	rewritten map[[2]string][]graph.EdgeID // (principal, resource) -> the rewritten node's edges to it
 	moves     []step                       // the finding's moves (relevant)
 	dear      map[string]int64             // each change's price (dearest)
+	// edgeParts: the changes of each way of an edge, found once (broken is
+	// asked for every edge of every search).
+	edgeParts map[graph.EdgeID][][]string
 }
 
-func newCutter(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Options, ex *exclude) *cutter {
-	c := &cutter{g: g, entry: entry, jewel: jewel, sel: sel, opts: opts, ex: ex, rewritten: map[[2]string][]graph.EdgeID{}}
-	_, c.moves, _ = relevant(g, entry, jewel, sel)
-	c.dear = dearest(g, c.moves, opts, ex)
-	for i := range g.NumEdges() {
-		id := graph.EdgeID(i)
-		e := g.Edge(id)
-		if g.Node(e.From).Kind == model.KindRewritten {
-			k := [2]string{g.Node(e.From).Identity, g.Node(e.To).Identity}
-			c.rewritten[k] = append(c.rewritten[k], id)
+// newCutter: the cutter of the finding whose network is w (its moves and
+// prices, computed once).
+func newCutter(w *network, entry graph.NodeID) *cutter {
+	return &cutter{g: w.g, entry: entry, jewel: w.jewel, sel: w.sel, opts: w.opts, ex: w.ex, moves: w.moves, dear: w.dearest}
+}
+
+// rewrites: the edges of from's rewritten node to on (found once per
+// cutter, when a side first needs them).
+func (c *cutter) rewrites(from, on string) []graph.EdgeID {
+	if c.rewritten == nil {
+		c.rewritten = map[[2]string][]graph.EdgeID{}
+		for i := range c.g.NumEdges() {
+			id := graph.EdgeID(i)
+			e := c.g.Edge(id)
+			if c.g.Node(e.From).Kind == model.KindRewritten {
+				k := [2]string{c.g.Node(e.From).Identity, c.g.Node(e.To).Identity}
+				c.rewritten[k] = append(c.rewritten[k], id)
+			}
 		}
 	}
-	return c
+	return c.rewritten[[2]string{from, on}]
 }
 
 // parts: the changes a way needs, by name: its own statements' change (the
@@ -89,8 +100,18 @@ func within(ps []string, set map[string]bool) bool {
 // broken: whether the changes in set break edge id (every part of one of
 // its ways).
 func (c *cutter) broken(id graph.EdgeID, set map[string]bool) bool {
-	for _, w := range ways(c.g, id, c.opts) {
-		if within(parts(c.g, &w), set) {
+	ps, ok := c.edgeParts[id]
+	if !ok {
+		for _, w := range ways(c.g, id, c.opts) {
+			ps = append(ps, parts(c.g, &w))
+		}
+		if c.edgeParts == nil {
+			c.edgeParts = map[graph.EdgeID][][]string{}
+		}
+		c.edgeParts[id] = ps
+	}
+	for _, p := range ps {
+		if within(p, set) {
 			return true
 		}
 	}
@@ -118,7 +139,7 @@ func (c *cutter) holds(ws []Way, set map[string]bool) bool {
 			continue
 		}
 		for _, r := range c.g.Edge(ws[i].Edge).Fixes[ws[i].Fix].Requires {
-			for _, id := range c.rewritten[[2]string{r.From, r.On}] {
+			for _, id := range c.rewrites(r.From, r.On) {
 				if !gone(id) {
 					return false
 				}
@@ -164,7 +185,7 @@ func (c *cutter) satisfy(ws []Way) []Way {
 // cutRewrite adds the cheapest way of each edge of from's rewritten node to
 // on that the changes in set leave, and its changes to set.
 func (c *cutter) cutRewrite(out []Way, set map[string]bool, from, on string) []Way {
-	for _, id := range c.rewritten[[2]string{from, on}] {
+	for _, id := range c.rewrites(from, on) {
 		if c.broken(id, set) {
 			continue
 		}
@@ -240,12 +261,11 @@ func (c *cutter) improve(w *network, ws []Way) []Way {
 			for k := range free {
 				f[k] = true
 			}
-			net := newCutNetwork(c.g, c.entry, c.jewel, c.sel, c.opts, c.ex, f)
-			cut, ok := net.solve()
+			cut, ok := w.solveFree(f)
 			if !ok {
 				continue
 			}
-			cand := c.prune(reuse(c.g, net.chosen(cut), c.opts, c.ex))
+			cand := c.prune(reuse(c.g, w.chosen(cut), c.opts, c.ex))
 			if cost, _, _ := price(c.g, cand, c.dear); cost < pickCost {
 				pick, pickWays, pickCost = name, cand, cost
 			}
@@ -261,7 +281,7 @@ func (c *cutter) improve(w *network, ws []Way) []Way {
 // Redundant returns the changes of a cut that it holds without (item 42):
 // none once pruned. A check after the cut, as Breaks is (item 32).
 func Redundant(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Options, ws []Way) []string {
-	c := newCutter(g, entry, jewel, sel, opts, nil)
+	c := &cutter{g: g, entry: entry, jewel: jewel, sel: sel, opts: opts} // holds needs no network
 	set := setOf(g, ws)
 	var out []string
 	for name := range set {

@@ -1829,7 +1829,7 @@ intended_access:
   `TestCutIsMinimalAndPricedOnce` (random graphs with escalations and
   another jewel: the steps sum to the cost, each change once; the cut is
   complete and minimal; every step's edge is on a way to the jewel; no
-  cheaper set of changes, by brute force), `TestCutInvariantsOnFixtures`
+  cheaper set of changes, by brute force), `TestConditionalSidesSayRequires`
   (every fixture: the sum, minimality, and every `requires` met in the same
   fix) and `TestCutStepsNameTheirChangeOnce` (every step names a policy or a
   resolve command; no change listed twice for one edge).

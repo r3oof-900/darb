@@ -1,7 +1,6 @@
 package app
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -9,60 +8,52 @@ import (
 	"github.com/r3oof-900/darb/internal/model"
 )
 
-// Items 42 and 43 on every fixture: a finding's fix costs what its cut
-// costs (each change once), holds no change it does not need, and every
-// side it makes that holds only with a rewrite removed has that rewrite's
-// edge cut in the same fix.
-func TestCutInvariantsOnFixtures(t *testing.T) {
-	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "*"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cuts, conditional := 0, 0
-	for _, v := range variants {
-		name := filepath.Base(filepath.Dir(v)) + "/" + filepath.Base(v)
-		a := analyzeVariant(t, name, nil)
-		g := a.AccessGraph
-		for i := range a.Findings {
-			f := &a.Findings[i]
-			if f.Kind != "path" || f.NoFix || len(f.Fix) == 0 {
+// checkCuts (items 42, 43) checks one fixture's findings: a fix costs
+// what its cut costs (each change once), holds no change it does not need,
+// cuts only edges between the entry and this jewel, and every side it makes
+// that holds only with a rewrite removed has that rewrite's edge cut in the
+// same fix. It runs in TestConditionalSidesSayRequires's pass over every
+// fixture (one analysis each: the race build is slow). It returns how many
+// cuts and conditional sides it checked.
+func checkCuts(t *testing.T, name string, a *Analysis) (cuts, conditional int) {
+	t.Helper()
+	g := a.AccessGraph
+	for i := range a.Findings {
+		f := &a.Findings[i]
+		if f.Kind != "path" || f.NoFix || len(f.Fix) == 0 {
+			continue
+		}
+		cuts++
+		var sum int64
+		for k := range f.Fix {
+			sum += f.Fix[k].Cost
+		}
+		if sum != f.CutCost {
+			t.Errorf("%s: %s -> %s: the fix's steps cost %d, the cut %d", name, f.Entry, f.Jewel, sum, f.CutCost)
+		}
+		if len(f.CutRedundant) > 0 {
+			t.Errorf("%s: %s -> %s: the cut holds without %v", name, f.Entry, f.Jewel, f.CutRedundant)
+		}
+		for k, id := range f.ChokepointEdge {
+			if !between(g, f.EntryID, f.JewelID, id) {
+				t.Errorf("%s: %s -> %s: the fix cuts %s, on no way to this jewel (item 43)", name, f.Entry, f.Jewel, g.Describe(id))
+			}
+			if f.ChokepointFix[k] < 0 {
 				continue
 			}
-			cuts++
-			var sum int64
-			for _, s := range f.Fix {
-				sum += s.Cost
-			}
-			if sum != f.CutCost {
-				t.Errorf("%s: %s -> %s: the fix's steps cost %d, the cut %d", name, f.Entry, f.Jewel, sum, f.CutCost)
-			}
-			if len(f.CutRedundant) > 0 {
-				t.Errorf("%s: %s -> %s: the cut holds without %v", name, f.Entry, f.Jewel, f.CutRedundant)
-			}
-			for k, id := range f.ChokepointEdge {
-				if !between(g, f.EntryID, f.JewelID, id) {
-					t.Errorf("%s: %s -> %s: the fix cuts %s, on no way to this jewel (item 43)", name, f.Entry, f.Jewel, g.Describe(id))
-				}
-				if f.ChokepointFix[k] < 0 {
-					continue
-				}
-				for _, r := range g.Edge(id).Fixes[f.ChokepointFix[k]].Requires {
-					conditional++
-					if !slices.ContainsFunc(f.ChokepointEdge, func(c graph.EdgeID) bool {
-						e := g.Edge(c)
-						return g.Node(e.From).Kind == model.KindRewritten && g.Node(e.From).Identity == r.From && g.Node(e.To).Identity == r.On
-					}) {
-						t.Errorf("%s: %s -> %s: %s holds only with %v removed from %s on %s, and the fix leaves that rewrite",
-							name, f.Entry, f.Jewel, g.Describe(id), r.Remove, r.From, r.On)
-					}
+			for _, r := range g.Edge(id).Fixes[f.ChokepointFix[k]].Requires {
+				conditional++
+				if !slices.ContainsFunc(f.ChokepointEdge, func(c graph.EdgeID) bool {
+					e := g.Edge(c)
+					return g.Node(e.From).Kind == model.KindRewritten && g.Node(e.From).Identity == r.From && g.Node(e.To).Identity == r.On
+				}) {
+					t.Errorf("%s: %s -> %s: %s holds only with %v removed from %s on %s, and the fix leaves that rewrite",
+						name, f.Entry, f.Jewel, g.Describe(id), r.Remove, r.From, r.On)
 				}
 			}
 		}
 	}
-	t.Logf("%d cuts checked, %d sides conditional on a rewrite", cuts, conditional)
-	if cuts == 0 || conditional == 0 {
-		t.Fatal("the check checks nothing")
-	}
+	return cuts, conditional
 }
 
 // between: edge id lies on a walk from the entry's node to the jewel's: its

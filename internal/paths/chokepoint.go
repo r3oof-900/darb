@@ -195,7 +195,7 @@ func CutFor(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Option
 	if !ok {
 		return Result{}
 	}
-	c := newCutter(g, entry, jewel, sel, opts, nil)
+	c := newCutter(w, entry)
 	r := Result{Finite: true, Ways: c.improve(w, reuse(g, w.chosen(cut), opts, nil))}
 	r.Cost, r.Steps, r.Pending = price(g, r.Ways, c.dear)
 	if r.Pending {
@@ -214,7 +214,7 @@ func CutFor(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Option
 	r.Shared = w.shared(r.Ways)
 	alt := newCutNetwork(g, entry, jewel, sel, opts, ex)
 	if acut, ok := alt.solve(); ok {
-		ac := newCutter(g, entry, jewel, sel, opts, ex)
+		ac := newCutter(alt, entry)
 		r.Alternative = ac.improve(alt, reuse(g, alt.chosen(acut), opts, ex))
 		_, r.AltSteps, _ = price(g, r.Alternative, ac.dear)
 		if subsetOfResolves(r.AltSteps, r.Steps) {
