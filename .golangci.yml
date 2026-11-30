@@ -2107,6 +2107,7 @@ linters:
             - "!$test"
           allow:
             - "$gostd"
+            - "runtime/debug$"
           deny:
             - pkg: "os"
               desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
@@ -2123,8 +2124,6 @@ linters:
             - pkg: "math/rand"
               desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
             - pkg: "crypto/rand"
-              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
-            - pkg: "runtime/debug"
               desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
             - pkg: "plugin"
               desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"

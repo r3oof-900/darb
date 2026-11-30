@@ -182,7 +182,7 @@ generates. Rules for reading the table:
 | `internal/safeio` | io | — (leaf) | — | — |
 | `internal/scoring` | core | `internal/model`, `internal/eval`, `internal/graph`, `internal/paths` | — | — |
 | `internal/verify` | core | `internal/model`, `internal/eval`, `internal/graph`, `internal/access`, `internal/paths`, `internal/rules`, `internal/remediate`, `internal/findings` | — | — |
-| `internal/version` | pure | — (leaf) | — | — |
+| `internal/version` | pure | — (leaf) | — | std: `runtime/debug` |
 | `pkg/schema` | pure | — (leaf) | — | — |
 | `tools/archgen` | tooling | `internal/archtest` | — | — |
 | `tools/benchgate` | tooling | — (leaf) | — | — |

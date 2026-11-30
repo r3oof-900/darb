@@ -137,7 +137,9 @@ func pureRules() []*Rule {
 		{Package: "pkg/schema", Layer: LayerPure},
 		// log/slog: the redacting log handler is a slog.Handler (it logs nothing).
 		{Package: "internal/redact", Layer: LayerPure, ExtraStd: []string{"log/slog"}},
-		{Package: "internal/version", Layer: LayerPure},
+		// runtime/debug: ReadBuildInfo only, the version of a build without
+		// ldflags (item 38); no I/O.
+		{Package: "internal/version", Layer: LayerPure, ExtraStd: []string{"runtime/debug"}},
 		{Package: "internal/managedpolicies", Layer: LayerPure},
 		{Package: "internal/config", Layer: LayerPure, Internal: coreModel("internal/classify"), External: []string{extSigsYAML, extYAMLv3}},
 		{Package: "internal/collect/tfraw", Layer: LayerPure, External: []string{extHCL, extTFJSON, extCty}},
