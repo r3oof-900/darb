@@ -1653,14 +1653,21 @@ E["29_credential_leak/rewrite_unknown_managed"] = {
                      other_side=[], alternative_detail=[key_step(CI)])],
     "absent": ABSENT_PII_29}
 # rewrite_unknown_direct: the unknown PutBucketPolicy and an explicit
-# s3:GetObject: ci already reads the bucket (ALLOW), so rewriting adds
-# nothing: one direct finding, 630, confirmed, with the fingerprint of a
-# direct read; no PATH-002. Cut: the explicit read, revoke, 3.
+# s3:GetObject: one direct finding, 630, confirmed, with the fingerprint of
+# a direct read; no PATH-002. Cut: the explicit read, revoke, 3.
+# Item 40 (approved): the rewrite is an edge even beside the direct read,
+# so the cut must also stop it: ci's PutBucketPolicy holds only in the
+# organization (aws:PrincipalOrgID, unknown), so the rewritten read is
+# resolved, cost 0 (assume the key), and the remediation is pending
+# resolution. The old "complete" cut of the read alone was the hole: in
+# the organization, ci would rewrite the bucket policy and read again.
 E["29_credential_leak/rewrite_unknown_direct"] = {
     "derived_from": "item 4 review: an unknown PutBucketPolicy beside a direct read", "findings": [
         path_finding("DARB-PATH-001", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [READ_29],
-                     [holds_key(CI)], fix=[step(READ_29, "identity", "revoke", 3)], other_side=[],
-                     alternative_detail=[key_step(CI)])],
+                     [holds_key(CI)],
+                     fix=[step(READ_29, "identity", "revoke", 3),
+                          step(READ_29, "identity", "resolve", 0, f"{CI}#inline/inline", 'assume: {"aws:PrincipalOrgID": [...]} in darb.yaml')],
+                     other_side=[], alternative_detail=[key_step(CI)], status="confirmed")],
     "absent": ABSENT_PII_29}
 # credential_unknown: no credential report and no ListAccessKeys in the
 # snapshot: reports is an entry at the worst case (700), its state unknown:
@@ -2245,6 +2252,90 @@ E["37_public_access/public_acl"] = {"derived_from": "item 12: public-read bucket
     posture("DARB-POST-010", ACCOUNT_37, 600, "high")]}
 E["37_public_access/acl_ignored"] = {"derived_from": "item 12: public-read bucket ACL, IgnorePublicAcls on", "findings": [
     posture("DARB-POST-010", ACCOUNT_37, 350, "medium")]}
+
+# 39 - item 40 (and the live case of item 37): a rewrite beside a direct
+# read. Snapshot of account 111122223333 (synthetic). ci (an active key,
+# credential-leak 700) holds one customer managed policy, ci-tools (one
+# version, attached to ci only; no inline policy, group or boundary, no
+# condition):
+#   1. iam:AttachRolePolicy, iam:PutRolePolicy, iam:CreateAccessKey,
+#      sts:AssumeRole on "*";
+#   2. s3:GetObject, s3:PutObject, s3:PutBucketPolicy, s3:ListBucket on the
+#      PII bucket (bucket and bucket/*) and on another bucket;
+#   3. kms:Decrypt, kms:PutKeyPolicy, kms:DescribeKey on the PII key.
+# The bucket has no policy, SSE-KMS with that key, Bucket Key on. The key
+# policy delegates to the account (root, kms:*) and names ci itself for
+# kms:Decrypt, kms:DescribeKey, kms:PutKeyPolicy. admin1 and admin2 hold
+# AdministratorAccess and no active key. No role exists.
+# Item 40: ci reads directly AND may rewrite the bucket and key policies.
+# Before, the rewrite edge was built only when ci did not already read
+# (canAlready), and a guard refused every fix of the direct read the
+# rewrite survives: no policy cut existed, the key (9) was the only cut,
+# and the alternative was empty (the live finding). Now the rewrite edge
+# is always built when the Put* is granted; dominance hides its path, its
+# edges enter the cut, and the guard is not needed for them.
+#   ci -> PII (PATH-001): HOLDS_KEY, CAN_READ_PLAINTEXT: 1 counted edge;
+#   700 x 1000 = 700; x pii 900 = 630, high.
+#   Cut, three branches from ci:
+#   - direct: the read (s3:GetObject in statement 2, explicit: revoke,
+#     identity, 3; no bucket policy) or the decrypt (identity revoke 3 and
+#     the key policy statement naming ci, revoke 4: each grants alone, one
+#     side of two parts, 7): the read, 3;
+#   - the rewrite (CAN_ESCALATE[rewrite-resource-policy], structural):
+#     its read, cut where s3:PutBucketPolicy is granted (statement 2,
+#     explicit: revoke, identity, 4; no bucket policy), or its decrypt,
+#     where kms:PutKeyPolicy is (ci-tools and the key policy's named
+#     statement, two parts, 8): the read, 4;
+#   - CreateAccessKey to admin1 and admin2 (statement 1 on "*", broad:
+#     narrow, identity, 2, one change for both); after an admin nothing
+#     is cuttable.
+#   3 + 4 + 2 = 9 = ci's key (9): the key loses ties (SCORING.md 4.3),
+#   so the cut is the policies and the alternative the key. A minimal
+#   cut needs PutBucketPolicy or PutKeyPolicy, not both: either stops the
+#   rewritten plaintext read. The rewritten node keeps ci's identity, so
+#   its read reads "CAN_READ ci -> PII" like the direct one: one
+#   chokepoint, two steps.
+# DARB-POST-008: ci (sts:AssumeRole on "*"; ci is an entry), admin1 and
+# admin2 (every action on every resource, reached through ci): 600 each.
+CI_39 = "arn:aws:iam::111122223333:user/ci"
+ADMINS_39 = [f"arn:aws:iam::111122223333:user/admin{i}" for i in (1, 2)]
+READ_39 = f"CAN_READ {CI_39} -> {PII}"
+MINT_39 = [f"CAN_ESCALATE[iam:create-access-key] {CI_39} -> {a}" for a in ADMINS_39]
+# (Corrected after the first run: the cut is not the read. The direct read
+# and the rewritten one are in two phases of the search (before and after
+# the rewrite, an escalation), so their shared statement is two arcs of
+# the network, 3 + 4: the read branch costs 7 with the admins' 2, 9. The
+# key policy is cheaper: the direct decrypt, narrowing it (the account
+# root's kms:* and the statement naming ci: resource, narrow, 2), and the
+# rewritten decrypt, revoking kms:PutKeyPolicy there (resource, revoke, 4:
+# ci-tools' PutKeyPolicy needs the root's delegation, which the narrowing
+# removes): 2 + 4 + 2 = 8 < the key, 9, the alternative. Without the
+# decrypt and the key policy rewrite, rewriting the bucket policy gives no
+# plaintext: no PutBucketPolicy step is needed.)
+KEY_39 = "arn:aws:kms:us-east-1:111122223333:key/29292929-2929-2929-2929-292929292929"
+DECRYPT_39 = f"CAN_DECRYPT[for {PII}] {CI_39} -> {KEY_39}"
+E["39_rewrite_with_direct/vulnerable"] = {
+    "derived_from": "item 40: a direct read beside PutBucketPolicy and PutKeyPolicy (the live case of item 37)", "exit_code": 1,
+    "findings": [
+        path_finding("DARB-PATH-001", CI_39, PII, [f"HOLDS_KEY {CI_39}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
+                     sorted(MINT_39 + [DECRYPT_39]), [holds_key(CI_39)],
+                     fix=[step(DECRYPT_39, "resource", "narrow", 2), step(DECRYPT_39, "resource", "revoke", 4)]
+                     + [step(m, "identity", "narrow", 2) for m in MINT_39],
+                     other_side=[], alternative_detail=[key_step(CI_39)]),
+        broad_grant(CI_39)] + [broad_grant(a) for a in ADMINS_39]}
+# read_alone: ci-tools grants only s3:GetObject and s3:PutBucketPolicy on
+# the bucket; SSE-S3, no key, no admin. Removing the direct read alone is
+# no cut: ci rewrites the bucket policy and reads again
+# (TestRewriteSurvivesTheDirectCut). Cut: the read (3) and the rewritten
+# read, where PutBucketPolicy is granted (4): 7 < the key (9), which is
+# the alternative.
+E["39_rewrite_with_direct/read_alone"] = {
+    "derived_from": "item 40: a direct read and PutBucketPolicy, nothing else", "exit_code": 1,
+    "findings": [
+        path_finding("DARB-PATH-001", CI_39, PII, [f"HOLDS_KEY {CI_39}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
+                     [READ_39], [holds_key(CI_39)],
+                     fix=[step(READ_39, "identity", "revoke", 3), step(READ_39, "identity", "revoke", 4)],
+                     other_side=[], alternative_detail=[key_step(CI_39)])]}
 
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture
 # finding identities"), written from the documents, not from the engine:

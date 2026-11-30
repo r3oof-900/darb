@@ -148,7 +148,7 @@ func (w *network) unit(id graph.EdgeID, esc bool, to pstate) *unit {
 	// CAN_DECRYPT: among equal blocks the cut closest to the entry takes the
 	// first, so a tie names the decrypt (DESIGN.md §8.1).
 	slices.SortStableFunc(u.ways, func(a, b Way) int {
-		if d := len(b.Detach) - len(a.Detach); d != 0 {
+		if d := shared(w.g, &b) - shared(w.g, &a); d != 0 {
 			return d
 		}
 		return w.rank(&b) - w.rank(&a)
@@ -162,7 +162,15 @@ func (w *network) unit(id graph.EdgeID, esc bool, to pstate) *unit {
 	for _, way := range u.ways {
 		end := w.node()
 		var arcs, groups []int
-		if way.HasKnown {
+		if key := knownChange(w.g, &way); way.HasKnown && key != "" {
+			// One change of a policy statement breaks every edge it grants
+			// (items 37, 40): one arc for all of them, as a detach group,
+			// so the cut prices it once, as price does.
+			gi := w.changeArc(key, esc, way.Known)
+			groups = append(groups, gi)
+			w.arc(cur, w.arcs[gi].From, Uncuttable)
+			w.arc(w.arcs[gi].To, end, Uncuttable)
+		} else if way.HasKnown {
 			arcs = append(arcs, w.arc(cur, end, way.Known*scale+w.tieLoss(&way)))
 		}
 		for range way.Resolve {
@@ -208,6 +216,32 @@ func (w *network) groupArc(d graph.Detach, esc bool) int {
 	in := w.node()
 	out := w.node()
 	i := w.arc(in, out, d.Cost*scale)
+	w.group[k] = i
+	return i
+}
+
+// shared: how many group arcs a way goes through (its detaches, and its
+// known change when it has a key).
+func shared(g *graph.Graph, x *Way) int {
+	n := len(x.Detach)
+	if x.HasKnown && knownChange(g, x) != "" {
+		n++
+	}
+	return n
+}
+
+// changeArc: the arc of one known change (knownChange's key), shared by
+// every way that makes it in one phase (as a detach group: a flow must not
+// cross from one phase of the search to the other through it); its
+// capacity is the dearest pricing of the change (an edge's kind sets it).
+func (w *network) changeArc(key string, esc bool, cost int64) int {
+	k := gkey{"change " + key, esc}
+	if i, ok := w.group[k]; ok {
+		w.arcs[i].Cost = max(w.arcs[i].Cost, cost*scale)
+		return i
+	}
+	in, out := w.node(), w.node()
+	i := w.arc(in, out, cost*scale)
 	w.group[k] = i
 	return i
 }

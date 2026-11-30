@@ -2,7 +2,6 @@ package paths
 
 import (
 	"slices"
-	"strconv"
 
 	"github.com/r3oof-900/darb/internal/graph"
 )
@@ -187,7 +186,7 @@ func CutFor(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Option
 	if !ok {
 		return Result{}
 	}
-	r := Result{Finite: true, Ways: w.chosen(cut)}
+	r := Result{Finite: true, Ways: reuse(g, w.chosen(cut), opts, nil)}
 	r.Cost, r.Steps, r.Pending = price(g, r.Ways)
 	if r.Pending {
 		r.Ways = fewestCommands(g, entry, jewel, sel, opts, w, r.Cost, r.Ways)
@@ -205,7 +204,7 @@ func CutFor(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Option
 	r.Shared = w.shared(r.Ways)
 	alt := newCutNetwork(g, entry, jewel, sel, opts, ex)
 	if acut, ok := alt.solve(); ok {
-		r.Alternative = alt.chosen(acut)
+		r.Alternative = reuse(g, alt.chosen(acut), opts, ex)
 		_, r.AltSteps, _ = price(g, r.Alternative)
 		if subsetOfResolves(r.AltSteps, r.Steps) {
 			r.Alternative, r.AltSteps = nil, nil
@@ -219,6 +218,12 @@ func CutFor(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Option
 func price(g *graph.Graph, ws []Way) (cost int64, steps []Step, pending bool) {
 	groups := map[string]bool{}
 	changes := map[string]bool{}
+	dearest := map[string]int64{} // a change priced once, at its dearest way (cutnet.changeArc)
+	for i := range ws {
+		if key := knownChange(g, &ws[i]); key != "" && ws[i].HasKnown {
+			dearest[key] = max(dearest[key], ws[i].Known)
+		}
+	}
 	for i := range ws {
 		way := &ws[i]
 		side := ""
@@ -229,9 +234,12 @@ func price(g *graph.Graph, ws []Way) (cost int64, steps []Step, pending bool) {
 			steps = append(steps, knownSteps(g, way, side)...)
 			// One change on edges into different heads (not one unit, see
 			// cutnet.sameChange) is priced once, as a detach is.
-			if key := knownChange(g, way); key == "" || !changes[key] {
-				changes[key] = key != ""
+			switch key := knownChange(g, way); {
+			case key == "":
 				cost += way.Known
+			case !changes[key]:
+				changes[key] = true
+				cost += dearest[key]
 			}
 		}
 		for _, d := range way.Detach {
@@ -371,21 +379,4 @@ func subsets(xs []string, k int) [][]string {
 		}
 	}
 	return out
-}
-
-// knownChange: the statements a way's own change narrows or revokes; ""
-// when it names none (priced by Options.Cost, or a fact side).
-func knownChange(g *graph.Graph, w *Way) string {
-	if w.Fix < 0 {
-		return ""
-	}
-	fx := &g.Edge(w.Edge).Fixes[w.Fix]
-	if len(fx.Grants) == 0 {
-		return ""
-	}
-	key := fx.Side + "|" + fx.Kind
-	for _, gr := range fx.Grants {
-		key += "|" + gr.Policy + "#" + strconv.Itoa(gr.Statement)
-	}
-	return key
 }

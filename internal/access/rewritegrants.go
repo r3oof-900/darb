@@ -27,12 +27,17 @@ type rewriteGrant struct {
 // rewriteResources: for each role and user that can rewrite, in its own
 // account, a crown-jewel bucket's policy (s3:PutBucketPolicy) or the key
 // policy of the key protecting one (kms:PutKeyPolicy, or kms:CreateGrant
-// to itself), and does not already have that access, the synthetic
+// to itself), the synthetic
 // principal "with those resource policies granting it", reached by
 // CAN_ESCALATE[rewrite-resource-policy]. That edge is structural (no
 // single change breaks it); the cut is on the edges out of the synthetic
 // principal, priced where each Put* is granted. Every other edge is
 // evaluated as usual: a bucket policy alone gives no kms:Decrypt.
+// Item 40: the edge is built even when the principal already has the
+// access. A cut of only its direct access would leave the rewrite, which
+// gives the access back; with the edge in the graph the cut must break it
+// too, and the check after the cut sees it. Dominance hides the path from
+// the findings (DESIGN.md 8); its edges still enter the cut.
 func (b *builder) rewriteResources() {
 	b.rewrites = map[model.ID]map[string]*rewriteGrant{}
 	for _, p := range slices.Concat(b.roles, b.users) {
@@ -53,7 +58,7 @@ func (b *builder) rewriteResources() {
 }
 
 // rewritable: the resources whose policy p can rewrite, in its account,
-// to reach a crown jewel it does not already reach.
+// to reach a crown jewel (item 40: also one it already reaches).
 func (b *builder) rewritable(p *model.Principal) map[string]*rewriteGrant {
 	grants := map[string]*rewriteGrant{}
 	for _, j := range b.opts.Jewels {
@@ -72,17 +77,11 @@ func (b *builder) rewritable(p *model.Principal) map[string]*rewriteGrant {
 }
 
 func (b *builder) rewriteBucket(p *model.Principal, j *model.Resource) *rewriteGrant {
-	if b.canAlready(p, "s3:GetObject", j.ARN()+"/"+model.UnresolvedPlaceholder("object-key"), j.Account(), b.policies[j.ID()], false) {
-		return nil
-	}
 	return b.rewriteVia(p, j.ARN(), j.Account(), b.policies[j.ID()], false, "bucket policy",
 		resourceGrant(p, "s3:GetObject", j.ARN()+"/*"), putRequest{action: "s3:PutBucketPolicy"})
 }
 
 func (b *builder) rewriteKey(p *model.Principal, key *model.Resource) *rewriteGrant {
-	if b.canAlready(p, "kms:Decrypt", key.ARN(), key.Account(), b.policies[key.ID()], true) {
-		return nil
-	}
 	// A grant to itself: the grantee is the caller, for Decrypt, from a
 	// direct call (KMS Developer Guide › kms:GranteePrincipal,
 	// kms:GrantOperations, kms:GrantIsForAWSResource).
@@ -98,13 +97,6 @@ type putRequest struct {
 	present map[string][]string
 }
 
-// canAlready: the principal already has the access (ALLOW): rewriting adds
-// nothing for it.
-func (b *builder) canAlready(p *model.Principal, action, resource, account string, res []*model.PolicyDocument, required bool) bool {
-	req := &eval.Request{Principal: b.session(p), Action: action, Resource: resource, ResourceAccount: account, Context: b.context(p, action, resource, nil)}
-	return eval.Evaluate(req, b.identitySet(p, res, required)).Verdict == eval.Allow
-}
-
 // rewriteVia: the rewrite through any of puts (ALLOW, or UNKNOWN: never
 // dropped); its fixes are every side of every granting put (all of them
 // must go for the rewrite to stop).
@@ -112,6 +104,7 @@ func (b *builder) rewriteVia(p *model.Principal, resource, account string, res [
 	doc *model.PolicyDocument, puts ...putRequest,
 ) *rewriteGrant {
 	var fixes []graph.Fix
+	var granting []string
 	best := &eval.Decision{Verdict: eval.ImplicitDeny}
 	set := b.identitySet(p, res, required)
 	for _, put := range puts {
@@ -131,9 +124,15 @@ func (b *builder) rewriteVia(p *model.Principal, resource, account string, res [
 		}
 		t := &grantTarget{action: put.action, resource: resource, principal: p.Identity()}
 		fixes = mergeFixes(fixes, b.policyFixes(graph.CanEscalate, req, set, p, resource, label, t, nil))
+		granting = append(granting, put.action)
 	}
 	if !grants(best.Verdict) {
 		return nil
+	}
+	// The step names what to take away (item 40): the rewrite, not the
+	// access itself, so it reads apart from the principal's own edge.
+	for i := range fixes {
+		fixes[i].Policy += " (" + strings.Join(granting, ", ") + ")"
 	}
 	return &rewriteGrant{doc: doc, fixes: nonNil(fixes), decision: *best}
 }
@@ -225,4 +224,17 @@ func sortedKeys(m map[string]*rewriteGrant) []string {
 
 func joinKeys(m map[string]*rewriteGrant) string {
 	return strings.Join(sortedKeys(m), ", ")
+}
+
+// guard is the rewriter of a direct read or decrypt of a resource: nil when
+// the rewrite is an edge of the graph (item 40: a role or user, other than
+// the root, in the resource's account, rewriteResources), so the cut
+// itself breaks it; the guard otherwise (a synthetic principal, another
+// account: SCORING.md 4.2).
+func (b *builder) guard(role *model.Principal, account string, rw *rewriter) *rewriter {
+	if role != nil && role.Account() == account && role.Kind() != model.KindAccountRoot &&
+		(role.Kind() == model.KindIAMRole || role.Kind() == model.KindIAMUser) {
+		return nil
+	}
+	return rw
 }

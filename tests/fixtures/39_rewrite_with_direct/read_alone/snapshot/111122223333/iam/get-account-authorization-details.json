@@ -1,0 +1,52 @@
+{
+ "UserDetailList": [
+  {
+   "Path": "/",
+   "UserName": "ci",
+   "UserId": "AIDACIXXXXXXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/ci",
+   "UserPolicyList": [],
+   "GroupList": [],
+   "AttachedManagedPolicies": [
+    {
+     "PolicyName": "ci-tools",
+     "PolicyArn": "arn:aws:iam::111122223333:policy/ci-tools"
+    }
+   ],
+   "Tags": []
+  }
+ ],
+ "GroupDetailList": [],
+ "RoleDetailList": [],
+ "Policies": [
+  {
+   "PolicyName": "ci-tools",
+   "PolicyId": "ANPACITOOLSXXXXX",
+   "Arn": "arn:aws:iam::111122223333:policy/ci-tools",
+   "DefaultVersionId": "v1",
+   "PolicyVersionList": [
+    {
+     "Document": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "Bucket",
+        "Effect": "Allow",
+        "Action": [
+         "s3:GetObject",
+         "s3:PutBucketPolicy"
+        ],
+        "Resource": [
+         "arn:aws:s3:::acme-customer-pii",
+         "arn:aws:s3:::acme-customer-pii/*"
+        ]
+       }
+      ]
+     },
+     "VersionId": "v1",
+     "IsDefaultVersion": true
+    }
+   ]
+  }
+ ]
+}
