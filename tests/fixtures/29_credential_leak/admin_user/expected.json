@@ -40,28 +40,13 @@
           "side": "identity",
           "fix_kind": "revoke",
           "cost": 4,
-          "policy": "arn:aws:iam::aws:policy/AdministratorAccess"
-        },
-        {
-          "edge": "CAN_ESCALATE[iam:login-profile] arn:aws:iam::111122223333:user/break-glass -> arn:aws:iam::111122223333:user/ci",
-          "side": "identity",
-          "fix_kind": "revoke",
-          "cost": 4,
-          "policy": "arn:aws:iam::aws:policy/AdministratorAccess"
-        },
-        {
-          "edge": "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::111122223333:user/break-glass -> arn:aws:iam::111122223333:user/break-glass",
-          "side": "identity",
-          "fix_kind": "revoke",
-          "cost": 4,
-          "policy": "arn:aws:iam::aws:policy/AdministratorAccess"
-        },
-        {
-          "edge": "CAN_READ arn:aws:iam::111122223333:user/break-glass -> arn:aws:s3:::acme-customer-pii",
-          "side": "identity",
-          "fix_kind": "revoke",
-          "cost": 4,
-          "policy": "arn:aws:iam::aws:policy/AdministratorAccess"
+          "policy": "arn:aws:iam::aws:policy/AdministratorAccess",
+          "edges": [
+            "CAN_ESCALATE[iam:create-access-key] arn:aws:iam::111122223333:user/break-glass -> arn:aws:iam::111122223333:user/ci",
+            "CAN_ESCALATE[iam:login-profile] arn:aws:iam::111122223333:user/break-glass -> arn:aws:iam::111122223333:user/ci",
+            "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::111122223333:user/break-glass -> arn:aws:iam::111122223333:user/break-glass",
+            "CAN_READ arn:aws:iam::111122223333:user/break-glass -> arn:aws:s3:::acme-customer-pii"
+          ]
         }
       ],
       "status": "confirmed",

@@ -77,7 +77,7 @@ def path_finding(rule, entry, jewel, path, score, severity, chokepoints, alterna
     }
 
 
-def step(edge, side, kind, cost, policy=None, resolve=None, requires=None):
+def step(edge, side, kind, cost, policy=None, resolve=None, requires=None, edges=None):
     # One fix of one edge (SCORING.md 4): side, narrow (make a broad grant
     # specific) or revoke (remove an explicit grant, 2 more), and cost.
     # Phase 6 review: a detach of an AWS managed policy names the policy;
@@ -87,7 +87,14 @@ def step(edge, side, kind, cost, policy=None, resolve=None, requires=None):
     assert (kind == "resolve") == (resolve is not None) and (kind != "resolve" or cost == 0)
     # Item 41: a side of a principal's direct edge that holds only together
     # with a cut of its rewrite of the same resource says so (requires).
+    # Item 43 (approved): one step per change, at its price once, naming
+    # every edge of the finding it breaks when more than one (edges, sorted;
+    # edge is the first); a finding's steps cost what its cut costs.
+    if edges:
+        edges = sorted(edges)
+        assert edge == edges[0]
     return {"edge": edge, "side": side, "fix_kind": kind, "cost": cost, **({"policy": policy} if policy else {}),
+            **({"edges": edges} if edges else {}),
             **({"resolve": resolve} if resolve else {}), **({"requires": requires} if requires else {})}
 
 
@@ -350,13 +357,16 @@ ADMIN_ESCALATE = f"CAN_ESCALATE[iam:modify-policy] {ADMIN} -> {ADMIN}"
 E["06_role_chain_cross_account/vulnerable"] = {"derived_from": "13.2 row 6", "findings": [
     path_finding("DARB-PATH-001", API, WAREHOUSE,
                  [f"RUNS_AS {SA_API}", f"ASSUMES {ROLE}", f"ASSUMES {ADMIN}", f"CAN_READ_PLAINTEXT {WAREHOUSE}"],
-                 656, "high", [CHAIN], [ADMIN_DECRYPT, ADMIN_ESCALATE], defaults=IRSA_DEFAULTS,
+                 656, "high", [CHAIN], [ADMIN_DECRYPT, ADMIN_ESCALATE, f"CAN_READ {ADMIN} -> {WAREHOUSE}"], defaults=IRSA_DEFAULTS,
                  fix=[step(CHAIN, "identity", "narrow", 1)],
                  # analytics-admin's trust names Principal arn:aws:iam::111122223333:root,
                  # an account: broad, narrow, trust side, 5.
                  other_side=[step(CHAIN, "trust", "narrow", 5)],
-                 alternative_detail=[step(ADMIN_DECRYPT, "identity", "revoke", 4, ADMIN_ACCESS),
-                                     step(ADMIN_ESCALATE, "identity", "revoke", 4, ADMIN_ACCESS)]),
+                 # Item 43 (approved): the detach is one change, one step
+                 # at 4, naming the three edges of this finding it breaks
+                 # (the read too, which the derived edge's decrypt named).
+                 alternative_detail=[step(ADMIN_DECRYPT, "identity", "revoke", 4, ADMIN_ACCESS,
+                                          edges=[ADMIN_DECRYPT, ADMIN_ESCALATE, f"CAN_READ {ADMIN} -> {WAREHOUSE}"])]),
     rotation_off(WAREHOUSE_KEY), no_default_deny(NS_PAYMENTS)]}
 E["06_role_chain_cross_account/fixed"] = {"derived_from": "13.2 row 6 fixed: AssumeRole scoped to one role in account A",
                                           "findings": [rotation_off(WAREHOUSE_KEY), no_default_deny(NS_PAYMENTS)],
@@ -993,8 +1003,10 @@ E["19_secrets_manager/unknown_managed_policy"] = {
                      # together with removing the (unknown) key policy rewrite.
                      fix=[step(UNKNOWN_DECRYPT, "identity", "narrow", 1, requires=[
                               {"remove": ["kms:PutKeyPolicy", "kms:CreateGrant"], "from": ROLE, "on": SECRET_KEY, "unknown": True}]),
-                          step(UNKNOWN_DECRYPT, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies"),
-                          step(UNKNOWN_ESCALATE, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies")],
+                          # Item 43 (approved): one resolve, one step for
+                          # both edges it decides.
+                          step(UNKNOWN_DECRYPT, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies",
+                               edges=[UNKNOWN_DECRYPT, UNKNOWN_ESCALATE])],
                      # Item 41 (approved): the rewrite of the key policy is an
                      # edge now (the unknown policy may grant kms:PutKeyPolicy
                      # and kms:CreateGrant), so the key policy's side is no
@@ -1004,8 +1016,12 @@ E["19_secrets_manager/unknown_managed_policy"] = {
                      # names the Put*s in its policy.
                      other_side=[step(UNKNOWN_DECRYPT, "resource", "narrow", 2, requires=[
                                      {"remove": ["kms:PutKeyPolicy", "kms:CreateGrant"], "from": ROLE, "on": SECRET_KEY, "unknown": True}]),
+                                 # Item 44 (approved): the step names the
+                                 # statement, what it stops granting to whom,
+                                 # and that the rest stays.
                                  step(UNKNOWN_DECRYPT, "resource", "narrow", 2,
-                                      f"{SECRET_KEY} key policy (kms:PutKeyPolicy, kms:CreateGrant)")],
+                                      f"{SECRET_KEY}#key-policy Enable IAM User Permissions: stop granting kms:CreateGrant, "
+                                      f"kms:PutKeyPolicy to {ROLE}; the rest of what it grants (kms:*) stays")],
                      alternative_detail=[step(TRUST_EDGE, "trust", "revoke", 7)]),
         # Phase 6 review, dominance (DESIGN.md 8): the unknown policy may let
         # payments-api rewrite its own policies (an unconfirmed escalation),
@@ -1539,8 +1555,9 @@ E["29_credential_leak/admin_user"] = {
         floored(path_finding("DARB-PATH-002", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_ESCALATE {BREAK_GLASS}", f"CAN_READ_PLAINTEXT {PII}"],
                              441, "medium", [CREATE_KEY_BG], [BG_KEY_CI, BG_LOGIN_CI, ESCALATE_BG, READ_BG],
                              fix=[step(CREATE_KEY_BG, "identity", "narrow", 2)], other_side=[],
-                             alternative_detail=[step(e, "identity", "revoke", 4, ADMIN_ACCESS)
-                                                 for e in [BG_KEY_CI, BG_LOGIN_CI, ESCALATE_BG, READ_BG]])),
+                             # Item 43 (approved): one detach, one step at 4.
+                             alternative_detail=[step(BG_KEY_CI, "identity", "revoke", 4, ADMIN_ACCESS,
+                                                      edges=[BG_KEY_CI, BG_LOGIN_CI, ESCALATE_BG, READ_BG])])),
         broad_grant(BREAK_GLASS)]}
 # fixed: CreateAccessKey only on ci's own ARN: no lateral move.
 E["29_credential_leak/fixed"] = {"derived_from": "item 4 fixed: CreateAccessKey on the user itself",
@@ -1721,8 +1738,9 @@ E["29_credential_leak/rewrite_unknown_managed"] = {
         path_finding("DARB-PATH-001", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [MODIFY_29, READ_29],
                      [holds_key(CI)], confirmed=False, confidence="low",
                      undecided=["DarbExampleNotInSnapshot", "tools/refresh-managed-policies"],
-                     fix=[step(MODIFY_29, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies"),
-                          step(READ_29, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies")],
+                     # Item 43 (approved): one resolve, one step.
+                     fix=[step(MODIFY_29, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies",
+                               edges=[MODIFY_29, READ_29])],
                      other_side=[], alternative_detail=[key_step(CI)])],
     "absent": ABSENT_PII_29}
 # rewrite_unknown_direct: the unknown PutBucketPolicy and an explicit
@@ -2204,7 +2222,10 @@ E["34_shortest_paths/vulnerable"] = {
     "findings": [
         path_finding("DARB-PATH-001", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
                      sorted(MINT_34 + [CI_READ_34]), [holds_key(CI)],
-                     fix=[step(m, "identity", "narrow", 2) for m in MINT_34] + [step(CI_READ_34, "identity", "revoke", 3)],
+                     # Item 43 (approved): the CreateAccessKey change is
+                     # one step at 2 naming the three escalations; the
+                     # steps sum to the cut, 5 (they summed to 9).
+                     fix=[step(MINT_34[0], "identity", "narrow", 2, edges=MINT_34), step(CI_READ_34, "identity", "revoke", 3)],
                      other_side=[], alternative_detail=[key_step(CI)])]
     + [broad_grant(a) for a in ADMINS_34],
     # (Corrected after the first run: the gap's contains first named the
@@ -2461,15 +2482,24 @@ MINT_39 = [f"CAN_ESCALATE[iam:create-access-key] {CI_39} -> {a}" for a in ADMINS
 # removes): 2 + 4 + 2 = 8 < the key, 9, the alternative. Without the
 # decrypt and the key policy rewrite, rewriting the bucket policy gives no
 # plaintext: no PutBucketPolicy step is needed.)
+# (Corrected again, item 42, approved: the correction above described the
+# network, not the cheapest cut. Revoking statement 2 ("Buckets") is one
+# change: it removes s3:GetObject and s3:PutBucketPolicy together, so it
+# breaks the direct read (3) and the rewritten read (4), priced once at the
+# dearest, 4; with no read there is no plaintext, so no key policy step is
+# needed. Cut: Buckets 4 + the CreateAccessKey narrow 2 (one step naming
+# both admins) = 6 < 8 < the key, 9, the alternative. Minimal: without
+# Buckets the direct read and decrypt remain, without the narrow an admin
+# reads. The revoke removes the PutBucketPolicy itself: its requirement is
+# met by the step, none is shown. The steps sum to the cut, 6.)
 KEY_39 = "arn:aws:kms:us-east-1:111122223333:key/29292929-2929-2929-2929-292929292929"
 DECRYPT_39 = f"CAN_DECRYPT[for {PII}] {CI_39} -> {KEY_39}"
 E["39_rewrite_with_direct/vulnerable"] = {
     "derived_from": "item 40: a direct read beside PutBucketPolicy and PutKeyPolicy (the live case of item 37)", "exit_code": 1,
     "findings": [
         path_finding("DARB-PATH-001", CI_39, PII, [f"HOLDS_KEY {CI_39}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
-                     sorted(MINT_39 + [DECRYPT_39]), [holds_key(CI_39)],
-                     fix=[step(DECRYPT_39, "resource", "narrow", 2), step(DECRYPT_39, "resource", "revoke", 4)]
-                     + [step(m, "identity", "narrow", 2) for m in MINT_39],
+                     sorted(MINT_39 + [READ_39]), [holds_key(CI_39)],
+                     fix=[step(MINT_39[0], "identity", "narrow", 2, edges=MINT_39), step(READ_39, "identity", "revoke", 4)],
                      other_side=[], alternative_detail=[key_step(CI_39)]),
         broad_grant(CI_39)] + [broad_grant(a) for a in ADMINS_39]}
 # read_alone: ci-tools grants only s3:GetObject and s3:PutBucketPolicy on
@@ -2477,13 +2507,15 @@ E["39_rewrite_with_direct/vulnerable"] = {
 # no cut: ci rewrites the bucket policy and reads again
 # (TestRewriteSurvivesTheDirectCut). Cut: the read (3) and the rewritten
 # read, where PutBucketPolicy is granted (4): 7 < the key (9), which is
-# the alternative.
+# the alternative. (Item 43, approved: both are the revoke of the one
+# statement, one change, one step at the dearest, 4: the cut was 4 and its
+# steps summed to 7.)
 E["39_rewrite_with_direct/read_alone"] = {
     "derived_from": "item 40: a direct read and PutBucketPolicy, nothing else", "exit_code": 1,
     "findings": [
         path_finding("DARB-PATH-001", CI_39, PII, [f"HOLDS_KEY {CI_39}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
                      [READ_39], [holds_key(CI_39)],
-                     fix=[step(READ_39, "identity", "revoke", 3), step(READ_39, "identity", "revoke", 4)],
+                     fix=[step(READ_39, "identity", "revoke", 4)],
                      other_side=[], alternative_detail=[key_step(CI_39)])]}
 
 # Fingerprints (DESIGN.md 5 "Stable IDs", 8 "Fingerprint", 8.1 "Posture

@@ -16,9 +16,9 @@
       "score": 630,
       "severity": "high",
       "chokepoints": [
-        "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:user/ci -> arn:aws:kms:us-east-1:111122223333:key/29292929-2929-2929-2929-292929292929",
         "CAN_ESCALATE[iam:create-access-key] arn:aws:iam::111122223333:user/ci -> arn:aws:iam::111122223333:user/admin1",
-        "CAN_ESCALATE[iam:create-access-key] arn:aws:iam::111122223333:user/ci -> arn:aws:iam::111122223333:user/admin2"
+        "CAN_ESCALATE[iam:create-access-key] arn:aws:iam::111122223333:user/ci -> arn:aws:iam::111122223333:user/admin2",
+        "CAN_READ arn:aws:iam::111122223333:user/ci -> arn:aws:s3:::acme-customer-pii"
       ],
       "alternative_fix": [
         "HOLDS_KEY arn:aws:iam::111122223333:user/ci#access-keys -> arn:aws:iam::111122223333:user/ci"
@@ -26,28 +26,20 @@
       "defaults_used": [],
       "fix": [
         {
-          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:user/ci -> arn:aws:kms:us-east-1:111122223333:key/29292929-2929-2929-2929-292929292929",
-          "side": "resource",
-          "fix_kind": "narrow",
-          "cost": 2
-        },
-        {
-          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:user/ci -> arn:aws:kms:us-east-1:111122223333:key/29292929-2929-2929-2929-292929292929",
-          "side": "resource",
-          "fix_kind": "revoke",
-          "cost": 4
-        },
-        {
           "edge": "CAN_ESCALATE[iam:create-access-key] arn:aws:iam::111122223333:user/ci -> arn:aws:iam::111122223333:user/admin1",
           "side": "identity",
           "fix_kind": "narrow",
-          "cost": 2
+          "cost": 2,
+          "edges": [
+            "CAN_ESCALATE[iam:create-access-key] arn:aws:iam::111122223333:user/ci -> arn:aws:iam::111122223333:user/admin1",
+            "CAN_ESCALATE[iam:create-access-key] arn:aws:iam::111122223333:user/ci -> arn:aws:iam::111122223333:user/admin2"
+          ]
         },
         {
-          "edge": "CAN_ESCALATE[iam:create-access-key] arn:aws:iam::111122223333:user/ci -> arn:aws:iam::111122223333:user/admin2",
+          "edge": "CAN_READ arn:aws:iam::111122223333:user/ci -> arn:aws:s3:::acme-customer-pii",
           "side": "identity",
-          "fix_kind": "narrow",
-          "cost": 2
+          "fix_kind": "revoke",
+          "cost": 4
         }
       ],
       "other_side_fix": [],
