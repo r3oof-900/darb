@@ -35,6 +35,12 @@ func ReadFile(root, rel string, lim Limits) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return readRegular(path, rel, lim)
+}
+
+// readRegular reads path, a regular file within the size limit; name is
+// what errors call it.
+func readRegular(path, rel string, lim Limits) ([]byte, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("safeio: %s: %w", rel, err)
@@ -45,7 +51,7 @@ func ReadFile(root, rel string, lim Limits) ([]byte, error) {
 	if info.Size() > lim.MaxFileBytes {
 		return nil, fmt.Errorf("%w: %s is %d bytes (limit %d)", ErrTooLarge, rel, info.Size(), lim.MaxFileBytes)
 	}
-	f, err := os.Open(path) //nolint:gosec // G304: path is confined to the scan root above.
+	f, err := os.Open(path) //nolint:gosec // G304: confined to the scan root, or named by the user (ReadNamed).
 	if err != nil {
 		return nil, fmt.Errorf("safeio: %s: %w", rel, err)
 	}
@@ -58,6 +64,38 @@ func ReadFile(root, rel string, lim Limits) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %s grew while reading", ErrTooLarge, rel)
 	}
 	return data, nil
+}
+
+// ResolveNamed returns the absolute path, symlinks resolved, of a file or
+// directory the user named explicitly in a flag (--config, --ignore,
+// --baseline, --aws-snapshot; item 6): absolute as given, or relative to
+// root. It is not confined to root: the user chose it. What is found by
+// walking inputs stays confined (ReadFile, Walk).
+func ResolveNamed(root, p string) (string, error) {
+	full := filepath.FromSlash(p)
+	if !filepath.IsAbs(full) {
+		full = filepath.Join(root, full)
+	}
+	resolved, err := filepath.EvalSymlinks(full)
+	if err != nil {
+		return "", fmt.Errorf("safeio: %s: %w", p, err)
+	}
+	abs, err := filepath.Abs(resolved)
+	if err != nil {
+		return "", fmt.Errorf("safeio: %s: %w", p, err)
+	}
+	return abs, nil
+}
+
+// ReadNamed reads a file the user named explicitly (ResolveNamed): not
+// confined to root, but it must resolve to a regular file within the size
+// limit.
+func ReadNamed(root, p string, lim Limits) ([]byte, error) {
+	path, err := ResolveNamed(root, p)
+	if err != nil {
+		return nil, err
+	}
+	return readRegular(path, p, lim)
 }
 
 // confine returns the absolute path of rel under root, rejecting escapes by

@@ -115,6 +115,10 @@ severities, statuses and exit codes move:
 ### By area
 
 #### Inputs and CLI
+- A file named in a flag (`--config`, `--ignore`, `--baseline`,
+  `--aws-snapshot`) may be anywhere: an absolute path (with a drive letter
+  on Windows) works, and a symlink to a snapshot bundle is followed (items
+  6, 13). Files darb finds itself stay confined to the root.
 - `darb scan [PATHS...]` and `darb graph [PATHS...]` detect Terraform,
   manifests and snapshots; every usage error prints a message (#3).
 - A Kubernetes tree split across directories (`workloads/`, `rbac/`, ...)

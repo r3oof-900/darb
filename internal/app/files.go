@@ -13,12 +13,15 @@ import (
 )
 
 // LoadConfig reads darb.yaml from the scan root (rel "" or a missing
-// default file gives the default configuration).
+// default file gives the default configuration). A file named with
+// --config (rel != "") may be anywhere: absolute, or relative to the root
+// (item 6).
 func LoadConfig(root, rel string, required bool) (*config.Config, error) {
+	read := safeio.ReadNamed
 	if rel == "" {
-		rel = "darb.yaml"
+		rel, read = "darb.yaml", safeio.ReadFile
 	}
-	data, err := safeio.ReadFile(root, rel, safeio.DefaultLimits())
+	data, err := read(root, rel, safeio.DefaultLimits())
 	switch {
 	case err == nil:
 		return config.Parse(data)

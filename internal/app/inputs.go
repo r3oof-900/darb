@@ -8,9 +8,11 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 
 	"github.com/r3oof-900/darb/internal/collect/awsraw"
+	"github.com/r3oof-900/darb/internal/safeio"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
@@ -58,6 +60,11 @@ func digestFiles(root, p string) string {
 	h := sha256.New()
 	fsys := os.DirFS(root)
 	start := path.Clean(p)
+	if abs, err := safeio.ResolveNamed(root, p); err == nil && filepath.IsAbs(filepath.FromSlash(p)) {
+		// An absolute path named by a flag (item 6): digested from itself,
+		// with the same relative names as a path under the root.
+		fsys, start = os.DirFS(abs), "."
+	}
 	_ = fs.WalkDir(fsys, start, func(name string, d fs.DirEntry, err error) error {
 		if err != nil || !d.Type().IsRegular() {
 			return nil //nolint:nilerr // unreadable entries are the collector's to report
@@ -67,6 +74,9 @@ func digestFiles(root, p string) string {
 			return nil //nolint:nilerr // as above
 		}
 		rel := name[len(start):]
+		if start == "." {
+			rel = "/" + name
+		}
 		var n [8]byte
 		binary.BigEndian.PutUint64(n[:], uint64(len(data)))
 		h.Write([]byte(rel + "\x00"))
