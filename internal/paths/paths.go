@@ -154,6 +154,6 @@ func reachFrom(g *graph.Graph, start state) map[graph.NodeID]bool {
 // TruncationDetail says what a truncated path listing means and how to
 // raise the caps (item 18; the caps are per entry and jewel pair).
 func TruncationDetail(maxPaths, maxDepth int) string {
-	return fmt.Sprintf("the path search for this pair stopped at %d paths or %d edges (paths.max_per_pair, paths.max_depth in darb.yaml raise them): "+
-		"the cut covers every path; the paths listed, the worst case and the score are from the shortest ones found", maxPaths, maxDepth)
+	return fmt.Sprintf("the path search for this pair stopped at %d paths or %d edges (paths.max_per_pair, paths.max_depth in darb.yaml raise them); "+
+		"no finding is hidden: the cut covers every path, and the paths listed, the worst case and the score are from the shortest ones found", maxPaths, maxDepth)
 }

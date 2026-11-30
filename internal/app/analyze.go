@@ -131,7 +131,7 @@ func analyze(l *Loaded, cfg *config.Config, failOn string, edit func(*graph.Grap
 		Graph:          GraphStats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Pairs: len(pairs)},
 		CatalogVersion: catalog.Version, Registry: reg, AccessGraph: g, intended: uncuttable, Inputs: l.Inputs,
 	}
-	a.Gaps = append(slices.Clone(a.Gaps), truncatedGaps(g, pairs, cfg)...)
+	a.Notes = append(a.Notes, truncatedNotes(g, pairs, cfg)...)
 	a.GapsCounted = gapsOverTolerance(a.Gaps, cfg)
 	a.ExitCode = findings.ExitCode(fs, failOn, l.Collected, a.GapsCounted)
 	return a, nil
@@ -221,16 +221,18 @@ func gapsOverTolerance(gaps []coverage.Gap, cfg *config.Config) int {
 	return over
 }
 
-// truncatedGaps (item 18): one coverage gap per pair whose path listing
+// truncatedNotes (items 18, 36): one note per pair whose path listing
 // stopped at a cap, with the caps and how to raise them. The cap is per
-// (entry, jewel) pair.
-func truncatedGaps(g *graph.Graph, pairs []paths.Pair, cfg *config.Config) []coverage.Gap {
-	var out []coverage.Gap
+// (entry, jewel) pair. A note, not a coverage gap: the pairs come from
+// reachability, the cut covers the whole graph and is verified, and the
+// shortest path is listed, so no finding is hidden.
+func truncatedNotes(g *graph.Graph, pairs []paths.Pair, cfg *config.Config) []access.Note {
+	var out []access.Note
 	for i := range pairs {
 		if p := &pairs[i]; p.Truncated {
-			out = append(out, coverage.Gap{
-				Kind: coverage.KindPathsTruncated, Source: "paths",
-				Address: g.Node(p.Entry).Identity + " -> " + g.Node(p.Jewel).Identity,
+			out = append(out, access.Note{
+				Kind:    schema.NotePathsTruncated,
+				Subject: g.Node(p.Entry).Identity + " -> " + g.Node(p.Jewel).Identity,
 				Detail:  paths.TruncationDetail(cfg.Paths.MaxPerPair, cfg.Paths.MaxDepth),
 			})
 		}
