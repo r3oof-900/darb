@@ -74,14 +74,15 @@ func TestRegrantRemovesIdentitySide(t *testing.T) {
 
 	// It can also create a KMS grant to itself: the rewritten decrypt is cut
 	// where kms:CreateGrant is granted, so the cut takes both (the decrypt
-	// and the grant), never the direct decrypt alone.
+	// and the grant), never the direct decrypt alone. (Item 42: one change
+	// takes both, the key policy's delegation narrowed for the role.)
 	grant := `{ Sid = "Grant", Effect = "Allow", Action = ["kms:CreateGrant"], Resource = "*" }`
 	a = analyzeVariant(t, "01_classic/vulnerable", func(dir string) {
 		addStatement(t, dir, putPolicy)
 		addStatement(t, dir, grant)
 	})
 	f = findingFor(a, "DARB-PATH-001", piiBucket)
-	if f == nil || !slices.ContainsFunc(f.Fix, func(s rules.FixStep) bool { return strings.HasSuffix(s.Policy, "(kms:CreateGrant)") }) {
+	if f == nil || !slices.ContainsFunc(f.Fix, func(s rules.FixStep) bool { return strings.Contains(s.Policy, "kms:CreateGrant") }) {
 		t.Fatalf("PutBucketPolicy + CreateGrant: the cut must take the grant too: %+v", f)
 	}
 }

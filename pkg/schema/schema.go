@@ -243,10 +243,13 @@ func (e *Explanation) Label() string {
 	return "Template explanation, not AI-generated (" + e.Note + ")"
 }
 
-// FixStep is one change that breaks one edge.
+// FixStep is one change and the edges it breaks.
 type FixStep struct {
 	Edge string `json:"edge"`
-	Side string `json:"side"`
+	// Edges (item 43): every edge of the finding the change breaks, when it
+	// breaks more than one (Edge is the first); its cost counts once.
+	Edges []string `json:"edges,omitempty"`
+	Side  string   `json:"side"`
 	// Kind: "narrow" (make a broad grant specific), "revoke" (remove an
 	// explicit grant, or detach an AWS managed policy; confirm it is not
 	// needed) or "resolve" (decide an unknown), SCORING.md §4.1.

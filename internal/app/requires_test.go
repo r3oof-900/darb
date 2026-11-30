@@ -11,7 +11,8 @@ import (
 	"github.com/r3oof-900/darb/internal/model"
 )
 
-// Item 41: a side of a principal's direct read or decrypt that holds only
+// Items 41-43, in one pass over every fixture. Item 41: a side of a
+// principal's direct read or decrypt that holds only
 // together with removing its rewrite of the same resource's policy never
 // shows without requires. In every fixture: each such edge's side that
 // changes a grant (narrow or revoke of statements) carries the
@@ -22,10 +23,12 @@ func TestConditionalSidesSayRequires(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conditional := 0
+	conditional, cuts, required := 0, 0, 0
 	for _, v := range variants {
 		name := filepath.Base(filepath.Dir(v)) + "/" + filepath.Base(v)
 		a := analyzeVariant(t, name, nil)
+		c, r := checkCuts(t, name, a) // items 42, 43, on the same analysis
+		cuts, required = cuts+c, required+r
 		g := a.AccessGraph
 		rewrites := map[graph.NodeID]string{} // principal -> the evidence naming what it may rewrite
 		for i := range g.NumEdges() {
@@ -57,12 +60,19 @@ func TestConditionalSidesSayRequires(t *testing.T) {
 	if conditional == 0 {
 		t.Fatal("no fixture has a side conditional on a rewrite: the check checks nothing")
 	}
+	t.Logf("items 42, 43: %d cuts checked, %d chosen sides conditional on a rewrite", cuts, required)
+	if cuts == 0 || required == 0 {
+		t.Fatal("the cut checks check nothing")
+	}
 }
 
-// The requirement is said in every format (scenario 39 read_alone: the
-// direct read holds only with ci's s3:PutBucketPolicy removed).
+// The requirement is said in every format (scenario 29
+// rewrite_unknown_direct: the direct read holds only with ci's undecided
+// s3:PutBucketPolicy removed. Item 42: in 39 read_alone one statement grants
+// the read and the Put*, so its revoke meets the requirement itself and
+// says none).
 func TestRequiresInEveryFormat(t *testing.T) {
-	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "39_rewrite_with_direct", "read_alone")))["normalized.golden.json"]
+	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "29_credential_leak", "rewrite_unknown_direct")))["normalized.golden.json"]
 	l, err := Load(t.Context(), in)
 	if err != nil {
 		t.Fatal(err)

@@ -148,7 +148,8 @@ func (x *exclude) skips(g *graph.Graph, w *Way) bool {
 	return slices.ContainsFunc(w.Detach, func(d graph.Detach) bool { return x.groups[d.Group] })
 }
 
-// Step is one part of one way: what to change, or (resolve) what to decide.
+// Step is one change of a cut, or (resolve) what to decide: one per change
+// however many edges it breaks (item 43), at its price once.
 type Step struct {
 	Edge    graph.EdgeID
 	Fix     int
@@ -157,6 +158,14 @@ type Step struct {
 	Policy  string
 	Resolve string
 	Cost    int64
+	// Edges: every edge of the finding the change breaks (Edge first);
+	// Grants: the statements it changes; Actions: what the edges' requests
+	// need of them (item 44); Requires: what its sides hold only with
+	// (item 41).
+	Edges    []graph.EdgeID
+	Grants   []graph.Grant
+	Actions  []string
+	Requires []graph.Requirement
 }
 
 // Result is the cut of one finding and its alternative.
@@ -186,11 +195,12 @@ func CutFor(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Option
 	if !ok {
 		return Result{}
 	}
-	r := Result{Finite: true, Ways: reuse(g, w.chosen(cut), opts, nil)}
-	r.Cost, r.Steps, r.Pending = price(g, r.Ways)
+	c := newCutter(w, entry)
+	r := Result{Finite: true, Ways: c.improve(w, reuse(g, w.chosen(cut), opts, nil))}
+	r.Cost, r.Steps, r.Pending = price(g, r.Ways, c.dear)
 	if r.Pending {
-		r.Ways = fewestCommands(g, entry, jewel, sel, opts, w, r.Cost, r.Ways)
-		r.Cost, r.Steps, r.Pending = price(g, r.Ways)
+		r.Ways = expand(g, c.moves, opts, nil, c.prune(fewestCommands(g, entry, jewel, sel, opts, w, r.Cost, r.Ways)))
+		r.Cost, r.Steps, r.Pending = price(g, r.Ways, c.dear)
 	}
 	ex := &exclude{alternative: true, edges: map[graph.EdgeID]bool{}, groups: map[string]bool{}, pending: r.Pending}
 	for _, way := range r.Ways {
@@ -204,57 +214,14 @@ func CutFor(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Option
 	r.Shared = w.shared(r.Ways)
 	alt := newCutNetwork(g, entry, jewel, sel, opts, ex)
 	if acut, ok := alt.solve(); ok {
-		r.Alternative = reuse(g, alt.chosen(acut), opts, ex)
-		_, r.AltSteps, _ = price(g, r.Alternative)
+		ac := newCutter(alt, entry)
+		r.Alternative = ac.improve(alt, reuse(g, alt.chosen(acut), opts, ex))
+		_, r.AltSteps, _ = price(g, r.Alternative, ac.dear)
 		if subsetOfResolves(r.AltSteps, r.Steps) {
 			r.Alternative, r.AltSteps = nil, nil
 		}
 	}
 	return r
-}
-
-// price: the steps of the chosen ways and what they cost together (a
-// detach shared by several edges counts once; a resolve step costs 0).
-func price(g *graph.Graph, ws []Way) (cost int64, steps []Step, pending bool) {
-	groups := map[string]bool{}
-	changes := map[string]bool{}
-	dearest := map[string]int64{} // a change priced once, at its dearest way (cutnet.changeArc)
-	for i := range ws {
-		if key := knownChange(g, &ws[i]); key != "" && ws[i].HasKnown {
-			dearest[key] = max(dearest[key], ws[i].Known)
-		}
-	}
-	for i := range ws {
-		way := &ws[i]
-		side := ""
-		if way.Fix >= 0 {
-			side = g.Edge(way.Edge).Fixes[way.Fix].Side
-		}
-		if way.HasKnown {
-			steps = append(steps, knownSteps(g, way, side)...)
-			// One change on edges into different heads (not one unit, see
-			// cutnet.sameChange) is priced once, as a detach is.
-			switch key := knownChange(g, way); {
-			case key == "":
-				cost += way.Known
-			case !changes[key]:
-				changes[key] = true
-				cost += dearest[key]
-			}
-		}
-		for _, d := range way.Detach {
-			steps = append(steps, Step{Edge: way.Edge, Fix: way.Fix, Side: side, Kind: graph.FixRevoke, Policy: d.Policy, Cost: d.Cost})
-			if !groups[d.Group] {
-				groups[d.Group] = true
-				cost += d.Cost
-			}
-		}
-		for _, r := range way.Resolve {
-			steps = append(steps, Step{Edge: way.Edge, Fix: way.Fix, Side: side, Kind: graph.FixResolve, Policy: r.Policy, Resolve: r.Command})
-			pending = true
-		}
-	}
-	return cost, steps, pending
 }
 
 // others: the other sides of a chosen way's edge.
@@ -293,7 +260,8 @@ func subsetOfResolves(alt, chosen []Step) bool {
 	if len(alt) == 0 {
 		return false
 	}
-	for _, a := range alt {
+	for i := range alt {
+		a := &alt[i]
 		if a.Kind != graph.FixResolve || !slices.ContainsFunc(chosen, func(c Step) bool { return c.Kind == graph.FixResolve && c.Resolve == a.Resolve }) {
 			return false
 		}

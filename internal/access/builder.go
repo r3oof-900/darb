@@ -123,6 +123,7 @@ func Build(inv *model.Inventory, opts *Options) *Result {
 	b.nodeRoles()
 	b.reads()
 	b.markAdmins()
+	b.statements()
 	return &Result{Graph: b.g.Build(), Notes: b.notes}
 }
 

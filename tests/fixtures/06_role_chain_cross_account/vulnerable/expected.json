@@ -21,7 +21,8 @@
       ],
       "alternative_fix": [
         "CAN_DECRYPT[for arn:aws:s3:::acme-analytics-warehouse] arn:aws:iam::444455556666:role/analytics-admin -> arn:aws:kms:us-east-1:444455556666:key/tf-aws_kms_key.warehouse",
-        "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::444455556666:role/analytics-admin -> arn:aws:iam::444455556666:role/analytics-admin"
+        "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::444455556666:role/analytics-admin -> arn:aws:iam::444455556666:role/analytics-admin",
+        "CAN_READ arn:aws:iam::444455556666:role/analytics-admin -> arn:aws:s3:::acme-analytics-warehouse"
       ],
       "defaults_used": [
         "eks.irsa.audience",
@@ -49,14 +50,12 @@
           "side": "identity",
           "fix_kind": "revoke",
           "cost": 4,
-          "policy": "arn:aws:iam::aws:policy/AdministratorAccess"
-        },
-        {
-          "edge": "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::444455556666:role/analytics-admin -> arn:aws:iam::444455556666:role/analytics-admin",
-          "side": "identity",
-          "fix_kind": "revoke",
-          "cost": 4,
-          "policy": "arn:aws:iam::aws:policy/AdministratorAccess"
+          "policy": "arn:aws:iam::aws:policy/AdministratorAccess",
+          "edges": [
+            "CAN_DECRYPT[for arn:aws:s3:::acme-analytics-warehouse] arn:aws:iam::444455556666:role/analytics-admin -> arn:aws:kms:us-east-1:444455556666:key/tf-aws_kms_key.warehouse",
+            "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::444455556666:role/analytics-admin -> arn:aws:iam::444455556666:role/analytics-admin",
+            "CAN_READ arn:aws:iam::444455556666:role/analytics-admin -> arn:aws:s3:::acme-analytics-warehouse"
+          ]
         }
       ],
       "status": "confirmed",

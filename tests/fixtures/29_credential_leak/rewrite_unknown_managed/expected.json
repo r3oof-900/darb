@@ -29,14 +29,10 @@
           "fix_kind": "resolve",
           "cost": 0,
           "policy": "arn:aws:iam::aws:policy/DarbExampleNotInSnapshot",
-          "resolve": "tools/refresh-managed-policies"
-        },
-        {
-          "edge": "CAN_READ arn:aws:iam::111122223333:user/ci -> arn:aws:s3:::acme-customer-pii",
-          "side": "identity",
-          "fix_kind": "resolve",
-          "cost": 0,
-          "policy": "arn:aws:iam::aws:policy/DarbExampleNotInSnapshot",
+          "edges": [
+            "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::111122223333:user/ci -> arn:aws:iam::111122223333:user/ci",
+            "CAN_READ arn:aws:iam::111122223333:user/ci -> arn:aws:s3:::acme-customer-pii"
+          ],
           "resolve": "tools/refresh-managed-policies"
         }
       ],

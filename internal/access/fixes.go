@@ -188,6 +188,9 @@ func sideFix(kind graph.Kind, sub, side string, req *eval.Request, docs []*model
 	}
 	grantIDs := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !model.IsGrantDoc(id) })
 	fx.Policy = sideLabel(label, resource, ids, grantIDs)
+	if len(stmts) > 0 {
+		fx.Actions = []string{req.Action} // item 44: what a narrow takes away
+	}
 	switch {
 	case len(stmts) > 0, len(fx.Resolve) == 0 && len(fx.Detach) == 0:
 		// With no granting statement found the grant cannot be shown broad.

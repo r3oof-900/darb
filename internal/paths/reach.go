@@ -9,11 +9,17 @@ import (
 // Breaks reports whether no path of the selection is left once the broken edges are gone
 // (a derived edge breaks with any of its underlying edges).
 func Breaks(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, broken map[graph.EdgeID]bool) bool {
+	return breaksIf(g, entry, jewel, sel, func(id graph.EdgeID) bool { return broken[id] })
+}
+
+// breaksIf: Breaks with the broken edges given by a function; a derived
+// edge is gone with any edge it stands for.
+func breaksIf(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, broken func(graph.EdgeID) bool) bool {
 	gone := func(id graph.EdgeID) bool {
-		if broken[id] {
+		if broken(id) {
 			return true
 		}
-		return slices.ContainsFunc(g.Edge(id).Under, func(u graph.EdgeID) bool { return broken[u] })
+		return slices.ContainsFunc(g.Edge(id).Under, broken)
 	}
 	start := sel.start(entry)
 	seen := map[pstate]bool{start: true}

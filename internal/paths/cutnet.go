@@ -16,11 +16,6 @@ type ukey struct {
 	esc  bool
 }
 
-type gkey struct {
-	group string
-	esc   bool
-}
-
 // skey: units merged because they are one change on edges into one state
 // (sameChange).
 type skey struct {
@@ -51,43 +46,41 @@ type network struct {
 	units  map[ukey]*unit
 	bySig  map[skey]*unit
 	order  []*unit
-	group  map[gkey]int // group arc index
 	sinks  []int
 	jewel  graph.NodeID
+	// moves: the finding's moves (relevant); dearest: each change at its
+	// dearest way among them, what it costs however many of them it breaks
+	// (item 43).
+	moves   []step
+	dearest map[string]int64
+	// byName: the arcs of each change (improve tries those with two or
+	// more as paid: solveFree).
+	byName map[string][]int
 }
 
+// newCutNetwork builds the flow network of one finding: the moves on a way
+// from the entry to the jewel, built once; improve solves it again with
+// changes paid for (solveFree).
 func newCutNetwork(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Options, ex *exclude) *network {
-	w := &network{g: g, opts: opts, sel: sel, ex: ex, states: map[pstate]int{}, units: map[ukey]*unit{}, bySig: map[skey]*unit{}, group: map[gkey]int{}, jewel: jewel}
-	start := sel.start(entry)
+	w := &network{g: g, opts: opts, sel: sel, ex: ex, states: map[pstate]int{}, units: map[ukey]*unit{}, bySig: map[skey]*unit{}, jewel: jewel}
+	start, moves, sinks := relevant(g, entry, jewel, sel)
+	w.moves = moves
+	w.dearest = dearest(g, moves, opts, ex)
 	w.source = w.state(start)
-	seen := map[pstate]bool{start: true}
-	queue := []pstate{start}
-	for len(queue) > 0 {
-		s := queue[0]
-		queue = queue[1:]
-		if sel.sink(s, jewel) {
-			w.sinks = append(w.sinks, w.state(s))
+	for _, s := range sinks {
+		w.sinks = append(w.sinks, w.state(s))
+	}
+	for _, m := range moves {
+		if m.to.route != offRoute {
+			// A step along the protected route: never cut on it (its
+			// edges are uncuttable for every finding, app.intendedEdges),
+			// and a unit, shared per edge and phase, would lead an
+			// off-route walk onto the route's states.
+			w.arcs = append(w.arcs, FlowEdge{From: w.state(m.from), To: w.state(m.to), Cost: Uncuttable})
+			continue
 		}
-		for _, id := range g.Out(s.node) {
-			nx, ok := sel.next(s, id, g.Edge(id))
-			if !ok {
-				continue
-			}
-			if nx.route != offRoute {
-				// A step along the protected route: never cut on it (its
-				// edges are uncuttable for every finding, app.intendedEdges),
-				// and a unit, shared per edge and phase, would lead an
-				// off-route walk onto the route's states.
-				w.arcs = append(w.arcs, FlowEdge{From: w.state(s), To: w.state(nx), Cost: Uncuttable})
-			} else {
-				u := w.unit(id, s.esc, nx)
-				w.arcs = append(w.arcs, FlowEdge{From: w.state(s), To: u.in, Cost: Uncuttable})
-			}
-			if !seen[nx] {
-				seen[nx] = true
-				queue = append(queue, nx)
-			}
-		}
+		u := w.unit(m.id, m.from.esc, m.to)
+		w.arcs = append(w.arcs, FlowEdge{From: w.state(m.from), To: u.in, Cost: Uncuttable})
 	}
 	return w
 }
@@ -161,32 +154,40 @@ func (w *network) unit(id graph.EdgeID, esc bool, to pstate) *unit {
 	}
 	for _, way := range u.ways {
 		end := w.node()
-		var arcs, groups []int
-		if key := knownChange(w.g, &way); way.HasKnown && key != "" {
-			// One change of a policy statement breaks every edge it grants
-			// (items 37, 40): one arc for all of them, as a detach group,
-			// so the cut prices it once, as price does.
-			gi := w.changeArc(key, esc, way.Known)
-			groups = append(groups, gi)
-			w.arc(cur, w.arcs[gi].From, Uncuttable)
-			w.arc(w.arcs[gi].To, end, Uncuttable)
-		} else if way.HasKnown {
-			arcs = append(arcs, w.arc(cur, end, way.Known*scale+w.tieLoss(&way)))
-		}
-		for range way.Resolve {
-			arcs = append(arcs, w.arc(cur, end, 1))
-		}
-		for _, d := range way.Detach {
-			gi := w.groupArc(d, esc)
-			groups = append(groups, gi)
-			w.arc(cur, w.arcs[gi].From, Uncuttable)
-			w.arc(w.arcs[gi].To, end, Uncuttable)
-		}
-		u.arcs, u.groups = append(u.arcs, arcs), append(u.groups, groups)
+		u.arcs, u.groups = append(u.arcs, w.wayArcs(&way, esc, cur, end)), append(u.groups, nil)
 		cur = end
 	}
 	w.arc(cur, w.state(to), Uncuttable)
 	return u
+}
+
+// wayArcs: the arcs of one way from cur to end, one per part (item 42): an
+// arc shared by the edges one change breaks would join their units, a false
+// path from one edge's tail to another's head. A change is priced once by
+// improve, which pays for it and frees its arcs.
+func (w *network) wayArcs(way *Way, esc bool, cur, end int) []int {
+	var arcs []int
+	for i, name := range parts(w.g, way) {
+		var c int64
+		switch {
+		case i == 0 && way.HasKnown:
+			c = w.capacity(name, esc, way.Known) + w.tieLoss(way)
+		case strings.HasPrefix(name, "resolve "):
+			c = 1
+		default:
+			d := way.Detach[slices.IndexFunc(way.Detach, func(d graph.Detach) bool { return d.Group == name })]
+			c = w.capacity(name, esc, d.Cost)
+		}
+		a := w.arc(cur, end, c)
+		arcs = append(arcs, a)
+		if !strings.HasPrefix(name, "resolve ") {
+			if w.byName == nil {
+				w.byName = map[string][]int{}
+			}
+			w.byName[name] = append(w.byName[name], a)
+		}
+	}
+	return arcs
 }
 
 // tieLoss: a key cut (HOLDS_KEY) loses every tie with a cut of the same
@@ -208,16 +209,24 @@ func (w *network) rank(x *Way) int {
 	return 0
 }
 
-func (w *network) groupArc(d graph.Detach, esc bool) int {
-	k := gkey{d.Group, esc}
-	if i, ok := w.group[k]; ok {
-		return i
+// capacity: what an arc of the change named group costs: its price in the
+// finding (dearest).
+func (w *network) capacity(group string, _ bool, cost int64) int64 {
+	return max(cost, w.dearest[group]) * scale
+}
+
+// multiUse: the changes with two arcs or more, sorted: the network pays
+// each arc, so a cut making one of them may be dearer there than it is
+// (item 42).
+func (w *network) multiUse() []string {
+	var out []string
+	for name, arcs := range w.byName {
+		if len(arcs) > 1 {
+			out = append(out, name)
+		}
 	}
-	in := w.node()
-	out := w.node()
-	i := w.arc(in, out, d.Cost*scale)
-	w.group[k] = i
-	return i
+	slices.Sort(out)
+	return out
 }
 
 // shared: how many group arcs a way goes through (its detaches, and its
@@ -230,26 +239,21 @@ func shared(g *graph.Graph, x *Way) int {
 	return n
 }
 
-// changeArc: the arc of one known change (knownChange's key), shared by
-// every way that makes it in one phase (as a detach group: a flow must not
-// cross from one phase of the search to the other through it); its
-// capacity is the dearest pricing of the change (an edge's kind sets it).
-func (w *network) changeArc(key string, esc bool, cost int64) int {
-	k := gkey{"change " + key, esc}
-	if i, ok := w.group[k]; ok {
-		w.arcs[i].Cost = max(w.arcs[i].Cost, cost*scale)
-		return i
-	}
-	in, out := w.node(), w.node()
-	i := w.arc(in, out, cost*scale)
-	w.group[k] = i
-	return i
-}
-
 // solve: the minimum cut, as the set of its arcs.
 func (w *network) solve() (map[int]bool, bool) {
+	return w.solveFree(nil)
+}
+
+// solveFree: the minimum cut with the changes in free paid for (their arcs
+// cost nothing), on the network as built.
+func (w *network) solveFree(free map[string]bool) (map[int]bool, bool) {
 	sink := w.n
 	arcs := slices.Clone(w.arcs)
+	for name := range free {
+		for _, a := range w.byName[name] {
+			arcs[a].Cost = 0
+		}
+	}
 	for _, s := range w.sinks {
 		arcs = append(arcs, FlowEdge{From: s, To: sink, Cost: Uncuttable})
 	}

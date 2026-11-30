@@ -87,11 +87,12 @@
       }
     },
     "fixStep": {
-      "description": "One change that breaks one edge, or (resolve) the unknown to decide first (SCORING.md 4).",
+      "description": "One change and the edges it breaks, or (resolve) the unknown to decide first (SCORING.md 4).",
       "type": "object", "additionalProperties": false,
       "required": ["edge", "side", "fix_kind", "policy", "cost"],
       "properties": {
         "edge": {"type": "string"},
+        "edges": {"description": "Item 43: every edge of the finding this one change breaks, when it breaks more than one (edge is the first); its cost counts once, and the costs of a fix sum to the finding's cut_cost.", "type": "array", "items": {"type": "string"}, "minItems": 2},
         "side": {"enum": ["identity", "resource", "trust", "workload", "rbac", "mapping", "node", "exposure", "credential"]},
         "fix_kind": {"description": "narrow: make a broad grant specific; revoke: remove an explicit grant or detach an AWS managed policy (confirm it is not needed); resolve: decide an unknown grant first (cost 0, no patch).", "enum": ["narrow", "revoke", "resolve"]},
         "policy": {"type": "string"},

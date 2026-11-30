@@ -50,14 +50,10 @@
           "fix_kind": "resolve",
           "cost": 0,
           "policy": "arn:aws:iam::aws:policy/DarbExampleNotInSnapshot",
-          "resolve": "tools/refresh-managed-policies"
-        },
-        {
-          "edge": "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::111122223333:role/payments-api -> arn:aws:iam::111122223333:role/payments-api",
-          "side": "identity",
-          "fix_kind": "resolve",
-          "cost": 0,
-          "policy": "arn:aws:iam::aws:policy/DarbExampleNotInSnapshot",
+          "edges": [
+            "CAN_DECRYPT[for arn:aws:secretsmanager:us-east-1:111122223333:secret:prod/db-aaaaaa] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+            "CAN_ESCALATE[iam:modify-policy] arn:aws:iam::111122223333:role/payments-api -> arn:aws:iam::111122223333:role/payments-api"
+          ],
           "resolve": "tools/refresh-managed-policies"
         }
       ],
@@ -84,7 +80,7 @@
           "side": "resource",
           "fix_kind": "narrow",
           "cost": 2,
-          "policy": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555 key policy (kms:PutKeyPolicy, kms:CreateGrant)"
+          "policy": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555#key-policy Enable IAM User Permissions: stop granting kms:CreateGrant, kms:PutKeyPolicy to arn:aws:iam::111122223333:role/payments-api; the rest of what it grants (kms:*) stays"
         }
       ],
       "alternative_fix_detail": [

@@ -243,7 +243,8 @@ func flow(f *schema.Finding, at []location) []codeFlow {
 func requirements(f *schema.Finding) string {
 	var out []string
 	for _, list := range [][]schema.FixStep{f.Fix, f.OtherSideFix, f.AlternativeFixDetail} {
-		for _, s := range list {
+		for i := range list {
+			s := &list[i]
 			for _, r := range s.Requires {
 				if t := s.Edge + " (" + s.Side + " side): " + r.Text(); !slices.Contains(out, t) {
 					out = append(out, t)

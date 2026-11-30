@@ -115,7 +115,18 @@ severities, statuses and exit codes move:
   it, structured: `{remove: [actions], from, on, unknown}`. The console,
   markdown, HTML and SARIF say it in words ("only together with removing
   kms:PutKeyPolicy and kms:CreateGrant from <role> on <key> (unknown:
-  resolve first)").
+  resolve first)"). A step whose own change removes that rewrite (one
+  statement granting both) shows none; a fix never shows one that no step
+  of the same fix meets (item 42).
+- **New field `edges` in every step** (`fix[]`, `other_side_fix[]`,
+  `alternative_fix_detail[]`; item 43): a step is one change, at its cost
+  once, and `edges` lists every edge of the finding it breaks when there
+  are several (`edge` is the first). **The costs of a finding's `fix`
+  steps always sum to its `cut_cost`** (they could exceed it: one change
+  was a step per edge, each at its cost). A step's `policy` names the
+  statement it changes (item 44): a revoke, the statement and every action
+  it removes; a narrow, what it stops granting, on which resources or to
+  which principals, and that the rest stays.
 
 ### Rule catalog `2.0.0` → `2.3.0`
 
@@ -192,7 +203,20 @@ severities, statuses and exit codes move:
   back (with an unknown condition on the Put*), and a user with a leaked
   key and such rights had only its key as a cut and no alternative (the
   live case of item 37). One change of a policy statement is priced once
-  in the cut. The step of a rewrite names the Put* to remove.
+  in the cut.
+- **Cuts are minimal, and only of this jewel (items 42, 43).** The cut
+  breaks only the edges on a way from the entry to the finding's jewel
+  (a fix listed edges to other jewels through a shared statement), and
+  holds no change it does not need. Item 40 gave one change a single arc
+  of the flow network, shared by its edges; that arc was a false path from
+  one edge to another and could make the cut dearer than needed (scenario
+  39: a key policy change, 8, instead of the statement granting both the
+  read and the `s3:PutBucketPolicy`, 6). It affected the cut only: on
+  every fixture the findings, scores, statuses and exit codes are the same
+  with and without it. The cut is now complete and minimal (no change can
+  go), not guaranteed to be the minimum when changes are shared before and
+  after an escalation (SCORING.md §4.3); a brute-force comparison on small
+  random graphs found no cheaper cut.
 - What decides an unknown depends on where it comes from (item 29): a
   Terraform plan (`--plan`) or `-var-file` is suggested only for a value of
   a Terraform input; a user's key state says to collect the credential

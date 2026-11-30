@@ -27,12 +27,6 @@
           "edge": "CAN_READ arn:aws:iam::111122223333:user/ci -> arn:aws:s3:::acme-customer-pii",
           "side": "identity",
           "fix_kind": "revoke",
-          "cost": 3
-        },
-        {
-          "edge": "CAN_READ arn:aws:iam::111122223333:user/ci -> arn:aws:s3:::acme-customer-pii",
-          "side": "identity",
-          "fix_kind": "revoke",
           "cost": 4
         }
       ],
