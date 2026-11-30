@@ -59,10 +59,13 @@ func TestConditionalSidesSayRequires(t *testing.T) {
 	}
 }
 
-// The requirement is said in every format (scenario 39 read_alone: the
-// direct read holds only with ci's s3:PutBucketPolicy removed).
+// The requirement is said in every format (scenario 29
+// rewrite_unknown_direct: the direct read holds only with ci's undecided
+// s3:PutBucketPolicy removed. Item 42: in 39 read_alone one statement grants
+// the read and the Put*, so its revoke meets the requirement itself and
+// says none).
 func TestRequiresInEveryFormat(t *testing.T) {
-	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "39_rewrite_with_direct", "read_alone")))["normalized.golden.json"]
+	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "29_credential_leak", "rewrite_unknown_direct")))["normalized.golden.json"]
 	l, err := Load(t.Context(), in)
 	if err != nil {
 		t.Fatal(err)

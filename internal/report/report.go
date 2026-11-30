@@ -133,8 +133,9 @@ func location(l *model.SourceLocation) *schema.Location {
 
 func steps(fs []rules.FixStep) []schema.FixStep {
 	out := make([]schema.FixStep, len(fs))
-	for i, f := range fs {
-		out[i] = schema.FixStep{Edge: f.Edge, Side: f.Side, Kind: f.Kind, Policy: f.Policy, Cost: f.Cost, Resolve: f.Resolve}
+	for i := range fs {
+		f := &fs[i]
+		out[i] = schema.FixStep{Edge: f.Edge, Edges: f.Edges, Side: f.Side, Kind: f.Kind, Policy: f.Policy, Cost: f.Cost, Resolve: f.Resolve}
 		for _, r := range f.Requires {
 			out[i].Requires = append(out[i].Requires, schema.Requirement{Remove: r.Remove, From: r.From, On: r.On, Unknown: r.Unknown})
 		}

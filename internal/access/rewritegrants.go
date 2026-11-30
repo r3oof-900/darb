@@ -139,11 +139,6 @@ func (b *builder) rewriteVia(p *model.Principal, resource, account string, res [
 	if !grants(best.Verdict) {
 		return nil
 	}
-	// The step names what to take away (item 40): the rewrite, not the
-	// access itself, so it reads apart from the principal's own edge.
-	for i := range fixes {
-		fixes[i].Policy += " (" + strings.Join(granting, ", ") + ")"
-	}
 	return &rewriteGrant{doc: doc, fixes: nonNil(fixes), decision: *best, actions: granting}
 }
 

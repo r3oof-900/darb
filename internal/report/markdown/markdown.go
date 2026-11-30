@@ -142,17 +142,31 @@ func fix(f *schema.Finding) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Recommended fix (cost %d, not verified; `darb remediate` verifies it):\n", f.CutCost)
-	for _, s := range f.Fix {
-		if s.Kind == "resolve" {
-			fmt.Fprintf(&b, "- resolve %s first: %s\n", code(s.Policy), code(s.Resolve))
-			continue
-		}
-		fmt.Fprintf(&b, "- %s the grant in %s (%s side) to break %s\n", s.Kind, code(s.Policy), s.Side, code(s.Edge))
-		for _, r := range s.Requires { // item 41: holds only with the rewrite removed
-			fmt.Fprintf(&b, "  - %s\n", r.Text())
-		}
+	for i := range f.Fix {
+		b.WriteString(fixStep(&f.Fix[i]))
 	}
 	return b.String() + "\n"
+}
+
+// fixStep is one step of the recommended fix: one change, every edge it
+// breaks (item 43), and what it holds only with (item 41).
+func fixStep(s *schema.FixStep) string {
+	if s.Kind == "resolve" {
+		return fmt.Sprintf("- resolve %s first: %s\n", code(s.Policy), code(s.Resolve))
+	}
+	breaks := code(s.Edge)
+	if len(s.Edges) > 1 {
+		parts := make([]string, len(s.Edges))
+		for i, e := range s.Edges {
+			parts[i] = code(e)
+		}
+		breaks = strings.Join(parts, ", ")
+	}
+	out := fmt.Sprintf("- %s the grant in %s (%s side, cost %d) to break %s\n", s.Kind, code(s.Policy), s.Side, s.Cost, breaks)
+	for _, r := range s.Requires {
+		out += fmt.Sprintf("  - %s\n", r.Text())
+	}
+	return out
 }
 
 func postureRow(f *schema.Finding) string {

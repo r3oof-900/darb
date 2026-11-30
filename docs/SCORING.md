@@ -471,14 +471,48 @@ needs), with the trust side (cost 5) as the other fix.
 
 - `chokepoints`: the cut edges, in the notation `KIND[sub][for J] from -> to`
   (`RUNS_AS[k8s-token]`, `CAN_ESCALATE[iam:modify-policy]`, `CAN_ESCALATE[rbac]`,
-  ...: two escalations between the same nodes stay distinct); `cut_cost`:
-  the sum of the costs of the distinct changes (a detach shared by several
-  edges counts once).
-- `fix`: for each cut edge, the side the cut chose (its cheapest), its
-  `fix_kind` (`narrow` | `revoke`), the policy to change and its cost;
-  `other_side_fix`: the other sides that also break that edge, dearer. The
-  console prints a revoke with a warning: *this removes an explicit grant;
-  confirm it is not needed*.
+  ...: two escalations between the same nodes stay distinct): every edge of
+  the finding the chosen changes break, and only edges on a way from the
+  entry to this jewel (item 43); `cut_cost`: the sum of the costs of the
+  distinct changes (a detach shared by several edges counts once).
+- `fix`: one step per change (item 43): its side, its `fix_kind` (`narrow`
+  | `revoke`), what it changes and its cost, counted once however many
+  edges it breaks; `edges` lists them when there are several (`edge` is the
+  first). The steps' costs sum to `cut_cost`, always
+  (`TestCutInvariantsOnFixtures`). A statement change is priced at the
+  dearest edge kind it breaks in the finding (one statement granting a read
+  and the `s3:PutBucketPolicy` of its rewrite: the rewrite's revoke, 4). It
+  names the statement (item 44): a revoke, the statement and every action
+  it removes (`<policy> Buckets (s3:GetObject, s3:PutObject,
+  s3:PutBucketPolicy, s3:ListBucket)`); a narrow, what the statement stops
+  granting, on which resources (identity side) or to which principals
+  (resource and trust sides), and that the rest of what it grants stays.
+  `other_side_fix`: the other sides that also break each cut edge, dearer.
+  The console prints a revoke with a warning: *this removes an explicit
+  grant; confirm it is not needed*.
+- **How the cut is found (item 42).** The flow network holds the moves from
+  the entry that lie on a way to the jewel, each part of each side its own
+  arc. One change breaks several edges, but an arc shared by them would join
+  their units: a false path from one edge's tail to another's head, which
+  can make the min-cut choose a dearer change (it did since item 40, for
+  the cut only: no finding, score, status or exit code changed, checked on
+  every fixture). So the network pays a change once per edge it breaks;
+  a greedy search then takes each change with two arcs or more as paid
+  (its arcs free, its price counted once), keeps the cheapest cut at its
+  true price, and repeats until nothing is cheaper. Then every change the
+  cut holds without is dropped (a breadth-first search over the finding's
+  moves), dearest first. The result is **complete** (no path is left,
+  `cut_incomplete`) and **minimal** (no change can go: without any one, a
+  path is left; checked after every cut). It is **not guaranteed to be the
+  minimum** when changes are shared between edges, before and after an
+  escalation: the greedy search may miss a cheaper set of changes. The
+  property test `TestCutIsMinimalAndPricedOnce` compares it by brute force
+  with every set of changes on small random graphs (thousands of cuts, a
+  thousand with two changes or more, with escalations and edges towards
+  another jewel) and has found no cheaper cut. A side that holds only
+  together with removing a rewrite (`requires`, §4.2) has that rewrite cut
+  in the same fix; a step whose own change removes the rewrite shows no
+  requirement.
 - `alternative_fix`: the cheapest **complete** cut that shares no edge with
   the chosen one: it breaks every path of the finding, the dominated paths
   included (DESIGN.md §8); `alternative_fix_detail`: the cheapest fix of each

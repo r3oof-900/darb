@@ -87,7 +87,8 @@ func EvidenceOf(f *schema.Finding) Evidence {
 		Rule: f.Rule, Title: f.Title, Severity: f.Severity, Score: f.Score, Status: f.Status,
 		Entry: f.Entry, Jewel: f.Jewel, Resource: f.Resource, Path: f.Path, Undecided: f.Undecided,
 	}
-	for _, s := range f.Fix {
+	for i := range f.Fix {
+		s := &f.Fix[i]
 		e.Fix = append(e.Fix, Step{Edge: s.Edge, Side: s.Side, Kind: s.Kind, Policy: s.Policy, Resolve: s.Resolve})
 	}
 	for _, d := range f.DefaultsUsed {

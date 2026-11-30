@@ -66,8 +66,13 @@ func mergeSide(into, fx *graph.Fix) {
 	}
 }
 
-// unionParts adds fx's grants, detaches and resolve steps to into's.
+// unionParts adds fx's grants, detaches, resolve steps and actions to into's.
 func unionParts(into, fx *graph.Fix) {
+	for _, a := range fx.Actions {
+		if !slices.Contains(into.Actions, a) {
+			into.Actions = append(into.Actions, a)
+		}
+	}
 	for _, g := range fx.Grants {
 		if !slices.Contains(into.Grants, g) {
 			into.Grants = append(into.Grants, g)

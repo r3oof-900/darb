@@ -1796,17 +1796,43 @@ intended_access:
     `paths.Result.Shared` names the merged edges, which the cut breaks with
     the chosen ones (`TestPropertyCutLeavesNoNewFindingForThePair`).
   - **Different heads**: merging inside the network would add false paths
-    (u1 -> g -> v2), so the edges keep their own units; the change is
-    priced once after the cut, as a detach is, and listed per edge. The
-    cut found is then **not necessarily the cheapest**: the network may
-    choose it while counting the change once per edge. In the scenarios
-    this happens only for resolve steps (cost 0: the same unknown managed
-    policy behind a decrypt and a self escalation, scenario 19's
-    `unknown_managed_policy`), so no price there depends on it.
+    (u1 -> g -> v2), so the edges keep their own units and every part of
+    a side is its own arc. (Item 40 had given one change a single arc per
+    phase of the search, shared by its edges: that is such a false path,
+    and it could make the min-cut choose a dearer change, as in scenario
+    39, 8 instead of 6. It changed the cut only: every fixture's findings,
+    scores, statuses and exit codes are the same with and without it,
+    item 42.)
+  - **Repricing and pruning (item 42).** The network then pays a change
+    once per edge it breaks. A greedy search takes each change with two
+    arcs or more as paid (its arcs free, its price counted once), keeps
+    the cheapest cut at its true price, and repeats until nothing is
+    cheaper; then every change the cut holds without is dropped, dearest
+    first, by a breadth-first search over the finding's moves
+    (`paths/improve.go`). A side that holds only with its principal's
+    rewrite of the same resource removed (`requires`) keeps that rewrite's
+    edges cut in the same fix, adding their cheapest way when the cut left
+    them. The cut is **complete and minimal** (no change can go; checked
+    after every cut, `CutRedundant`), **not guaranteed to be the minimum**
+    when changes are shared between edges, before and after an escalation:
+    a greedy search can miss a cheaper set of changes. The property test
+    compares it by brute force with every set of changes on small random
+    graphs and has found no cheaper cut.
+  - **Only this jewel (item 43).** The network holds only the moves from
+    the entry that lie on a way to the finding's jewel (the states a sink
+    state is reached from); a change that also breaks edges towards
+    another jewel lists only this finding's edges. Each change is one
+    step, at its dearest way among the finding's moves, naming every edge
+    of the finding it breaks (`edges`); the steps sum to `cut_cost`.
   Tested: `TestSharedChangesCountOnceAndBreakEverything` (random graphs:
-  no change counted twice; making the chosen changes leaves no path) and
-  `TestCutStepsNameTheirChangeOnce` (every step names a policy or a resolve
-  command; no change listed twice for one edge).
+  no change counted twice; making the chosen changes leaves no path),
+  `TestCutIsMinimalAndPricedOnce` (random graphs with escalations and
+  another jewel: the steps sum to the cost, each change once; the cut is
+  complete and minimal; every step's edge is on a way to the jewel; no
+  cheaper set of changes, by brute force), `TestCutInvariantsOnFixtures`
+  (every fixture: the sum, minimality, and every `requires` met in the same
+  fix) and `TestCutStepsNameTheirChangeOnce` (every step names a policy or a
+  resolve command; no change listed twice for one edge).
 
 **Encryption-context fixes (decided in the Phase 4 review, scenarios 2a–2c).**
 A fix that scopes `kms:Decrypt` to one bucket must use the context S3 sends:

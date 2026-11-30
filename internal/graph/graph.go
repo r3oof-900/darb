@@ -99,6 +99,8 @@ type Fix struct {
 	// Requires (item 41): what must change too for this side to hold: the
 	// principal's rewrite of the same resource's policy (SCORING.md 4.2).
 	Requires []Requirement
+	// Actions: the actions of the edge's requests this side grants (item 44).
+	Actions []string
 }
 
 // Requirement lists the Put* actions to remove from a principal on a
@@ -216,6 +218,7 @@ type Graph struct {
 	index map[model.ID]NodeID
 	edges []Edge
 	start []int32
+	stmts statements
 }
 
 // Builder accumulates nodes and edges.
@@ -223,6 +226,7 @@ type Builder struct {
 	nodes []Node
 	index map[model.ID]NodeID
 	edges []Edge
+	stmts statements
 }
 
 // NewBuilder returns an empty builder.
@@ -303,7 +307,7 @@ func (b *Builder) Build() *Graph {
 	}
 	slices.SortFunc(order, func(x, y NodeID) int { return cmp.Compare(b.nodes[x].ID, b.nodes[y].ID) })
 	renum := make([]NodeID, len(b.nodes))
-	g := &Graph{index: map[model.ID]NodeID{}}
+	g := &Graph{index: map[model.ID]NodeID{}, stmts: b.stmts}
 	for newID, old := range order {
 		renum[old] = NodeID(newID)
 		g.nodes = append(g.nodes, b.nodes[old])

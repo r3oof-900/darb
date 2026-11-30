@@ -46,6 +46,7 @@ func verifyCut(in *rules.Input, p *paths.Pair, s *selection, r *paths.Result, f 
 		broken[e] = true
 	}
 	f.CutIncomplete = !paths.Breaks(in.Graph, p.Entry, p.Jewel, &s.sel, broken)
+	f.CutRedundant = paths.Redundant(in.Graph, p.Entry, p.Jewel, &s.sel, cutOptions(in), r.Ways)
 }
 
 // likely names the likely-intended pairs (item 9) the finding's paths go

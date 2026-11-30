@@ -201,8 +201,11 @@ type Finding struct {
 	LikelyIntended []LikelyIntended `json:"likely_intended,omitempty"`
 	// CutIncomplete: the cut leaves a path (a darb bug, item 32): its fix
 	// is not to be trusted.
-	CutIncomplete     bool   `json:"cut_incomplete,omitempty"`
-	RemediationStatus string `json:"remediation_status,omitempty"`
+	CutIncomplete bool `json:"cut_incomplete,omitempty"`
+	// CutRedundant (item 42): changes of the cut it holds without; none,
+	// by construction (a check, as CutIncomplete is).
+	CutRedundant      []string `json:"-"`
+	RemediationStatus string   `json:"remediation_status,omitempty"`
 	// Posture findings.
 	Resource   string   `json:"resource,omitempty"`
 	ResourceID model.ID `json:"-"`
@@ -222,7 +225,10 @@ func (f *Finding) CutFinite() bool { return len(f.ChokepointEdge) > 0 && !f.NoFi
 // decide first.
 type FixStep struct {
 	Edge string `json:"edge"`
-	Side string `json:"side"`
+	// Edges (item 43): every edge of the finding the change breaks, when
+	// more than one (Edge is the first); its cost counts once.
+	Edges []string `json:"edges,omitempty"`
+	Side  string   `json:"side"`
 	// Kind: "narrow" (make a broad grant specific), "revoke" (remove an
 	// explicit grant, or detach an AWS managed policy; confirm it is not
 	// needed) or "resolve" (decide an unknown: no change), SCORING.md §4.1.

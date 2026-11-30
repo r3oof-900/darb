@@ -25,7 +25,8 @@ func checkCutSteps(t *testing.T, name string, a *Analysis) {
 func checkSteps(t *testing.T, name string, f *rules.Finding, steps []rules.FixStep) {
 	t.Helper()
 	seen := map[string]string{}
-	for _, s := range steps {
+	for i := range steps {
+		s := &steps[i]
 		if s.Policy == "" && s.Resolve == "" {
 			t.Errorf("%s %s %s -> %s: step %s %s on %q names no policy and no resolve command", name, f.Rule, f.Entry, f.Jewel, s.Side, s.Kind, s.Edge)
 		}

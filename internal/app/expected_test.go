@@ -93,14 +93,13 @@ type expectedRemediation struct {
 }
 
 type expectedFix struct {
-	Edge string `json:"edge"`
-	Side string `json:"side"`
-	Kind string `json:"fix_kind"`
-	Cost int64  `json:"cost"`
-	// Policy: compared where stated (a detach names the managed policy, a
-	// resolve step the unknown policy); Resolve: the deciding command.
-	Policy  string `json:"policy,omitempty"`
-	Resolve string `json:"resolve,omitempty"`
+	Edge    string   `json:"edge"`
+	Edges   []string `json:"edges,omitempty"` // item 43: every edge one change breaks
+	Side    string   `json:"side"`
+	Kind    string   `json:"fix_kind"`
+	Cost    int64    `json:"cost"`
+	Policy  string   `json:"policy,omitempty"` // compared where stated
+	Resolve string   `json:"resolve,omitempty"`
 }
 
 type expectedEdge struct {
@@ -110,8 +109,9 @@ type expectedEdge struct {
 // fixSteps keeps a step's policy only where the expected step states one.
 func fixSteps(want []expectedFix, steps []rules.FixStep) []expectedFix {
 	out := []expectedFix{}
-	for i, s := range steps {
-		x := expectedFix{Edge: s.Edge, Side: s.Side, Kind: s.Kind, Cost: s.Cost, Resolve: s.Resolve}
+	for i := range steps {
+		s := &steps[i]
+		x := expectedFix{Edge: s.Edge, Edges: s.Edges, Side: s.Side, Kind: s.Kind, Cost: s.Cost, Resolve: s.Resolve}
 		if i < len(want) && want[i].Policy != "" {
 			x.Policy = s.Policy
 		}

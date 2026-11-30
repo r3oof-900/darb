@@ -151,9 +151,10 @@ func finding(p *printer, f *schema.Finding) {
 			p.printf("    alternative fix: %s\n", alt)
 		}
 	}
-	for _, s := range f.AlternativeFixDetail {
+	for i := range f.AlternativeFixDetail {
+		s := &f.AlternativeFixDetail[i]
 		p.printf("    alternative fix: %s\n", s.Edge)
-		p.step("      ", &s)
+		p.step("      ", s)
 	}
 	for _, d := range f.DefaultsUsed {
 		p.printf("    relies on a default: %s = %s (%s)\n", d.Setting, d.Value, d.Reference)
@@ -166,11 +167,11 @@ func finding(p *printer, f *schema.Finding) {
 
 // fixes prints the chosen side of each cut edge and the other sides.
 func (p *printer) fixes(f *schema.Finding) {
-	for _, s := range f.Fix {
-		p.step("      ", &s)
+	for i := range f.Fix {
+		p.step("      ", &f.Fix[i])
 	}
-	for _, s := range f.OtherSideFix {
-		p.step("      or the ", &s)
+	for i := range f.OtherSideFix {
+		p.step("      or the ", &f.OtherSideFix[i])
 	}
 }
 
@@ -193,6 +194,9 @@ func (p *printer) step(prefix string, s *schema.FixStep) {
 		p.printf("%s%s side, %s: revoke the KMS grant %s on %s (cost %d)\n", prefix, s.Side, s.Kind, grant, key, s.Cost)
 	} else {
 		p.printf("%s%s side, %s: change %s (cost %d)\n", prefix, s.Side, s.Kind, s.Policy, s.Cost)
+	}
+	if len(s.Edges) > 1 { // item 43: one change, several edges of this finding
+		p.printf("%s  one change, breaks: %s\n", indent, strings.Join(s.Edges, "; "))
 	}
 	if s.Kind == "revoke" {
 		p.printf("%s  this removes an explicit grant; confirm it is not needed\n", indent)
