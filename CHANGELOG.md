@@ -160,6 +160,12 @@ severities, statuses and exit codes move:
   objects (item 17).
 
 #### Remediation
+- What decides an unknown depends on where it comes from (item 29): a
+  Terraform plan (`--plan`) or `-var-file` is suggested only for a value of
+  a Terraform input; a user's key state says to collect the credential
+  report; darb's own unknowns (an object key under a granted prefix, the
+  name of compute an attacker creates, a bucket's region, a cluster's OIDC
+  issuer) say what decides them. A live AWS policy no longer says `--plan`.
 - Intended access protects only the workload's own route; other routes
   to an intended pair are reported (item 1, #6).
 - A likely-intended read (a bucket policy naming the role) is dear, not
