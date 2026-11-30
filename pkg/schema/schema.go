@@ -363,6 +363,11 @@ const (
 	// reached by a route other than the workload's own identity; that route
 	// is reported, only the declared one is protected (DESIGN.md §9.1).
 	NoteIntendedOtherRoute = "intended-access-other-route"
+	// NotePathsTruncated (item 36): the path listing of a pair stopped at
+	// paths.max_per_pair or paths.max_depth. No finding is hidden, so it
+	// is a note, not a coverage gap: it counts toward no tolerance and
+	// never makes the exit code 3. The console prints it as a note.
+	NotePathsTruncated = "paths-truncated"
 )
 
 // Graph summarises the access graph.

@@ -76,7 +76,9 @@ severities, statuses and exit codes move:
   `/aws-service-role/`; paths through one are gone.
 - **Path listing (items 32, 18).** Shortest paths first; a pair with more
   than 100 paths or 10 edges is listed partially with a `paths-truncated`
-  gap. Both caps are set in darb.yaml: `paths.max_per_pair` (default 100)
+  coverage **note** (not a gap: no finding is hidden, so it never makes the
+  exit code 3; item 36); a finding is marked `paths_truncated` only when
+  the paths it lists reach the cap. Both caps are set in darb.yaml: `paths.max_per_pair` (default 100)
   and `paths.max_depth` (default 10). The cut always covers every path. A same-account read granted by both an identity and a bucket policy
   is one side with two parts, not two separate sides.
 - **Exit codes.** `scan --aws-snapshot DIR` without `manifest.json` is
@@ -94,7 +96,8 @@ severities, statuses and exit codes move:
   active access key, exposure 700; the path starts `HOLDS_KEY`).
 - New coverage notes and gap kinds: `intended-access-other-route`,
   `scan-time`, `Service account tokens by annotation`, `IAM users in
-  Terraform`, a classification note, `paths-truncated`, `timeout`.
+  Terraform`, a classification note, the `paths-truncated` note, the
+  `timeout` gap.
 - Report `inputs` list what was read (each directory with its digest),
   not the units of analysis.
 - The evidence of a floored path names the administrator it takes over.
@@ -315,8 +318,11 @@ what is modelled", never "secure".
 - **Behaviour change:** each pair's paths are listed shortest first, so at
   the cap of 100 the longest are dropped (a direct read was missed before,
   scenario 34). New `paths.max_per_pair` and `paths.max_depth` in darb.yaml.
-- New coverage gap kind `paths-truncated` per truncated pair, and new finding
-  fields `paths_truncated_detail` (the caps and how to raise them) and
+- A `paths-truncated` coverage note per truncated pair (item 36: a note,
+  not a gap, so it never makes the exit code 3; it was a gap before the
+  live test showed 39 of them turning a small cluster's scan into exit 3),
+  and new finding fields `paths_truncated_detail` (the caps and how to raise
+  them; only when the finding's own listing reached the cap) and
   `cut_incomplete` (a cut that leaves a path: a darb bug, never expected).
 - An edge granted by both the identity and the resource policy in one
   account is cut by changing both (one side of two parts, their sum, two

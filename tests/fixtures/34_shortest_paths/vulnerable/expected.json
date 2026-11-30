@@ -91,14 +91,18 @@
       "fingerprint": "73b48c495843d6e3a54ec570dd532f31b34cb998403b8d11078d3cee44a5bb51"
     }
   ],
-  "gaps": [
+  "notes": [
     {
-      "kind": "paths-truncated",
+      "subject": "arn:aws:iam::111122223333:user/ci#access-keys -> arn:aws:s3:::acme-customer-pii",
       "contains": [
         "stopped at 100 paths or 10 edges",
-        "paths.max_per_pair"
+        "paths.max_per_pair",
+        "no finding is hidden"
       ]
     }
+  ],
+  "gaps_absent": [
+    "stopped at 100 paths"
   ],
   "absent": [],
   "intended_access": [],

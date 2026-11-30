@@ -137,7 +137,7 @@ func build(in *rules.Input, p *paths.Pair, s *selection, jewels int) rules.Findi
 	f := rules.Finding{
 		Entry: entry.Identity, Jewel: g.Node(p.Jewel).Identity, JewelClassification: class, JewelClassifiedBy: by,
 		EntryID: entry.ID, JewelID: g.Node(p.Jewel).ID,
-		PathEdges: primary, Paths: len(s.paths), Truncated: p.Truncated, Factors: wf, Confirmed: true,
+		PathEdges: primary, Paths: len(s.paths), Truncated: listingCapped(in, p, len(s.paths)), Factors: wf, Confirmed: true,
 		Location: rules.SourceOf(in.Inventory, entry.ID), Rule: s.rule,
 		AlsoFixes: []rules.FindingRef{}, Uncuttable: []rules.UncuttableEdge{},
 	}

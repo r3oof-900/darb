@@ -27,8 +27,22 @@ type log struct {
 }
 
 type run struct {
-	Tool    tool     `json:"tool"`
-	Results []result `json:"results"`
+	Tool        tool         `json:"tool"`
+	Invocations []invocation `json:"invocations,omitempty"`
+	Results     []result     `json:"results"`
+}
+
+// invocation carries the scan's notes that every SARIF consumer should
+// show (item 36: a truncated path listing), as notifications of level
+// "note"; present only when there is one.
+type invocation struct {
+	ExecutionSuccessful        bool           `json:"executionSuccessful"`
+	ToolExecutionNotifications []notification `json:"toolExecutionNotifications"`
+}
+
+type notification struct {
+	Level   string  `json:"level"`
+	Message message `json:"message"`
 }
 
 type tool struct {
@@ -139,7 +153,22 @@ func (Reporter) Write(w io.Writer, r *schema.Report) error {
 	enc.SetEscapeHTML(false)
 	// %SRCROOT% is left to the consumer (code scanning maps it to the
 	// checkout), so the report names no local directory.
-	return enc.Encode(log{Schema: schemaURI, Version: "2.1.0", Runs: []run{{Tool: tool{Driver: d}, Results: results}}})
+	return enc.Encode(log{Schema: schemaURI, Version: "2.1.0", Runs: []run{{Tool: tool{Driver: d}, Invocations: invocations(r), Results: results}}})
+}
+
+// invocations: the truncated path listings (item 36), one note each with
+// the pair, the caps and how to raise them; nil when there is none.
+func invocations(r *schema.Report) []invocation {
+	var notes []notification
+	for _, n := range r.Coverage.Notes {
+		if n.Kind == schema.NotePathsTruncated {
+			notes = append(notes, notification{Level: "note", Message: message{"Paths of " + n.Subject + ": " + n.Detail}})
+		}
+	}
+	if len(notes) == 0 {
+		return nil
+	}
+	return []invocation{{ExecutionSuccessful: true, ToolExecutionNotifications: notes}}
 }
 
 func convert(f *schema.Finding) result {

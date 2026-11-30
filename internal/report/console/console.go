@@ -62,7 +62,8 @@ func (Reporter) Write(w io.Writer, r *schema.Report) error {
 
 // warnings prints the notes a reader must see before trusting the result:
 // unknown grants (managed policies missing from the snapshot), incomplete
-// or unknown service coverage, TLS verification off.
+// or unknown service coverage, TLS verification off; and, as notes, the
+// pairs whose path listing stopped at a cap (item 36).
 func (p *printer) warnings(notes []schema.Note) {
 	n := 0
 	for _, note := range notes {
@@ -71,6 +72,8 @@ func (p *printer) warnings(notes []schema.Note) {
 			p.printf("WARNING: %s\n", note.Detail)
 		case schema.NoteServiceCoverage:
 			p.printf("WARNING: coverage of %s: %s\n", note.Subject, note.Detail)
+		case schema.NotePathsTruncated:
+			p.printf("note: paths of %s: %s\n", note.Subject, note.Detail) // item 36: a note, not a gap
 		default:
 			continue
 		}

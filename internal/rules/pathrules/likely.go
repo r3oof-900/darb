@@ -13,9 +13,20 @@ import (
 func annotate(in *rules.Input, p *paths.Pair, s *selection, r *paths.Result, f *rules.Finding) {
 	likely(in, s.paths, r, f)
 	verifyCut(in, p, s, r, f)
-	if p.Truncated && in.Cuts != nil {
+	if f.Truncated {
 		f.TruncatedDetail = paths.TruncationDetail(in.Cuts.MaxPaths, in.Cuts.MaxDepth)
 	}
+}
+
+// listingCapped (item 36): a finding is truncated only when the paths it
+// lists reached paths.max_per_pair. The pair's listing counts every path,
+// the dominated escalations a direct finding does not show included, so a
+// pair can stop at the cap while its finding lists one path; that is the
+// pair's note (paths-truncated), not the finding's. A pair cut at
+// paths.max_depth is the note only: its deeper paths are longer than
+// every one listed.
+func listingCapped(in *rules.Input, p *paths.Pair, listed int) bool {
+	return p.Truncated && in.Cuts != nil && listed >= in.Cuts.MaxPaths
 }
 
 // verifyCut (item 32): once the cut's edges are gone (with the edges its

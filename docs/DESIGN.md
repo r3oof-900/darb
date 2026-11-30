@@ -1323,9 +1323,16 @@ independently of the attack path to Z.
    jewel is reachable. This is exact and linear.
 2. **Path enumeration** for explanation: shortest first (item 32), cycle-safe,
    deterministic, max depth (default 10), and a per-(entry, jewel) cap (default
-   100; `paths` in darb.yaml). When a cap is hit the finding says so and a
-   `paths-truncated` coverage gap names the pair, the caps and how to raise them
-   (item 18); it is never silent. The cut never depends on the listing (3).
+   100; `paths` in darb.yaml). When a cap is hit a `paths-truncated` coverage
+   **note** names the pair, the caps and how to raise them (item 18); it is never
+   silent. It is a note, not a gap (item 36): the pairs come from reachability
+   (1), the cut covers the whole graph and is verified (3), and the shortest path
+   is listed, so no finding is hidden; it counts toward no tolerance and never
+   makes the exit code 3. A finding is marked `paths_truncated` only when the
+   paths it lists reach the cap: the pair's listing counts every path, the
+   dominated escalations a direct finding does not show included, so a pair can
+   stop at the cap while its finding lists one path (`TestTruncationIsPerFinding`).
+   The cut never depends on the listing (3).
 3. **Chokepoints** are computed by **weighted minimum cut** (Dinic max-flow,
    integer capacities = cut costs, `∞` for uncuttable edges) between a super-source
    over the entries and the jewel. We choose the canonical cut closest to the source
