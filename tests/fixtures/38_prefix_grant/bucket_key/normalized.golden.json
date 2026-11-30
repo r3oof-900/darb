@@ -1,0 +1,84 @@
+{
+  "addons": [],
+  "boundaries": [],
+  "clusters": [],
+  "collected": 1,
+  "entry_points": [
+    {
+      "public": "true",
+      "reason": "credential-leak",
+      "workload": "arn:aws:iam::111122223333:user/analyst"
+    }
+  ],
+  "exposures": [],
+  "gaps": [],
+  "mappings": [],
+  "network_policies": [],
+  "node_groups": [],
+  "pod_identity": [],
+  "policies": [
+    {
+      "kind": "resource",
+      "policy": "arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838#key-policy",
+      "source": "arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838 via kms:GetKeyPolicy",
+      "statements": [
+        "Allow kms:* on * (0 conditions)"
+      ],
+      "target": "arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "identity",
+      "policy": "arn:aws:iam::111122223333:policy/analyst-read",
+      "source": "arn:aws:iam::111122223333:policy/analyst-read via iam:GetAccountAuthorizationDetails",
+      "statements": [
+        "Allow s3:GetObject on arn:aws:s3:::acme-customer-pii/orders/* (0 conditions)",
+        "Allow kms:Decrypt on arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838 (1 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:user/analyst",
+      "unresolved_statements": 0
+    }
+  ],
+  "principals": [
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:user/analyst",
+      "kind": "aws:iam:user",
+      "source": "arn:aws:iam::111122223333:user/analyst via iam:GetAccountAuthorizationDetails"
+    }
+  ],
+  "rbac": [],
+  "resources": [
+    {
+      "account": "111122223333",
+      "arn": "arn:aws:s3:::acme-customer-pii",
+      "classification": "pii",
+      "classified_by": "tag:DataClass",
+      "defaulted": [],
+      "encryption": {
+        "Type": "aws:kms",
+        "KeyARN": "arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838",
+        "BucketKey": "true"
+      },
+      "ignore_public_acls": "true",
+      "kind": "aws:s3:bucket",
+      "region": "us-east-1",
+      "restrict_public_buckets": "true",
+      "source": "arn:aws:s3:::acme-customer-pii via s3:GetBucketPolicy"
+    },
+    {
+      "account": "111122223333",
+      "arn": "arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838",
+      "classification": "",
+      "classified_by": "",
+      "defaulted": [],
+      "key_rotation": "true",
+      "kind": "aws:kms:key",
+      "region": "us-east-1",
+      "source": "arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838 via kms:GetKeyPolicy"
+    }
+  ],
+  "service_accounts": [],
+  "trusts": [],
+  "workloads": []
+}

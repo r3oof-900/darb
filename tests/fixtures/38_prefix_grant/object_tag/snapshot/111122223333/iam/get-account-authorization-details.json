@@ -1,0 +1,51 @@
+{
+ "UserDetailList": [
+  {
+   "Path": "/",
+   "UserName": "analyst",
+   "UserId": "AIDAANALYSTXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/analyst",
+   "UserPolicyList": [],
+   "GroupList": [],
+   "AttachedManagedPolicies": [
+    {
+     "PolicyName": "analyst-read",
+     "PolicyArn": "arn:aws:iam::111122223333:policy/analyst-read"
+    }
+   ],
+   "Tags": []
+  }
+ ],
+ "GroupDetailList": [],
+ "RoleDetailList": [],
+ "Policies": [
+  {
+   "PolicyName": "analyst-read",
+   "PolicyId": "ANPAANALYSTREADX",
+   "Arn": "arn:aws:iam::111122223333:policy/analyst-read",
+   "DefaultVersionId": "v1",
+   "PolicyVersionList": [
+    {
+     "Document": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "Orders",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/orders/*",
+        "Condition": {
+         "StringEquals": {
+          "s3:ExistingObjectTag/visibility": "public"
+         }
+        }
+       }
+      ]
+     },
+     "VersionId": "v1",
+     "IsDefaultVersion": true
+    }
+   ]
+  }
+ ]
+}

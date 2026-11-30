@@ -1,0 +1,57 @@
+{
+ "UserDetailList": [
+  {
+   "Path": "/",
+   "UserName": "analyst",
+   "UserId": "AIDAANALYSTXXXXX",
+   "Arn": "arn:aws:iam::111122223333:user/analyst",
+   "UserPolicyList": [],
+   "GroupList": [],
+   "AttachedManagedPolicies": [
+    {
+     "PolicyName": "analyst-read",
+     "PolicyArn": "arn:aws:iam::111122223333:policy/analyst-read"
+    }
+   ],
+   "Tags": []
+  }
+ ],
+ "GroupDetailList": [],
+ "RoleDetailList": [],
+ "Policies": [
+  {
+   "PolicyName": "analyst-read",
+   "PolicyId": "ANPAANALYSTREADX",
+   "Arn": "arn:aws:iam::111122223333:policy/analyst-read",
+   "DefaultVersionId": "v1",
+   "PolicyVersionList": [
+    {
+     "Document": {
+      "Version": "2012-10-17",
+      "Statement": [
+       {
+        "Sid": "Orders",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::acme-customer-pii/orders/*"
+       },
+       {
+        "Sid": "Decrypt",
+        "Effect": "Allow",
+        "Action": "kms:Decrypt",
+        "Resource": "arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838",
+        "Condition": {
+         "StringLike": {
+          "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::acme-customer-pii/orders/*"
+         }
+        }
+       }
+      ]
+     },
+     "VersionId": "v1",
+     "IsDefaultVersion": true
+    }
+   ]
+  }
+ ]
+}

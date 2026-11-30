@@ -1,0 +1,15 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "item 39: kms_mismatch: no key is read in plaintext",
+  "exit_code": 0,
+  "findings": [],
+  "absent": [
+    {
+      "rule": "DARB-PATH-001",
+      "entry": "arn:aws:iam::111122223333:user/analyst",
+      "jewel": "arn:aws:s3:::acme-customer-pii"
+    }
+  ],
+  "intended_access": [],
+  "no_edges": []
+}

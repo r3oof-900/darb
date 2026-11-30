@@ -1,0 +1,8 @@
+{
+ "KeyMetadata": {
+  "KeyId": "38383838-3838-3838-3838-383838383838",
+  "Arn": "arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838",
+  "KeyManager": "CUSTOMER",
+  "KeyState": "Enabled"
+ }
+}
