@@ -740,6 +740,63 @@ for n, jewel, key, other in (
                        "findings": [no_default_deny(NS_PAYMENTS)],
                        "absent": [{"rule": "DARB-PATH-001", "jewel": jewel}, {"rule": "DARB-POST-008", "resource": ROLE}]}
 
+# Item 41: the secret's resource policy follows item 40's rule. A role in
+# the secret's account that may secretsmanager:PutResourcePolicy on it has
+# the rewrite as an edge, whether or not it already reads the secret, and
+# a cut of the direct read counts only with a cut of the rewrite.
+# rewrite_beside_read: payments-api also has PutResourcePolicy on the
+# secret (its own statement, RewriteSecret). The cut stays the decrypt
+# (narrow, identity, 1): the rewritten read needs the same decrypt (the
+# same statement on "*": one change). The alternative, sharing no edge
+# with it, must break both reads: the direct read (revoke, 3) and the
+# rewrite (PutResourcePolicy, revoke, 4) = 7, which ties with the IRSA
+# trust (its :sub pinned exactly: revoke, trust, 7), closer to the entry:
+# the trust. (Before, a guard refused the read's identity fix and left
+# the read the alternative at 3, which the rewrite would undo.)
+SECRET_TRUST = f"ASSUMES {SA_API} -> {ROLE}"
+cut19, alt19 = decrypt_cut(ROLE, SECRET_KEY, SECRET)
+E["19_secrets_manager/rewrite_beside_read"] = {
+    "derived_from": "item 41: PutResourcePolicy on the secret beside the direct read", "findings": [
+        path_finding("DARB-PATH-001", API, SECRET, [f"RUNS_AS {SA_API}", f"ASSUMES {ROLE}", f"CAN_READ_PLAINTEXT {SECRET}"],
+                     810, "critical", cut19, [SECRET_TRUST], defaults=IRSA_DEFAULTS,
+                     fix=[step(cut19[0], "identity", "narrow", 1)], other_side=[step(cut19[0], "resource", "narrow", 2)],
+                     alternative_detail=[step(SECRET_TRUST, "trust", "revoke", 7)]),
+        broad_grant(ROLE), no_default_deny(NS_PAYMENTS)]}
+# rewrite_only: payments-api may PutResourcePolicy on the secret and
+# decrypt with kms:Decrypt on "*", but not GetSecretValue. Before item 41
+# no rewrite was built for a secret: no path at all. Now
+# CAN_ESCALATE[rewrite-resource-policy] payments-api -> "payments-api with
+# the secret's policy granting it" (identity: the role's ARN), which reads
+# it through the rewritten policy (same account: the resource policy
+# alone grants) and decrypts with its own kms:Decrypt: DARB-PATH-002,
+# RUNS_AS, ASSUMES, CAN_ESCALATE, CAN_READ_PLAINTEXT: 4 edges (729);
+# exposure 1000 (public LoadBalancer): 729; secret 1000: 729, critical. Cut:
+# the decrypt (narrow, identity, 1; the default key policy: narrow,
+# resource, 2); the alternative: the rewritten read, cut where
+# PutResourcePolicy is granted (explicit: revoke, identity, 4) < the trust
+# (7). DARB-POST-008 on the role (kms:Decrypt on "*"): 600.
+E["19_secrets_manager/rewrite_only"] = {
+    "derived_from": "item 41: PutResourcePolicy on the secret without GetSecretValue", "findings": [
+        path_finding("DARB-PATH-002", API, SECRET, [f"RUNS_AS {SA_API}", f"ASSUMES {ROLE}", f"CAN_ESCALATE {ROLE}", f"CAN_READ_PLAINTEXT {SECRET}"],
+                     729, "critical", cut19, alt19, defaults=IRSA_DEFAULTS,
+                     fix=[step(cut19[0], "identity", "narrow", 1)], other_side=[step(cut19[0], "resource", "narrow", 2)],
+                     alternative_detail=[step(alt19[0], "identity", "revoke", 4)]),
+        broad_grant(ROLE), no_default_deny(NS_PAYMENTS)]}
+
+# 20 rewrite_only (item 41): the same for an SSM parameter, whose resource
+# policy (ssm:PutResourcePolicy; read by ssm:GetResourcePolicies) the role
+# may rewrite, without any ssm:GetParameter*: DARB-PATH-002 through the
+# rewrite, 729, critical; the same cut (the decrypt, 1; key policy, 2) and
+# alternative (the rewritten read, revoke, 4).
+cut20, alt20 = decrypt_cut(ROLE, PARAM_KEY, PARAM)
+E["20_ssm_securestring/rewrite_only"] = {
+    "derived_from": "item 41: ssm:PutResourcePolicy on the parameter without GetParameter", "findings": [
+        path_finding("DARB-PATH-002", API, PARAM, [f"RUNS_AS {SA_API}", f"ASSUMES {ROLE}", f"CAN_ESCALATE {ROLE}", f"CAN_READ_PLAINTEXT {PARAM}"],
+                     729, "critical", cut20, alt20, defaults=IRSA_DEFAULTS,
+                     fix=[step(cut20[0], "identity", "narrow", 1)], other_side=[step(cut20[0], "resource", "narrow", 2)],
+                     alternative_detail=[step(alt20[0], "identity", "revoke", 4)]),
+        broad_grant(ROLE), no_default_deny(NS_PAYMENTS)]}
+
 # 21 - Kubernetes Secret. ci-runner (not exposed: 400) runs as ci, whose
 # Role may get secrets in payments; its token is mounted by default. The
 # path is its own Kubernetes token (RUNS_AS[k8s-token], DESIGN.md 7.2:
