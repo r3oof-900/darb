@@ -413,20 +413,33 @@ side it can rewrite does not count either; the cut moves before it:
 
 - a **"role with any permission"** — a principal that can rewrite its own
   policies (DESIGN.md §7.4) — has no identity side on any of its edges;
-- a principal that can **rewrite the target's resource policy** —
-  `s3:PutBucketPolicy` on the bucket, `kms:PutKeyPolicy` or `kms:CreateGrant`
-  on the key, `iam:UpdateAssumeRolePolicy` on the role — loses that resource
-  (or trust) side (an UNKNOWN rewrite counts: the side cannot be relied on);
-  and, when it is in the resource's own account (where that resource policy
-  alone grants), its identity side too, but only if it could still write the
-  grant back after the identity fix: a known ALLOW of the rewrite that the fix
-  leaves in place (the resource policy alone, or a statement outside every
-  policy the fix detaches; narrowing one grant does not remove its
-  statement's other actions). Detaching AdministratorAccess removes the
-  rewrite with the grant, so that identity side holds (scenario 6's
-  alternative); an UNKNOWN rewrite never takes a side away, since resolving
-  it is part of the cut (scenario 19's `unknown_managed_policy` variant). Across accounts
-  its identity grant is still required, so that side still counts.
+- a principal that can **rewrite the target's resource policy** in its own
+  account — `s3:PutBucketPolicy` on the bucket, `kms:PutKeyPolicy` or
+  `kms:CreateGrant` on the key — has that rewrite as an edge of the graph,
+  **whether or not it already has the access** (item 40):
+  `CAN_ESCALATE[rewrite-resource-policy]` to the principal "with those
+  resource policies granting it", whose edges are cut where each Put* is
+  granted (the step names the Put*: `<policy> (s3:PutBucketPolicy)`). Its
+  direct read and decrypt keep their own sides: a cut of them counts only
+  together with a cut of the rewrite, which the min-cut finds, and the check
+  after the cut sees (`TestRewriteSurvivesTheDirectCut`). Before item 40 the
+  rewrite was not built when the access was already there, and a guard
+  refused every direct fix the rewrite survives: no policy cut existed (a
+  leaked key's user then had only its key, and no alternative: the live case
+  of item 37, scenario 39), and an UNKNOWN rewrite, which never guarded, let a
+  cut of the direct read alone pass (29 `rewrite_unknown_direct`). Dominance
+  hides the rewrite's path when the access is direct (DESIGN.md 8); its edges
+  enter the cut. One change of a policy statement breaks every edge it
+  grants: the cut prices it once, at its dearest, and the network shares it;
+  a change the search makes before and after an escalation (a principal and
+  its synthetic twin) is reused rather than paid twice.
+- a principal that can rewrite another resource policy (`iam:UpdateAssumeRolePolicy`
+  on a role, a secret's resource policy), or one across accounts, loses that
+  resource (or trust) side (an UNKNOWN rewrite counts: the side cannot be
+  relied on); in the resource's own account its identity side too, but only
+  if it could still write the grant back after the identity fix: a known
+  ALLOW of the rewrite that the fix leaves in place. Across accounts its
+  identity grant is still required, so that side still counts.
 
 The ability to grant oneself access again is not a fixed property of a role:
 it is itself permissions, which the graph holds as `CAN_ESCALATE` edges to the

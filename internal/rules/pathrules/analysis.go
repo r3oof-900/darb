@@ -314,5 +314,8 @@ func steps(g *graph.Graph, ss []paths.Step) []rules.FixStep {
 		out = append(out, rules.FixStep{Edge: g.Describe(s.Edge), Side: s.Side, Kind: s.Kind, Policy: s.Policy, Cost: s.Cost, Resolve: s.Resolve})
 	}
 	slices.SortStableFunc(out, func(a, b rules.FixStep) int { return strings.Compare(a.Edge, b.Edge) })
-	return out
+	// The same step twice is listed once (item 40): a synthetic principal
+	// keeps its principal's identity, and one detach breaks both its edge
+	// and its principal's (a known change names its Put*: it differs).
+	return slices.Compact(out)
 }

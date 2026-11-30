@@ -163,6 +163,15 @@ severities, statuses and exit codes move:
   objects (item 17).
 
 #### Remediation
+- **Cuts change (item 40).** A principal that may rewrite a jewel's bucket
+  policy or key policy (`s3:PutBucketPolicy`, `kms:PutKeyPolicy`,
+  `kms:CreateGrant`) gets that rewrite as an edge even when it already has
+  the access, and the cut must break it too. Before, a fix of only the
+  direct access could be offered while the principal could write the grant
+  back (with an unknown condition on the Put*), and a user with a leaked
+  key and such rights had only its key as a cut and no alternative (the
+  live case of item 37). One change of a policy statement is priced once
+  in the cut. The step of a rewrite names the Put* to remove.
 - What decides an unknown depends on where it comes from (item 29): a
   Terraform plan (`--plan`) or `-var-file` is suggested only for a value of
   a Terraform input; a user's key state says to collect the credential

@@ -146,7 +146,7 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 				if r.Memory.OK || r.Patch != nil || !strings.Contains(strings.Join(r.Memory.Reasons, " "), "trust policy") {
 					t.Errorf("%s: the trust to change by hand, no patch: %+v %+v", name, r.Memory, r.Patch)
 				}
-			case "29_credential_leak", "32_tag_value_classes", "34_shortest_paths":
+			case "29_credential_leak", "32_tag_value_classes", "34_shortest_paths", "39_rewrite_with_direct":
 				// Users (item 4; 32 is a user's reads too): their policy patches
 				// and the generators for the IAM escalations of users come with
 				// item 5; the plan says what to change by hand.

@@ -11,10 +11,12 @@ import (
 	"github.com/r3oof-900/darb/internal/rules"
 )
 
-// The re-grant rule (SCORING.md §4): after a principal that can give itself
-// the access back (rewrite the target's resource policy, the key's policy or
-// a KMS grant, or its own policies), no identity-side cut counts, and a
-// resource side it can rewrite does not count either; the cut moves before it.
+// The re-grant rule (SCORING.md §4.2): a principal that can give itself
+// the access back through a resource policy of its account (the bucket's,
+// the key's, a KMS grant to itself) has that rewrite as an edge of the
+// graph (item 40), so a cut of its direct access counts only together with
+// a cut of the rewrite; one that can rewrite its own policies is guarded:
+// no identity-side cut after it counts.
 
 const (
 	apiRole   = "arn:aws:iam::111122223333:role/payments-api"
@@ -56,37 +58,41 @@ func TestRegrantRemovesIdentitySide(t *testing.T) {
 		t.Fatalf("baseline: the read has an identity-side fix: %+v", read.Fixes)
 	}
 
-	// The role can rewrite the bucket policy: cutting its s3:GetObject does
-	// not hold (it writes the grant back on the bucket), nor does narrowing
-	// the bucket policy. The read is uncuttable; the cut takes the decrypt.
+	// The role can rewrite the bucket policy (item 40): the rewrite is an
+	// edge, whose read is cut where s3:PutBucketPolicy is granted; the
+	// direct read keeps its own fix. The cheapest cut is the decrypt's
+	// identity side: the rewritten read needs that decrypt too.
 	putPolicy := `{ Sid = "Rewrite", Effect = "Allow", Action = ["s3:PutBucketPolicy"], Resource = aws_s3_bucket.customer_pii.arn }`
 	a := analyzeVariant(t, "01_classic/vulnerable", func(dir string) { addStatement(t, dir, putPolicy) })
-	if read := edgeBetween(t, a.AccessGraph, graph.CanRead, apiRole, piiBucket); len(read.Fixes) != 0 {
-		t.Fatalf("PutBucketPolicy: the read must have no fix, got %+v", read.Fixes)
+	if !hasRewrite(a.AccessGraph) {
+		t.Fatal("PutBucketPolicy: the rewrite is an edge, even beside the direct read")
 	}
 	f := findingFor(a, "DARB-PATH-001", piiBucket)
 	if f == nil || len(f.Fix) != 1 || !strings.HasPrefix(f.Fix[0].Edge, "CAN_DECRYPT") || f.Fix[0].Side != graph.SideIdentity {
 		t.Fatalf("PutBucketPolicy: the cut must be the decrypt's identity side: %+v", f)
 	}
 
-	// It can also create a KMS grant: nothing after the role is cuttable,
-	// so the cut is the hop into the role, never an identity side after it.
+	// It can also create a KMS grant to itself: the rewritten decrypt is cut
+	// where kms:CreateGrant is granted, so the cut takes both (the decrypt
+	// and the grant), never the direct decrypt alone.
 	grant := `{ Sid = "Grant", Effect = "Allow", Action = ["kms:CreateGrant"], Resource = "*" }`
 	a = analyzeVariant(t, "01_classic/vulnerable", func(dir string) {
 		addStatement(t, dir, putPolicy)
 		addStatement(t, dir, grant)
 	})
-	g := a.AccessGraph
+	f = findingFor(a, "DARB-PATH-001", piiBucket)
+	if f == nil || !slices.ContainsFunc(f.Fix, func(s rules.FixStep) bool { return strings.HasSuffix(s.Policy, "(kms:CreateGrant)") }) {
+		t.Fatalf("PutBucketPolicy + CreateGrant: the cut must take the grant too: %+v", f)
+	}
+}
+
+func hasRewrite(g *graph.Graph) bool {
 	for i := range g.NumEdges() {
-		e := g.Edge(graph.EdgeID(i))
-		if g.Node(e.From).Identity == apiRole && (e.Kind == graph.CanRead || e.Kind == graph.CanDecrypt) && len(e.Fixes) != 0 {
-			t.Errorf("after a re-granting role no fix counts: %s %+v", g.Describe(graph.EdgeID(i)), e.Fixes)
+		if e := g.Edge(graph.EdgeID(i)); e.Kind == graph.CanEscalate && e.Sub == "rewrite-resource-policy" && g.Node(e.From).Identity == apiRole {
+			return true
 		}
 	}
-	f = findingFor(a, "DARB-PATH-001", piiBucket)
-	if f == nil || len(f.Chokepoints) != 1 || f.Chokepoints[0] != "ASSUMES k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/ServiceAccount/api -> "+apiRole {
-		t.Fatalf("PutBucketPolicy + CreateGrant: the cut must be the hop into the role: %+v", f)
-	}
+	return false
 }
 
 // Scenario 6: analytics-admin can rewrite its own policies, the warehouse
