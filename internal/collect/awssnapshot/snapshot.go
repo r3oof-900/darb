@@ -53,7 +53,15 @@ type manifest struct {
 // (access denied, throttled, ...) is a coverage gap; files darb does not
 // recognise are reported, not ignored.
 func Collect(ctx context.Context, in *collect.Input, rec *coverage.Recorder) (*awsraw.Snapshot, error) {
-	r := &reader{base: filepath.Join(in.Root, filepath.FromSlash(in.Path)), in: in, rec: rec}
+	// The bundle is named by --aws-snapshot (or found under a scanned
+	// path): absolute or relative to the root, not confined to it, and a
+	// symlink to it is followed (items 6, 13); its files stay confined to
+	// it.
+	base, rerr := safeio.ResolveNamed(in.Root, in.Path)
+	if rerr != nil {
+		return nil, fmt.Errorf("%w: %s is not a snapshot directory: %w", ErrFormat, in.Path, rerr)
+	}
+	r := &reader{base: base, in: in, rec: rec}
 	var m manifest
 	if _, err := os.Lstat(filepath.Join(r.base, "manifest.json")); errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("%w: %s has no manifest.json. collect-snapshot writes the manifest last and moves the "+

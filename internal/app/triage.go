@@ -30,10 +30,11 @@ type Triage struct {
 // its reason, owner or expiry is a configuration error (exit 2).
 func LoadIgnore(root, rel string) ([]config.Suppression, error) {
 	required := rel != ""
+	read := safeio.ReadNamed // named with --ignore: anywhere (item 6)
 	if rel == "" {
-		rel = ".darb-ignore.yaml"
+		rel, read = ".darb-ignore.yaml", safeio.ReadFile
 	}
-	data, err := safeio.ReadFile(root, rel, safeio.DefaultLimits())
+	data, err := read(root, rel, safeio.DefaultLimits())
 	switch {
 	case err == nil:
 		return config.ParseIgnore(data)
@@ -48,7 +49,7 @@ var ErrBaseline = errors.New("not a " + schema.Version + " JSON report")
 
 // LoadBaseline reads a previous JSON report (a path relative to root).
 func LoadBaseline(root, rel string) (*schema.Report, error) {
-	data, err := safeio.ReadFile(root, rel, safeio.DefaultLimits())
+	data, err := safeio.ReadNamed(root, rel, safeio.DefaultLimits()) // named with --baseline: anywhere (item 6)
 	if err != nil {
 		return nil, fmt.Errorf("%w: --baseline %s: %w", config.ErrInvalid, rel, err)
 	}

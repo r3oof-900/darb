@@ -36,7 +36,7 @@ it is enforced; "Phase N" means the control lands in that phase.
 |---|---|
 | Scan modifies user inputs (the old tool's auto-fix overwrote its own vulnerable sample) | scan is read-only; remediation writes to a separate dir or prints a diff; `--write` refuses a dirty git tree without `--force`; fixtures copied to tmp in tests; CI `git diff --exit-code -- tests/fixtures` |
 | Output path traversal (`--output ../../etc/x`, archive-style names) | `internal/safeio` cleans and confines output paths; refuses to overwrite inputs (Phase 3) |
-| Symlink in an input tree pointing outside the scan root | symlinks not followed outside the root (Phase 3) |
+| Symlink in an input tree pointing outside the scan root | symlinks not followed outside the root (Phase 3); a path the user names in a flag (`--config`, `--ignore`, `--baseline`, `--aws-snapshot`) is the user's choice and may be anywhere (item 6), still a regular file within the size limit |
 | Malicious dependency / action | `go.sum` committed, `GOFLAGS=-mod=readonly`, Dependabot, `govulncheck`, actions pinned by commit SHA (Phase 1) |
 | Release tampering | `.goreleaser.yaml` + `release.yml` (Phase 7): reproducible builds (`-trimpath`, no build ID, commit time as file time; CI builds every change twice and requires identical archives), an SPDX SBOM per archive (syft), `checksums.txt` signed keylessly with cosign (a Sigstore bundle bound to the release workflow's identity), and SLSA build provenance (GitHub artifact attestations). Releases are drafts until a maintainer publishes them. Verification commands are in the README |
 
