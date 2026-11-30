@@ -115,6 +115,9 @@ severities, statuses and exit codes move:
 ### By area
 
 #### Inputs and CLI
+- `darb version` of a build without release ldflags reads the Go build
+  information (item 38): `go install ...@v0.1.0` prints `0.1.0`; `go build`
+  in a checkout prints the VCS revision, with `-dirty` when modified.
 - `darb scan [PATHS...]` and `darb graph [PATHS...]` detect Terraform,
   manifests and snapshots; every usage error prints a message (#3).
 - A Kubernetes tree split across directories (`workloads/`, `rbac/`, ...)
