@@ -96,7 +96,19 @@
         "fix_kind": {"description": "narrow: make a broad grant specific; revoke: remove an explicit grant or detach an AWS managed policy (confirm it is not needed); resolve: decide an unknown grant first (cost 0, no patch).", "enum": ["narrow", "revoke", "resolve"]},
         "policy": {"type": "string"},
         "cost": {"description": "0 only for a resolve step.", "type": "integer", "minimum": 0},
-        "resolve": {"description": "For a resolve step: the command that decides it.", "type": "string"}
+        "resolve": {"description": "For a resolve step: the command that decides it.", "type": "string"},
+        "requires": {"description": "Item 41: this step holds only together with these removals, the principal's rewrite of the same resource policy (SCORING.md 4.2); present wherever that is so.", "type": "array", "items": {"$ref": "#/$defs/requirement"}}
+      }
+    },
+    "requirement": {
+      "description": "Remove these actions (the Put* of a rewrite) from a principal on a resource; unknown: the rewrite is undecided, resolve it first.",
+      "type": "object", "additionalProperties": false,
+      "required": ["remove", "from", "on", "unknown"],
+      "properties": {
+        "remove": {"type": "array", "items": {"type": "string"}},
+        "from": {"type": "string"},
+        "on": {"type": "string"},
+        "unknown": {"type": "boolean"}
       }
     },
     "hop": {

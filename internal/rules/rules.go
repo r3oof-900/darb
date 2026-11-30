@@ -231,6 +231,18 @@ type FixStep struct {
 	Cost   int64  `json:"cost"`
 	// Resolve: the command that decides a resolve step.
 	Resolve string `json:"resolve,omitempty"`
+	// Requires (item 41): the step holds only together with these removals
+	// (the principal's rewrite of the same resource policy).
+	Requires []Requirement `json:"requires,omitempty"`
+}
+
+// Requirement lists the actions to remove from From on On; Unknown: the
+// rewrite is undecided, resolve it first.
+type Requirement struct {
+	Remove  []string `json:"remove"`
+	From    string   `json:"from"`
+	On      string   `json:"on"`
+	Unknown bool     `json:"unknown"`
 }
 
 // Hop is one edge of a path: its kind, both ends (identity and node kind),

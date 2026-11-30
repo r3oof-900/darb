@@ -311,11 +311,32 @@ func cut(g *graph.Graph, r paths.Result, f *rules.Finding) { //nolint:gocritic /
 func steps(g *graph.Graph, ss []paths.Step) []rules.FixStep {
 	out := make([]rules.FixStep, 0, len(ss))
 	for _, s := range ss {
-		out = append(out, rules.FixStep{Edge: g.Describe(s.Edge), Side: s.Side, Kind: s.Kind, Policy: s.Policy, Cost: s.Cost, Resolve: s.Resolve})
+		out = append(out, rules.FixStep{
+			Edge: g.Describe(s.Edge), Side: s.Side, Kind: s.Kind, Policy: s.Policy, Cost: s.Cost, Resolve: s.Resolve,
+			Requires: requiresOf(g, &s),
+		})
 	}
 	slices.SortStableFunc(out, func(a, b rules.FixStep) int { return strings.Compare(a.Edge, b.Edge) })
 	// The same step twice is listed once (item 40): a synthetic principal
 	// keeps its principal's identity, and one detach breaks both its edge
 	// and its principal's (a known change names its Put*: it differs).
-	return slices.Compact(out)
+	return slices.CompactFunc(out, func(a, b rules.FixStep) bool {
+		return a.Edge == b.Edge && a.Side == b.Side && a.Kind == b.Kind && a.Policy == b.Policy && a.Cost == b.Cost &&
+			a.Resolve == b.Resolve && slices.EqualFunc(a.Requires, b.Requires, func(x, y rules.Requirement) bool {
+			return slices.Equal(x.Remove, y.Remove) && x.From == y.From && x.On == y.On && x.Unknown == y.Unknown
+		})
+	})
+}
+
+// requiresOf (item 41): what the step's side needs besides itself (the
+// principal's rewrite of the same resource), from the edge's fix.
+func requiresOf(g *graph.Graph, s *paths.Step) []rules.Requirement {
+	if s.Fix < 0 || s.Kind == graph.FixResolve {
+		return nil // a resolve decides an unknown, it changes nothing: no requirement
+	}
+	var out []rules.Requirement
+	for _, r := range g.Edge(s.Edge).Fixes[s.Fix].Requires {
+		out = append(out, rules.Requirement{Remove: slices.Clone(r.Remove), From: r.From, On: r.On, Unknown: r.Unknown})
+	}
+	return out
 }

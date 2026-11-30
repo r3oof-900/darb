@@ -256,6 +256,10 @@ type FixStep struct {
 	// Resolve: for fix_kind "resolve" (an unknown to decide, cost 0, no
 	// patch), the command that decides it.
 	Resolve string `json:"resolve,omitempty"`
+	// Requires (item 41): this step holds only together with removing the
+	// principal's rewrite of the same resource policy; never omitted where
+	// that is so (SCORING.md 4.2).
+	Requires []Requirement `json:"requires,omitempty"`
 }
 
 // Hop is one edge of a path.

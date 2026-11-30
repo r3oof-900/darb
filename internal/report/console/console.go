@@ -197,6 +197,9 @@ func (p *printer) step(prefix string, s *schema.FixStep) {
 	if s.Kind == "revoke" {
 		p.printf("%s  this removes an explicit grant; confirm it is not needed\n", indent)
 	}
+	for _, r := range s.Requires { // item 41: this side holds only with the rewrite removed
+		p.printf("%s  %s\n", indent, r.Text())
+	}
 }
 
 // resource prints a posture finding's resource and the evidence: which

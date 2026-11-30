@@ -101,6 +101,13 @@ severities, statuses and exit codes move:
 - Report `inputs` list what was read (each directory with its digest),
   not the units of analysis.
 - The evidence of a floored path names the administrator it takes over.
+- New field `fix[].requires` (and in `other_side_fix[]`,
+  `alternative_fix_detail[]`; item 41): a step that holds only together
+  with removing the principal's rewrite of the same resource policy lists
+  it, structured: `{remove: [actions], from, on, unknown}`. The console,
+  markdown, HTML and SARIF say it in words ("only together with removing
+  kms:PutKeyPolicy and kms:CreateGrant from <role> on <key> (unknown:
+  resolve first)").
 
 ### Rule catalog `2.0.0` → `2.3.0`
 
@@ -163,10 +170,13 @@ severities, statuses and exit codes move:
   objects (item 17).
 
 #### Remediation
-- **Cuts change (item 40).** A principal that may rewrite a jewel's bucket
-  policy or key policy (`s3:PutBucketPolicy`, `kms:PutKeyPolicy`,
-  `kms:CreateGrant`) gets that rewrite as an edge even when it already has
-  the access, and the cut must break it too. Before, a fix of only the
+- **Cuts change (items 40, 41).** A principal that may rewrite a jewel's
+  bucket policy, secret or parameter resource policy, or key policy
+  (`s3:PutBucketPolicy`, `secretsmanager:PutResourcePolicy`,
+  `ssm:PutResourcePolicy`, `kms:PutKeyPolicy`, `kms:CreateGrant`) gets that
+  rewrite as an edge even when it already has the access, and the cut must
+  break it too. A secret or parameter it may rewrite but not read was no
+  path at all; it is now a `DARB-PATH-002` through the rewrite. Before, a fix of only the
   direct access could be offered while the principal could write the grant
   back (with an unknown condition on the Put*), and a user with a leaked
   key and such rights had only its key as a cut and no alternative (the

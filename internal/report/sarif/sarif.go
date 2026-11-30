@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/r3oof-900/darb/pkg/schema"
@@ -185,6 +186,7 @@ func convert(f *schema.Finding) result {
 	if !f.Confirmed {
 		text += " (unconfirmed: depends on values that are not known)"
 	}
+	text += requirements(f) // item 41
 	if f.PathsTruncatedDetail != "" {
 		text += ". Paths: " + f.PathsTruncatedDetail // item 18
 	}
@@ -234,4 +236,23 @@ func flow(f *schema.Finding, at []location) []codeFlow {
 		}})
 	}
 	return []codeFlow{{ThreadFlows: []threadFlow{{Locations: locs}}}}
+}
+
+// requirements (item 41): every step that holds only together with the
+// removal of a rewrite says so, whichever list it is in.
+func requirements(f *schema.Finding) string {
+	var out []string
+	for _, list := range [][]schema.FixStep{f.Fix, f.OtherSideFix, f.AlternativeFixDetail} {
+		for _, s := range list {
+			for _, r := range s.Requires {
+				if t := s.Edge + " (" + s.Side + " side): " + r.Text(); !slices.Contains(out, t) {
+					out = append(out, t)
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return ". Conditional fixes: " + strings.Join(out, "; ")
 }
