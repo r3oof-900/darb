@@ -101,6 +101,13 @@ severities, statuses and exit codes move:
 - Report `inputs` list what was read (each directory with its digest),
   not the units of analysis.
 - The evidence of a floored path names the administrator it takes over.
+- New field `fix[].requires` (and in `other_side_fix[]`,
+  `alternative_fix_detail[]`; item 41): a step that holds only together
+  with removing the principal's rewrite of the same resource policy lists
+  it, structured: `{remove: [actions], from, on, unknown}`. The console,
+  markdown, HTML and SARIF say it in words ("only together with removing
+  kms:PutKeyPolicy and kms:CreateGrant from <role> on <key> (unknown:
+  resolve first)").
 
 ### Rule catalog `2.0.0` → `2.3.0`
 

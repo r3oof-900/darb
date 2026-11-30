@@ -18,6 +18,8 @@ import (
 type rewriteGrant struct {
 	doc   *model.PolicyDocument
 	fixes []graph.Fix
+	// actions: the Put* actions that grant the rewrite (item 41).
+	actions []string
 	// decision: whether the Put* is granted: ALLOW, or UNKNOWN naming what
 	// is undecided (UNKNOWN is never safe: the edge stays, and dominance
 	// hides it where a direct path holds, DESIGN.md 8).
@@ -142,7 +144,7 @@ func (b *builder) rewriteVia(p *model.Principal, resource, account string, res [
 	for i := range fixes {
 		fixes[i].Policy += " (" + strings.Join(granting, ", ") + ")"
 	}
-	return &rewriteGrant{doc: doc, fixes: nonNil(fixes), decision: *best}
+	return &rewriteGrant{doc: doc, fixes: nonNil(fixes), decision: *best, actions: granting}
 }
 
 // rewriteDecision: the rewrite edge holds when any one rewrite does: the
@@ -245,4 +247,71 @@ func (b *builder) guard(role *model.Principal, account string, rw *rewriter) *re
 		return nil
 	}
 	return rw
+}
+
+// requiresFor (item 41): role's rewrite of arn's policy, when role has one
+// (its synthetic twin "with the policies it can rewrite"): a side of its
+// direct access holds only together with removing it.
+func (b *builder) requiresFor(role *model.Principal, arn string) *rewriteGrant {
+	if role == nil {
+		return nil
+	}
+	return b.rewrites[model.NewID(model.KindRewritten, role.Identity()+"|")][arn]
+}
+
+// withRequires sets the requirement on every side (and part) of fixes that
+// does not remove the rewrite itself: a detach of every policy that grants
+// the rewrite on that side removes it with the access (AdministratorAccess
+// detached), and holds alone.
+func withRequires(fixes []graph.Fix, g *rewriteGrant, role *model.Principal, arn string) []graph.Fix {
+	if g == nil {
+		return fixes
+	}
+	reqs := []graph.Requirement{{Remove: slices.Clone(g.actions), From: role.Identity(), On: arn, Unknown: g.decision.Verdict != eval.Allow}}
+	for i := range fixes {
+		if removesRewrite(&fixes[i], g) {
+			continue
+		}
+		fixes[i].Requires = reqs
+		for j := range fixes[i].With {
+			fixes[i].With[j].Requires = reqs
+		}
+	}
+	return fixes
+}
+
+// removesRewrite: fx's change takes the rewrite away on fx's side too:
+// every part of the rewrite there is a detach or a resolve of a policy fx
+// detaches or resolves (AdministratorAccess detached; an unknown managed
+// policy resolved decides the rewrite with the access). A removed grant of
+// one action never removes another's, so a known grant never covers it.
+func removesRewrite(fx *graph.Fix, g *rewriteGrant) bool {
+	if len(fx.Grants) > 0 {
+		return false // its narrowed or revoked grant holds only with the rewrite gone
+	}
+	for i := range g.fixes {
+		if rw := &g.fixes[i]; rw.Side == fx.Side {
+			return covers(fx, rw)
+		}
+	}
+	return false
+}
+
+// covers: every part of the rewrite's side rw is a detach or a resolve of
+// a policy fx detaches or resolves.
+func covers(fx, rw *graph.Fix) bool {
+	if len(rw.Grants) > 0 || len(rw.Detach)+len(rw.Resolve) == 0 {
+		return false
+	}
+	for _, d := range rw.Detach {
+		if !slices.ContainsFunc(fx.Detach, func(x graph.Detach) bool { return x.Policy == d.Policy }) {
+			return false
+		}
+	}
+	for _, r := range rw.Resolve {
+		if !slices.ContainsFunc(fx.Resolve, func(x graph.Resolution) bool { return x.Policy == r.Policy }) {
+			return false
+		}
+	}
+	return true
 }

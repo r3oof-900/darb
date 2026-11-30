@@ -169,8 +169,8 @@ func (b *builder) read(role *model.Principal, j *model.Resource) {
 	}
 	rewrite := b.guard(role, j.Account(), b.rewriter(role, j.ARN(), j.Account(), b.policies[j.ID()], false, "s3:PutBucketPolicy"))
 	readEdge := b.edge(from, j.ID(), graph.CanRead, sub(role), &read, func(e *graph.Edge) {
-		e.Fixes = nonNil(b.policyFixes(graph.CanRead, req, set, role, j.ARN(), "bucket policy",
-			&grantTarget{action: "s3:GetObject", prefix: j.ARN() + "/", principal: identityOf(role)}, rewrite))
+		e.Fixes = withRequires(nonNil(b.policyFixes(graph.CanRead, req, set, role, j.ARN(), "bucket policy",
+			&grantTarget{action: "s3:GetObject", prefix: j.ARN() + "/", principal: identityOf(role)}, rewrite)), b.requiresFor(role, j.ARN()), role, j.ARN())
 		if fx, ok := b.rewriteFixes(role, j.ARN()); ok {
 			e.Fixes = fx
 		}
@@ -284,8 +284,8 @@ func (b *builder) decrypt(role *model.Principal, principal match.RequestPrincipa
 	rewrite := b.guard(role, key.Account(), b.rewriter(role, key.ARN(), key.Account(), b.policies[key.ID()], true, "kms:PutKeyPolicy", "kms:CreateGrant"))
 	e := b.edge(role.ID(), key.ID(), graph.CanDecrypt, "", result, func(e *graph.Edge) {
 		e.For = b.node(j.ID())
-		e.Fixes = nonNil(b.policyFixes(graph.CanDecrypt, fixReq, set, role, key.ARN(), "key policy",
-			&grantTarget{action: "kms:Decrypt", principal: identityOf(role), context: j.ARN()}, rewrite))
+		e.Fixes = withRequires(nonNil(b.policyFixes(graph.CanDecrypt, fixReq, set, role, key.ARN(), "key policy",
+			&grantTarget{action: "kms:Decrypt", principal: identityOf(role), context: j.ARN()}, rewrite)), b.requiresFor(role, key.ARN()), role, key.ARN())
 		if fx, ok := b.rewriteFixes(role, key.ARN()); ok {
 			e.Fixes = fx
 		}

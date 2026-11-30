@@ -425,7 +425,12 @@ side it can rewrite does not count either; the cut moves before it:
   granted (the step names the Put*: `<policy> (s3:PutBucketPolicy)`). Its
   direct read and decrypt keep their own sides: a cut of them counts only
   together with a cut of the rewrite, which the min-cut finds, and the check
-  after the cut sees (`TestRewriteSurvivesTheDirectCut`). Before item 40 the
+  after the cut sees (`TestRewriteSurvivesTheDirectCut`). Every such side
+  says so (item 41): its step's `requires` names the Put* to remove, from
+  whom, on what, and whether the rewrite is unknown; only a side that
+  takes the rewrite away itself (a detach or a resolve of every policy
+  granting it) omits it, and a resolve step never has one
+  (`TestConditionalSidesSayRequires`). Before item 40 the
   rewrite was not built when the access was already there, and a guard
   refused every direct fix the rewrite survives: no policy cut existed (a
   leaked key's user then had only its key, and no alternative: the live case

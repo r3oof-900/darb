@@ -77,7 +77,7 @@ def path_finding(rule, entry, jewel, path, score, severity, chokepoints, alterna
     }
 
 
-def step(edge, side, kind, cost, policy=None, resolve=None):
+def step(edge, side, kind, cost, policy=None, resolve=None, requires=None):
     # One fix of one edge (SCORING.md 4): side, narrow (make a broad grant
     # specific) or revoke (remove an explicit grant, 2 more), and cost.
     # Phase 6 review: a detach of an AWS managed policy names the policy;
@@ -85,8 +85,10 @@ def step(edge, side, kind, cost, policy=None, resolve=None):
     # Round 7: a side resting only on an unknown Allow is resolved (cost 0,
     # no patch), naming the command that decides it.
     assert (kind == "resolve") == (resolve is not None) and (kind != "resolve" or cost == 0)
+    # Item 41: a side of a principal's direct edge that holds only together
+    # with a cut of its rewrite of the same resource says so (requires).
     return {"edge": edge, "side": side, "fix_kind": kind, "cost": cost, **({"policy": policy} if policy else {}),
-            **({"resolve": resolve} if resolve else {})}
+            **({"resolve": resolve} if resolve else {}), **({"requires": requires} if requires else {})}
 
 
 # Item 26 (approved, option c; SCORING.md 1.5): a path that takes over an
@@ -987,10 +989,24 @@ E["19_secrets_manager/unknown_managed_policy"] = {
                      810, "critical", [UNKNOWN_DECRYPT, UNKNOWN_ESCALATE], [TRUST_EDGE], confirmed=False,
                      status="confirmed_unless_denied", confidence="medium",
                      defaults=IRSA_DEFAULTS, undecided=["DarbExampleNotInSnapshot", "tools/refresh-managed-policies"],
-                     fix=[step(UNKNOWN_DECRYPT, "identity", "narrow", 1),
+                     # Item 41: narrowing the inline kms:Decrypt holds only
+                     # together with removing the (unknown) key policy rewrite.
+                     fix=[step(UNKNOWN_DECRYPT, "identity", "narrow", 1, requires=[
+                              {"remove": ["kms:PutKeyPolicy", "kms:CreateGrant"], "from": ROLE, "on": SECRET_KEY, "unknown": True}]),
                           step(UNKNOWN_DECRYPT, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies"),
                           step(UNKNOWN_ESCALATE, "identity", "resolve", 0, NOT_IN_SNAPSHOT, "tools/refresh-managed-policies")],
-                     other_side=[], alternative_detail=[step(TRUST_EDGE, "trust", "revoke", 7)]),
+                     # Item 41 (approved): the rewrite of the key policy is an
+                     # edge now (the unknown policy may grant kms:PutKeyPolicy
+                     # and kms:CreateGrant), so the key policy's side is no
+                     # longer lost: the direct decrypt's (narrow, 2) holds only
+                     # together with removing that rewrite, which is unknown
+                     # (requires); the rewritten decrypt's, which removes it,
+                     # names the Put*s in its policy.
+                     other_side=[step(UNKNOWN_DECRYPT, "resource", "narrow", 2, requires=[
+                                     {"remove": ["kms:PutKeyPolicy", "kms:CreateGrant"], "from": ROLE, "on": SECRET_KEY, "unknown": True}]),
+                                 step(UNKNOWN_DECRYPT, "resource", "narrow", 2,
+                                      f"{SECRET_KEY} key policy (kms:PutKeyPolicy, kms:CreateGrant)")],
+                     alternative_detail=[step(TRUST_EDGE, "trust", "revoke", 7)]),
         # Phase 6 review, dominance (DESIGN.md 8): the unknown policy may let
         # payments-api rewrite its own policies (an unconfirmed escalation),
         # but payments-api reads the secret directly at a stronger status

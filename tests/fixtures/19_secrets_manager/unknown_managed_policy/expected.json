@@ -31,7 +31,18 @@
           "edge": "CAN_DECRYPT[for arn:aws:secretsmanager:us-east-1:111122223333:secret:prod/db-aaaaaa] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
           "side": "identity",
           "fix_kind": "narrow",
-          "cost": 1
+          "cost": 1,
+          "requires": [
+            {
+              "remove": [
+                "kms:PutKeyPolicy",
+                "kms:CreateGrant"
+              ],
+              "from": "arn:aws:iam::111122223333:role/payments-api",
+              "on": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+              "unknown": true
+            }
+          ]
         },
         {
           "edge": "CAN_DECRYPT[for arn:aws:secretsmanager:us-east-1:111122223333:secret:prod/db-aaaaaa] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
@@ -50,7 +61,32 @@
           "resolve": "tools/refresh-managed-policies"
         }
       ],
-      "other_side_fix": [],
+      "other_side_fix": [
+        {
+          "edge": "CAN_DECRYPT[for arn:aws:secretsmanager:us-east-1:111122223333:secret:prod/db-aaaaaa] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+          "side": "resource",
+          "fix_kind": "narrow",
+          "cost": 2,
+          "requires": [
+            {
+              "remove": [
+                "kms:PutKeyPolicy",
+                "kms:CreateGrant"
+              ],
+              "from": "arn:aws:iam::111122223333:role/payments-api",
+              "on": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+              "unknown": true
+            }
+          ]
+        },
+        {
+          "edge": "CAN_DECRYPT[for arn:aws:secretsmanager:us-east-1:111122223333:secret:prod/db-aaaaaa] arn:aws:iam::111122223333:role/payments-api -> arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+          "side": "resource",
+          "fix_kind": "narrow",
+          "cost": 2,
+          "policy": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555 key policy (kms:PutKeyPolicy, kms:CreateGrant)"
+        }
+      ],
       "alternative_fix_detail": [
         {
           "edge": "ASSUMES k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/ServiceAccount/api -> arn:aws:iam::111122223333:role/payments-api",

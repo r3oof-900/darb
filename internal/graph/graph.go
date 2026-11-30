@@ -96,6 +96,19 @@ type Fix struct {
 	// With: other sides that must change too (each grants alone: one account's
 	// identity and resource policies; item 32). Cost holds this side only.
 	With []Fix
+	// Requires (item 41): what must change too for this side to hold: the
+	// principal's rewrite of the same resource's policy (SCORING.md 4.2).
+	Requires []Requirement
+}
+
+// Requirement lists the Put* actions to remove from a principal on a
+// resource for a side of its direct access to hold; Unknown when the rewrite is
+// undecided (resolve it first).
+type Requirement struct {
+	Remove  []string
+	From    string
+	On      string
+	Unknown bool
 }
 
 // Detach is one AWS managed policy attachment to remove: one change for

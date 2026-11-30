@@ -148,6 +148,9 @@ func fix(f *schema.Finding) string {
 			continue
 		}
 		fmt.Fprintf(&b, "- %s the grant in %s (%s side) to break %s\n", s.Kind, code(s.Policy), s.Side, code(s.Edge))
+		for _, r := range s.Requires { // item 41: holds only with the rewrite removed
+			fmt.Fprintf(&b, "  - %s\n", r.Text())
+		}
 	}
 	return b.String() + "\n"
 }
