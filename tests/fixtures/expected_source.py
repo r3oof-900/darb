@@ -1653,14 +1653,21 @@ E["29_credential_leak/rewrite_unknown_managed"] = {
                      other_side=[], alternative_detail=[key_step(CI)])],
     "absent": ABSENT_PII_29}
 # rewrite_unknown_direct: the unknown PutBucketPolicy and an explicit
-# s3:GetObject: ci already reads the bucket (ALLOW), so rewriting adds
-# nothing: one direct finding, 630, confirmed, with the fingerprint of a
-# direct read; no PATH-002. Cut: the explicit read, revoke, 3.
+# s3:GetObject: one direct finding, 630, confirmed, with the fingerprint of
+# a direct read; no PATH-002. Cut: the explicit read, revoke, 3.
+# Item 40 (approved): the rewrite is an edge even beside the direct read,
+# so the cut must also stop it: ci's PutBucketPolicy holds only in the
+# organization (aws:PrincipalOrgID, unknown), so the rewritten read is
+# resolved, cost 0 (assume the key), and the remediation is pending
+# resolution. The old "complete" cut of the read alone was the hole: in
+# the organization, ci would rewrite the bucket policy and read again.
 E["29_credential_leak/rewrite_unknown_direct"] = {
     "derived_from": "item 4 review: an unknown PutBucketPolicy beside a direct read", "findings": [
         path_finding("DARB-PATH-001", CI, PII, [f"HOLDS_KEY {CI}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high", [READ_29],
-                     [holds_key(CI)], fix=[step(READ_29, "identity", "revoke", 3)], other_side=[],
-                     alternative_detail=[key_step(CI)])],
+                     [holds_key(CI)],
+                     fix=[step(READ_29, "identity", "revoke", 3),
+                          step(READ_29, "identity", "resolve", 0, f"{CI}#inline/inline", 'assume: {"aws:PrincipalOrgID": [...]} in darb.yaml')],
+                     other_side=[], alternative_detail=[key_step(CI)], status="confirmed")],
     "absent": ABSENT_PII_29}
 # credential_unknown: no credential report and no ListAccessKeys in the
 # snapshot: reports is an entry at the worst case (700), its state unknown:
