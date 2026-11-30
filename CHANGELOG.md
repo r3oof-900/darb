@@ -66,6 +66,14 @@ severities, statuses and exit codes move:
     s3.<region>.amazonaws.com` and `kms:CallerAccount` = the principal's
     account, as the KMS guide documents. A key policy limited to them is
     evaluated, not left unknown.
+- **Prefix grants read the bucket (item 39).** The caller chooses an
+  object's key, so an Allow on `bucket/orders/*` is a read of the bucket's
+  data, and a Deny on part of the prefix (`orders/2024/*`) does not stop it.
+  These reads were `unconfirmed` ("the statement names only part of it");
+  they are now `confirmed`. The decrypt must allow the same key: a KMS
+  condition on another prefix, or on an object prefix with a Bucket Key, is
+  no path. Conditions on the object itself (`s3:ExistingObjectTag`) and
+  unresolved values stay `unconfirmed`.
 - **S3 public access (item 12).** `RestrictPublicBuckets`, not
   `BlockPublicPolicy`, is what stops a public policy in place; it applies
   only to a policy that is public by S3's definition, and it also stops
@@ -160,6 +168,9 @@ severities, statuses and exit codes move:
     under `/aws-service-role/` (item 33).
 - Denies on a resource policy are fixed on the right side (item 28).
 - S3 public access as above (item 12).
+- Object keys are the attacker's choice (item 39): a read and its decrypt
+  share one key, chosen to escape every Deny; the read's evidence says
+  which objects it covers ("objects under `bucket/orders/`").
 
 #### Kubernetes
 - RBAC `bind` / `escalate` to cluster-admin are escalations (item 22).

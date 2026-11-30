@@ -2326,6 +2326,82 @@ E["37_public_access/public_acl"] = {"derived_from": "item 12: public-read bucket
 E["37_public_access/acl_ignored"] = {"derived_from": "item 12: public-read bucket ACL, IgnorePublicAcls on", "findings": [
     posture("DARB-POST-010", ACCOUNT_37, 350, "medium")]}
 
+# 38 - item 39: a grant on a prefix of the bucket's objects. The key of
+# a read is the caller's to choose, so an Allow on bucket/orders/* reads the
+# bucket's data (before: UNKNOWN, "the statement names only part of it").
+# Snapshot of account 111122223333 (synthetic): analyst (an active key,
+# credential-leak 700) holds one customer managed policy, analyst-read,
+# with s3:GetObject on arn:aws:s3:::acme-customer-pii/orders/* (explicit:
+# a narrow prefix of the bucket's objects). No other principal, no
+# rewrite. The bucket is pii (DataClass tag), Block Public Access on.
+#   prefix_read: SSE-S3, no bucket policy. analyst -> PII (PATH-001):
+#   HOLDS_KEY, CAN_READ_PLAINTEXT: 700 x 1000 = 700; x pii 900 = 630,
+#   high, confirmed (the attacker names orders/<any key>). Cut: the read,
+#   revoke, identity, 3 < the key (9), the alternative.
+#   partial_deny: a bucket policy Denies s3:GetObject on orders/2024/* to
+#   every principal. The attacker names orders/2025/x: the same finding.
+#   whole_deny: the Deny covers bucket/*: every key under orders/ is
+#   denied: no path.
+#   kms_nested: SSE-KMS with a customer managed key (no Bucket Key; the
+#   key policy delegates to the account only). analyst-read also allows
+#   kms:Decrypt on that key under StringLike kms:EncryptionContext:aws:s3:arn
+#   = bucket/orders/2025/*. The read and the decrypt share the key: the
+#   attacker names orders/2025/x, which both allow: 630 confirmed. Cut:
+#   the decrypt, on the key policy: its delegation to the account (kms:* on
+#   "*") is broad, narrow, resource, 2; its other side the identity
+#   statement naming the key (revoke, 3). The alternative sharing no edge:
+#   the read (revoke, identity, 3).
+#   (Corrected after the first run: I first wrote "the key policy only
+#   delegates" and took the read at 3 with the key as the alternative; a
+#   delegation is a broad grant narrowed at 2, as in every scenario whose
+#   key policy delegates.)
+#   kms_mismatch: the decrypt is allowed only under bucket/invoices/*: no
+#   key under orders/ is also under invoices/: ciphertext only, no path.
+#   bucket_key: the decrypt condition names bucket/orders/* as the read
+#   does, but BucketKeyEnabled is true: S3 sends the bucket ARN as the
+#   context, which no object prefix matches: no path.
+#   object_tag: the read holds only under StringEquals
+#   s3:ExistingObjectTag/visibility = public: a tag of the object darb does
+#   not know: UNKNOWN stays. 630 unconfirmed (low), undecided names the key.
+#   The read's identity side rests only on that unknown Allow: it is a
+#   resolve step (cost 0, assume the tag in darb.yaml), so the cut is
+#   pending resolution. (Corrected after the first run: I first wrote the
+#   revoke at 3; Round 7 makes such a side a resolve.)
+# None of the variants has a posture finding (no broad grant, rotation on).
+ANALYST_38 = "arn:aws:iam::111122223333:user/analyst"
+READ_38 = f"CAN_READ {ANALYST_38} -> {PII}"
+ABSENT_38 = [{"rule": "DARB-PATH-001", "entry": ANALYST_38, "jewel": PII}]
+
+
+def prefix_read_38(**kw):
+    return path_finding("DARB-PATH-001", ANALYST_38, PII, [f"HOLDS_KEY {ANALYST_38}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
+                        [READ_38], [holds_key(ANALYST_38)],
+                        fix=[step(READ_38, "identity", "revoke", 3)], other_side=[],
+                        alternative_detail=[key_step(ANALYST_38)], **kw)
+
+
+for v in ("prefix_read", "partial_deny"):
+    E[f"38_prefix_grant/{v}"] = {"derived_from": f"item 39: {v}: the attacker names a key under orders/", "exit_code": 1,
+                                 "findings": [prefix_read_38()]}
+for v in ("whole_deny", "kms_mismatch", "bucket_key"):
+    E[f"38_prefix_grant/{v}"] = {"derived_from": f"item 39: {v}: no key is read in plaintext", "exit_code": 0,
+                                 "findings": [], "absent": ABSENT_38}
+DECRYPT_38 = f"CAN_DECRYPT[for {PII}] {ANALYST_38} -> arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838"
+E["38_prefix_grant/kms_nested"] = {
+    "derived_from": "item 39: kms_nested: the read and the decrypt share a key under orders/2025/", "exit_code": 1,
+    "findings": [path_finding("DARB-PATH-001", ANALYST_38, PII, [f"HOLDS_KEY {ANALYST_38}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
+                              [DECRYPT_38], [READ_38],
+                              fix=[step(DECRYPT_38, "resource", "narrow", 2)], other_side=[step(DECRYPT_38, "identity", "revoke", 3)],
+                              alternative_detail=[step(READ_38, "identity", "revoke", 3)])]}
+E["38_prefix_grant/object_tag"] = {
+    "derived_from": "item 39: an object tag condition stays UNKNOWN", "exit_code": 1,
+    "findings": [path_finding("DARB-PATH-001", ANALYST_38, PII, [f"HOLDS_KEY {ANALYST_38}", f"CAN_READ_PLAINTEXT {PII}"], 630, "high",
+                              [READ_38], [holds_key(ANALYST_38)], confirmed=False, confidence="low",
+                              undecided=["s3:ExistingObjectTag/visibility"],
+                              fix=[step(READ_38, "identity", "resolve", 0,
+                                        resolve='assume: {"s3:ExistingObjectTag/visibility": [...]} in darb.yaml')],
+                              other_side=[], alternative_detail=[key_step(ANALYST_38)])]}
+
 # 39 - item 40 (and the live case of item 37): a rewrite beside a direct
 # read. Snapshot of account 111122223333 (synthetic). ci (an active key,
 # credential-leak 700) holds one customer managed policy, ci-tools (one

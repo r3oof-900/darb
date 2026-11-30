@@ -1170,6 +1170,36 @@ Each item is encoded by corpus cases (file in parentheses).
 | Root user | identity policies do not apply; full access in its own account unless the resource policy must allow (KMS); cross-account needs a resource grant; SCPs apply | IAM › root user; KMS › key policies (17) |
 | Context | keys are **unknown** unless stated; "absent" must be stated (or set as the default) | an unstated key is not evidence of absence |
 
+**Object keys are the caller's to choose (item 39).** An S3 read names one
+object, and the attacker picks its key. A grant on `bucket/orders/*` is a
+read of the bucket's data (it was `UNKNOWN`, "the statement names only part
+of it"). Each read is evaluated under a few candidate keys
+(`internal/access/objectkeys.go`), and the best result wins:
+- any key: runes no policy literal holds;
+- one key under each Allow `Resource` and each
+  `kms:EncryptionContext:aws:s3:arn` value naming the bucket's objects, with
+  each `*` filled with fresh runes or with nothing.
+
+A Deny that matches the fresh-rune key of a pattern matches every key that
+pattern allows. So if some key escapes the Denies, a candidate does: Allow
+`orders/*` with Deny `orders/2024/*` reads (the attacker names
+`orders/2025/x`), and Deny `bucket/*` leaves nothing.
+
+The read and the decrypt share the key. Without a Bucket Key the encryption
+context is that object's ARN, so a read under `orders/` and a decrypt
+allowed only under `invoices/` are no path. With a Bucket Key the context is
+the bucket ARN, so a decrypt condition on an object prefix never matches.
+
+`UNKNOWN` stays where darb cannot choose:
+- a pattern with an unresolved value or a policy variable keeps the
+  unresolved key as a candidate;
+- a condition on the object itself (`s3:ExistingObjectTag/...`) stays a
+  condition darb cannot decide.
+
+The read's evidence names what it covers ("objects under
+`bucket/orders/`"). The chosen key never reaches a report. Scenario 38;
+`TestObjectKeysEscapeDenies`, `TestPrefixReadEvidence`.
+
 Property tests (`rapid`, 5000 cases each locally) caught one test-harness bug:
 `rapid.Permutation` turns an empty slice into `nil`, which changes "empty
 boundary (allows nothing)" into "no boundary". The harness now preserves it.

@@ -1,0 +1,59 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "item 39: kms_nested: the read and the decrypt share a key under orders/2025/",
+  "exit_code": 1,
+  "findings": [
+    {
+      "rule": "DARB-PATH-001",
+      "entry": "arn:aws:iam::111122223333:user/analyst",
+      "jewel": "arn:aws:s3:::acme-customer-pii",
+      "path": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/analyst",
+        "CAN_READ_PLAINTEXT arn:aws:s3:::acme-customer-pii"
+      ],
+      "confirmed": true,
+      "confidence": "high",
+      "score": 630,
+      "severity": "high",
+      "chokepoints": [
+        "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:user/analyst -> arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838"
+      ],
+      "alternative_fix": [
+        "CAN_READ arn:aws:iam::111122223333:user/analyst -> arn:aws:s3:::acme-customer-pii"
+      ],
+      "defaults_used": [],
+      "fix": [
+        {
+          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:user/analyst -> arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838",
+          "side": "resource",
+          "fix_kind": "narrow",
+          "cost": 2
+        }
+      ],
+      "other_side_fix": [
+        {
+          "edge": "CAN_DECRYPT[for arn:aws:s3:::acme-customer-pii] arn:aws:iam::111122223333:user/analyst -> arn:aws:kms:us-east-1:111122223333:key/38383838-3838-3838-3838-383838383838",
+          "side": "identity",
+          "fix_kind": "revoke",
+          "cost": 3
+        }
+      ],
+      "alternative_fix_detail": [
+        {
+          "edge": "CAN_READ arn:aws:iam::111122223333:user/analyst -> arn:aws:s3:::acme-customer-pii",
+          "side": "identity",
+          "fix_kind": "revoke",
+          "cost": 3
+        }
+      ],
+      "status": "confirmed",
+      "also_fixes": [],
+      "uncuttable": [],
+      "remediation_status": "complete",
+      "fingerprint": "a1b5f82088f5b84036761b6f388f54b9601c9e2395ecf97190fb13b556f11298"
+    }
+  ],
+  "absent": [],
+  "intended_access": [],
+  "no_edges": []
+}

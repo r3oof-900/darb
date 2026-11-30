@@ -119,9 +119,11 @@ func (b *builder) publicReads() {
 
 // anonymousRead is the anonymous caller's s3:GetObject verdict on bucket j.
 func (b *builder) anonymousRead(j *model.Resource) eval.Verdict {
-	object := j.ARN() + "/" + model.UnresolvedPlaceholder("object-key")
-	req := &eval.Request{Principal: match.RequestPrincipal{Kind: match.KindAnonymous}, Action: "s3:GetObject", Resource: object, ResourceAccount: j.Account(), Context: b.context(nil, "s3:GetObject", object, bucketRegion(j))}
-	return publicAccess(eval.Evaluate(req, &eval.PolicySet{Resource: b.policies[j.ID()]}).Verdict, b.restrictsPublic(j))
+	o, ok := b.chooseKey(nil, match.RequestPrincipal{Kind: match.KindAnonymous}, j, &eval.PolicySet{Resource: b.policies[j.ID()]})
+	if !ok {
+		return eval.ImplicitDeny
+	}
+	return o.read.Verdict
 }
 
 // restrictsPublic: whether RestrictPublicBuckets stops a grant to a public
@@ -155,24 +157,20 @@ func (b *builder) read(role *model.Principal, j *model.Resource) {
 		from, principal = role.ID(), b.session(role)
 		set = b.identitySet(role, b.resourceDocs(role, j.ID(), j.ARN()), false)
 	}
-	object := j.ARN() + "/" + model.UnresolvedPlaceholder("object-key")
-	req := &eval.Request{Principal: principal, Action: "s3:GetObject", Resource: object, ResourceAccount: j.Account(), Context: b.context(role, "s3:GetObject", object, bucketRegion(j))}
-	read := eval.Evaluate(req, set)
-	if role == nil || role.Account() != j.Account() {
-		// RestrictPublicBuckets on a public policy keeps the bucket from
-		// everyone but AWS services and the owner's own account: the
-		// anonymous caller and every other account (item 12).
-		read.Verdict = publicAccess(read.Verdict, b.restrictsPublic(j))
-	}
-	if !grants(read.Verdict) {
+	o, ok := b.chooseKey(role, principal, j, set)
+	if !ok {
 		return
 	}
+	req, read := o.req, o.read
 	rewrite := b.guard(role, j.Account(), b.rewriter(role, j.ARN(), j.Account(), b.policies[j.ID()], false, "s3:PutBucketPolicy"))
 	readEdge := b.edge(from, j.ID(), graph.CanRead, sub(role), &read, func(e *graph.Edge) {
 		e.Fixes = withRequires(nonNil(b.policyFixes(graph.CanRead, req, set, role, j.ARN(), "bucket policy",
 			&grantTarget{action: "s3:GetObject", prefix: j.ARN() + "/", principal: identityOf(role)}, rewrite)), b.requiresFor(role, j.ARN()), role, j.ARN())
 		if fx, ok := b.rewriteFixes(role, j.ARN()); ok {
 			e.Fixes = fx
+		}
+		if o.key.covers != "" {
+			e.Evidence = append(e.Evidence, o.key.covers) // item 39: the key the attacker names
 		}
 	})
 	under := []graph.EdgeID{readEdge}
@@ -181,7 +179,7 @@ func (b *builder) read(role *model.Principal, j *model.Resource) {
 	switch enc.Type {
 	case "AES256", "none":
 	case "aws:kms", "aws:kms:dsse":
-		dec, edge, ok := b.decrypt(role, principal, j)
+		dec, edge, ok := b.decrypt(role, j, o.dec)
 		if !ok {
 			return
 		}
@@ -221,65 +219,19 @@ func publicAccess(v eval.Verdict, restrict model.Tri) eval.Verdict {
 	return both(v, eval.Unknown)
 }
 
-// decrypt evaluates kms:Decrypt by S3 for this bucket. The encryption context
-// aws:s3:arn is the bucket ARN with an S3 Bucket Key and the object ARN
-// without (S3 User Guide › "Encryption context"); when the Bucket Key setting
-// is unknown, both are tried and the result is definite only if they agree;
-// when they do not, the edge is UNKNOWN and names the setting
-// (BucketKeyElement).
-func (b *builder) decrypt(role *model.Principal, principal match.RequestPrincipal, j *model.Resource) (eval.Verdict, graph.EdgeID, bool) {
-	enc := j.Encryption()
-	if enc.KeyARN == "" {
+// decrypt is the edge of kms:Decrypt by S3 for the object read
+// (decryptDecision), or of the AWS managed key.
+func (b *builder) decrypt(role *model.Principal, j *model.Resource, kd *keyDecision) (eval.Verdict, graph.EdgeID, bool) {
+	if j.Encryption().KeyARN == "" {
 		return b.awsManagedKey(role, j)
 	}
-	key, ok := b.resources[enc.KeyARN]
-	if !ok || role == nil {
+	if kd == nil {
 		return eval.ImplicitDeny, 0, false // anonymous cannot use a KMS key; a key outside the input is not analysed
 	}
-	object := j.ARN() + "/" + model.UnresolvedPlaceholder("object-key")
-	contexts := map[model.Tri][]string{model.True: {j.ARN()}, model.False: {object}}[enc.BucketKey]
-	if contexts == nil {
-		contexts = []string{j.ARN(), object}
+	if !grants(kd.result.Verdict) {
+		return kd.result.Verdict, 0, false
 	}
-	var result, granting *eval.Decision
-	var req, grantReq *eval.Request
-	set := b.identitySet(role, b.resourceDocs(role, key.ID(), key.ARN()), true)
-	for _, c := range contexts {
-		req = &eval.Request{
-			Principal: principal, Action: "kms:Decrypt", Resource: key.ARN(), ResourceAccount: key.Account(),
-			Context: b.context(role, "kms:Decrypt", key.ARN(), s3Decrypt(role, j, c)),
-		}
-		d := eval.Evaluate(req, set)
-		if granting == nil || d.Verdict.Grants() > granting.Verdict.Grants() {
-			granting, grantReq = &d, req
-		}
-		if result == nil {
-			result = &d
-		} else if result.Verdict != d.Verdict {
-			result.Verdict = both(either(result.Verdict, d.Verdict), eval.Unknown)
-			// The two contexts decide differently: the Bucket Key setting is
-			// what is undecided (DESIGN.md §6.2: every unknown is named).
-			result.Unresolved = append(result.Unresolved, eval.Unresolved{
-				PolicyID: j.ARN(), Element: BucketKeyElement, Key: "bucket_key_enabled",
-				Reason: "kms:Decrypt is granted under one encryption context S3 may send and not under the other",
-			})
-		}
-	}
-	// The sides are those of the context under which the decrypt is
-	// granted (with the Bucket Key setting unknown, the last context tried
-	// may be the one that grants nothing: its fix would name no statement).
-	fixReq := grantReq
-	if !grants(result.Verdict) {
-		if u, same, ok := crossAccountGrant(req, set); ok {
-			// The sides are those of the grant's own decision: the
-			// grantee's identity policies, which grant nothing here, are no
-			// fix (a Deny there would be, but that is a new statement).
-			result.Verdict, result.Unresolved, fixReq = eval.Unknown, append(result.Unresolved, u), same
-		}
-	}
-	if !grants(result.Verdict) {
-		return result.Verdict, 0, false
-	}
+	key, result, fixReq, set := kd.key, kd.result, kd.fixReq, kd.set
 	b.g.Node(key.ID(), key.Kind(), key.ARN())
 	rewrite := b.guard(role, key.Account(), b.rewriter(role, key.ARN(), key.Account(), b.policies[key.ID()], true, "kms:PutKeyPolicy", "kms:CreateGrant"))
 	e := b.edge(role.ID(), key.ID(), graph.CanDecrypt, "", result, func(e *graph.Edge) {

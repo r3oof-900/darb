@@ -1,0 +1,56 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "item 39: an object tag condition stays UNKNOWN",
+  "exit_code": 1,
+  "findings": [
+    {
+      "rule": "DARB-PATH-001",
+      "entry": "arn:aws:iam::111122223333:user/analyst",
+      "jewel": "arn:aws:s3:::acme-customer-pii",
+      "path": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/analyst",
+        "CAN_READ_PLAINTEXT arn:aws:s3:::acme-customer-pii"
+      ],
+      "confirmed": false,
+      "confidence": "low",
+      "score": 630,
+      "severity": "high",
+      "chokepoints": [
+        "CAN_READ arn:aws:iam::111122223333:user/analyst -> arn:aws:s3:::acme-customer-pii"
+      ],
+      "alternative_fix": [
+        "HOLDS_KEY arn:aws:iam::111122223333:user/analyst#access-keys -> arn:aws:iam::111122223333:user/analyst"
+      ],
+      "defaults_used": [],
+      "fix": [
+        {
+          "edge": "CAN_READ arn:aws:iam::111122223333:user/analyst -> arn:aws:s3:::acme-customer-pii",
+          "side": "identity",
+          "fix_kind": "resolve",
+          "cost": 0,
+          "resolve": "assume: {\"s3:ExistingObjectTag/visibility\": [...]} in darb.yaml"
+        }
+      ],
+      "other_side_fix": [],
+      "alternative_fix_detail": [
+        {
+          "edge": "HOLDS_KEY arn:aws:iam::111122223333:user/analyst#access-keys -> arn:aws:iam::111122223333:user/analyst",
+          "side": "credential",
+          "fix_kind": "revoke",
+          "cost": 9
+        }
+      ],
+      "status": "unconfirmed",
+      "undecided": [
+        "s3:ExistingObjectTag/visibility"
+      ],
+      "also_fixes": [],
+      "uncuttable": [],
+      "remediation_status": "partial_pending_resolution",
+      "fingerprint": "a1b5f82088f5b84036761b6f388f54b9601c9e2395ecf97190fb13b556f11298"
+    }
+  ],
+  "absent": [],
+  "intended_access": [],
+  "no_edges": []
+}
