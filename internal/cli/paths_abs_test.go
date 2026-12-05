@@ -10,10 +10,11 @@ import (
 )
 
 // Item 6: a file or directory named in a flag (--config, --aws-snapshot,
-// --baseline, --ignore) may be anywhere: an absolute path outside the
-// root works (on Windows, one with a drive letter: the live test's
-// "GetFileAttributesEx C:Users"), as a path relative to the root does.
-// Item 13: a symlink to a snapshot bundle is followed.
+// --baseline, --ignore, and --k8s as DIR or DIR=CLUSTER, item 46) may be
+// anywhere: an absolute path outside the root works (on Windows, one with a
+// drive letter: the live tests' "GetFileAttributesEx C:Users" and "walk
+// .\C:\...\k8s"), as a path relative to the root does. Item 13: a symlink
+// to a snapshot bundle is followed.
 func TestNamedPathsOutsideTheRoot(t *testing.T) {
 	fixture, err := filepath.Abs(fixtures + "14_same_names_two_accounts/vulnerable")
 	if err != nil {
@@ -63,6 +64,20 @@ func TestNamedPathsOutsideTheRoot(t *testing.T) {
 	_, relative, _ := run(t, "scan", "--root", root, "--aws-snapshot", "snapshot", "--k8s", "k8s", "--format", "json")
 	if findings(t, first) != findings(t, relative) {
 		t.Fatal("named by an absolute path, the bundle gives other findings than under the root")
+	}
+	// Item 46: the manifests named by an absolute path outside the root, as
+	// DIR and as DIR=CLUSTER, give the same findings; a location names the
+	// manifest by the path given.
+	manifests := filepath.Join(elsewhere, "k8s")
+	if err := os.CopyFS(manifests, os.DirFS(filepath.Join(root, "k8s"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, k8s := range []string{manifests, manifests + "=prod"} {
+		got, abs, stderr := run(t, "scan", "--root", root, "--aws-snapshot", "snapshot", "--k8s", k8s, "--format", "json")
+		named := strings.ReplaceAll(findings(t, abs), `"file": "`+filepath.ToSlash(manifests)+"/", `"file": "k8s/`)
+		if got != ExitOK || named != findings(t, relative) {
+			t.Fatalf("--k8s %s: exit %d %s", k8s, got, stderr)
+		}
 	}
 	link := filepath.Join(root, "linked")
 	if err := os.Symlink(snapshot, link); err != nil {

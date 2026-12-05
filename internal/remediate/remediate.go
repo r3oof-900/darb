@@ -123,37 +123,10 @@ func ForEdge(in *Input, id graph.EdgeID, fx *graph.Fix) Change {
 	e := g.Edge(id)
 	c := Change{Edge: g.Describe(id), Side: fx.Side, Kind: fx.Kind, Cost: fx.Cost}
 	x := &context{in: in, g: g, e: e, fix: fx, change: &c, sid: sid(c.Edge)}
-	switch e.Kind {
-	case graph.CanRead:
-		x.read()
-	case graph.CanDecrypt:
-		x.decrypt()
-	case graph.Assumes:
-		x.assume()
-	case graph.NodeRole:
-		x.nodeRole()
-	case graph.ExposedTo:
-		x.exposure()
-	case graph.RunsAs:
-		if e.Sub == "k8s-token" && fx.Side == graph.SideWorkload {
-			x.tokenMount()
-			break
-		}
-		c.TODO = fmt.Sprintf("no generator for %s fixes yet (%s side: %s); change it by hand", e.Kind, fx.Side, fx.Policy)
-	case graph.CanEscalate:
-		x.escalate()
-	case graph.CanReadPlaintext:
-		if e.Sub == graph.SubMount && fx.Side == graph.SideWorkload {
-			x.secretRef()
-			break
-		}
-		c.TODO = fmt.Sprintf("no generator for %s fixes yet (%s side: %s); change it by hand", e.Kind, fx.Side, fx.Policy)
-	case graph.MapsTo, graph.Protects:
-		c.TODO = fmt.Sprintf("no generator for %s fixes yet (%s side: %s); change it by hand", e.Kind, fx.Side, fx.Policy)
-	case graph.HoldsKey:
-		// Item 21: no file holds a key; darb shows the CLI and never runs it.
-		c.TODO = fx.Policy
-		c.Why = "the leaked key may be any active one: deactivating them stops whatever uses them, so check each key's last use first"
+	if x.rewrites() {
+		x.rewrite()
+	} else {
+		x.generate()
 	}
 	return c
 }

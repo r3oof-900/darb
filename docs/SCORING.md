@@ -486,7 +486,28 @@ needs), with the trust side (cost 5) as the other fix.
   it removes (`<policy> Buckets (s3:GetObject, s3:PutObject,
   s3:PutBucketPolicy, s3:ListBucket)`); a narrow, what the statement stops
   granting, on which resources (identity side) or to which principals
-  (resource and trust sides), and that the rest of what it grants stays.
+  (resource and trust sides), and what stays, as the patch does it: an
+  explicit Deny of exactly those actions there, the statement not edited.
+  With a wildcard or a NotAction it says "everything else kms:* grants
+  stays (except kms:CreateGrant, kms:Decrypt, kms:PutKeyPolicy to those)";
+  with a list, the other actions it keeps and the denied ones elsewhere. A
+  public grant's narrow turns RestrictPublicBuckets on, and says so
+  (`TestNarrowPatchIsTheDenyItsLabelSays`: every narrowed side of every
+  fixture's fix, against its generated patch). The side of a rewritten
+  principal's edge is cut where the rewrite's Put* is granted, so its patch
+  denies (or revokes) the Put*s, not the access: a Deny of the access in
+  the resource's policy would not hold against a principal that may
+  rewrite that policy. Likewise on the identity side the Deny goes in the
+  principal's own policies, which it must not be able to take back: a
+  rewrite of them (`PutRolePolicy`, `AttachRolePolicy`,
+  `CreatePolicyVersion` on itself, `SetDefaultPolicyVersion` back to a
+  version without the Deny) is an escalation edge, so the same fix cuts it;
+  and every policy that grants the side holds its own copy of the Deny, so
+  deleting or detaching one (which is no escalation: it only removes
+  permissions) takes its grant with its copy. A granting policy that cannot
+  hold a copy (a managed policy others use) makes the change a step by hand
+  (`TestNarrowDenyHoldsAgainstSelfModification`, and every fixture in
+  `TestNarrowPatchIsTheDenyItsLabelSays`).
   `other_side_fix`: the other sides that also break each cut edge, dearer.
   The console prints a revoke with a warning: *this removes an explicit
   grant; confirm it is not needed*.
@@ -513,6 +534,19 @@ needs), with the trust side (cost 5) as the other fix.
   together with removing a rewrite (`requires`, §4.2) has that rewrite cut
   in the same fix; a step whose own change removes the rewrite shows no
   requirement.
+- **Every list, one step per change (item 45).** `fix`,
+  `alternative_fix_detail` and `other_side_fix` each list a change once, at
+  its price in the finding, with the edges it breaks. A change is one part
+  of a side: a side of two parts (one account's identity and resource
+  policies, item 32) is two changes, so a statement in it and in a side of
+  one part (the read after a rewrite) is one step. `alternative_cost` is
+  what the alternative costs: its steps sum to it, as `fix` sums to
+  `cut_cost`. A cut's list (`fix`, `alternative_fix_detail`) shows no
+  requirement another of its steps meets; since every requirement of a
+  cut is met in it (above), they show none. `other_side_fix` is not a cut:
+  each step is one side alone, and keeps its `requires` as an explanation
+  (unless the step itself removes the rewrite). Checked on every fixture,
+  for the three lists (`TestConditionalSidesSayRequires`).
 - `alternative_fix`: the cheapest **complete** cut that shares no edge with
   the chosen one: it breaks every path of the finding, the dominated paths
   included (DESIGN.md §8); `alternative_fix_detail`: the cheapest fix of each

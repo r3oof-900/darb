@@ -48,36 +48,31 @@ func (p *pricer) way(way *Way) bool {
 	}
 	ps := parts(p.g, way)
 	k := 0
-	if way.HasKnown {
-		own := knownSteps(p.g, way, side)
-		sp, ok := p.at[ps[0]]
-		p.add(ps[0], own, way, ok && way.Known > total(p.steps[sp.at:sp.at+sp.n]), true)
-		k = 1
+	kps := knownParts(p.g, way)
+	for i := range kps {
+		kp := &kps[i]
+		sp, ok := p.at[kp.name]
+		p.add(kp.name, []Step{partStep(p.g, way, side, kp)}, way, ok && kp.cost > p.steps[sp.at].Cost, kp.n)
+		k++
 	}
 	for _, d := range way.Detach {
 		s := Step{Edge: way.Edge, Fix: way.Fix, Side: side, Kind: graph.FixRevoke, Policy: d.Policy, Cost: d.Cost}
 		sp, ok := p.at[ps[k]]
-		p.add(ps[k], []Step{s}, way, ok && d.Cost > p.steps[sp.at].Cost, false)
+		p.add(ps[k], []Step{s}, way, ok && d.Cost > p.steps[sp.at].Cost, -1)
 		k++
 	}
 	for _, r := range way.Resolve {
-		p.add(ps[k], []Step{{Edge: way.Edge, Fix: way.Fix, Side: side, Kind: graph.FixResolve, Policy: r.Policy, Resolve: r.Command}}, way, false, false)
+		p.add(ps[k], []Step{{Edge: way.Edge, Fix: way.Fix, Side: side, Kind: graph.FixResolve, Policy: r.Policy, Resolve: r.Command}}, way, false, -1)
 		k++
 	}
 	return len(way.Resolve) > 0
 }
 
 // add: the steps own of change name, for way. dearer: own prices the
-// change (and names it) instead of the steps listed; known: own are the
-// parts of the way's side (their statements are named), not a detach or a
-// resolve step.
-func (p *pricer) add(name string, own []Step, way *Way, dearer, known bool) {
-	part := func(n int) int {
-		if known {
-			return n
-		}
-		return -1
-	}
+// change (and names it) instead of the steps listed; n: the part of the
+// way's side own is (its statements are named; -1: a detach or a resolve).
+func (p *pricer) add(name string, own []Step, way *Way, dearer bool, n int) {
+	part := func(int) int { return n }
 	sp, ok := p.at[name]
 	if !ok {
 		p.at[name] = span{len(p.steps), len(own)}

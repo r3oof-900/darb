@@ -167,25 +167,28 @@ func (w *network) unit(id graph.EdgeID, esc bool, to pstate) *unit {
 // improve, which pays for it and frees its arcs.
 func (w *network) wayArcs(way *Way, esc bool, cur, end int) []int {
 	var arcs []int
-	for i, name := range parts(w.g, way) {
-		var c int64
-		switch {
-		case i == 0 && way.HasKnown:
-			c = w.capacity(name, esc, way.Known) + w.tieLoss(way)
-		case strings.HasPrefix(name, "resolve "):
-			c = 1
-		default:
-			d := way.Detach[slices.IndexFunc(way.Detach, func(d graph.Detach) bool { return d.Group == name })]
-			c = w.capacity(name, esc, d.Cost)
-		}
+	add := func(name string, c int64) {
 		a := w.arc(cur, end, c)
 		arcs = append(arcs, a)
-		if !strings.HasPrefix(name, "resolve ") {
+		if c > 0 && name != "" {
 			if w.byName == nil {
 				w.byName = map[string][]int{}
 			}
 			w.byName[name] = append(w.byName[name], a)
 		}
+	}
+	for i, k := range knownParts(w.g, way) {
+		c := w.capacity(k.name, esc, k.cost)
+		if i == 0 {
+			c += w.tieLoss(way)
+		}
+		add(k.name, c)
+	}
+	for _, d := range way.Detach {
+		add(d.Group, w.capacity(d.Group, esc, d.Cost))
+	}
+	for range way.Resolve {
+		add("", 1)
 	}
 	return arcs
 }
@@ -233,8 +236,10 @@ func (w *network) multiUse() []string {
 // known change when it has a key).
 func shared(g *graph.Graph, x *Way) int {
 	n := len(x.Detach)
-	if x.HasKnown && knownChange(g, x) != "" {
-		n++
+	for _, k := range knownParts(g, x) {
+		if strings.HasPrefix(k.name, "change ") {
+			n++
+		}
 	}
 	return n
 }

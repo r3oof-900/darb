@@ -181,6 +181,9 @@ type Finding struct {
 	// AlternativeFix: the cheapest complete cut sharing no edge with the
 	// chosen one (SCORING.md §4.3); AlternativeFixDetail: its steps.
 	AlternativeFixDetail []FixStep `json:"alternative_fix_detail,omitempty"`
+	// AlternativeCost (item 45): what the alternative costs: the sum of its
+	// steps, each change once.
+	AlternativeCost int64 `json:"alternative_cost,omitempty"`
 	// SharedFixPossible: resources or policies one change to which breaks
 	// two or more chokepoint edges.
 	SharedFixPossible []string `json:"shared_fix_possible,omitempty"`

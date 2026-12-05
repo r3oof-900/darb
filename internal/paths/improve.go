@@ -3,7 +3,6 @@ package paths
 import (
 	"cmp"
 	"slices"
-	"strconv"
 
 	"github.com/r3oof-900/darb/internal/graph"
 	"github.com/r3oof-900/darb/internal/model"
@@ -69,12 +68,8 @@ func (c *cutter) rewrites(from, on string) []graph.EdgeID {
 // way itself when it names no statement), each detach group, each resolve.
 func parts(g *graph.Graph, w *Way) []string {
 	var out []string
-	if w.HasKnown {
-		if k := knownChange(g, w); k != "" {
-			out = append(out, "change "+k)
-		} else {
-			out = append(out, "way "+strconv.Itoa(int(w.Edge))+"/"+strconv.Itoa(w.Fix))
-		}
+	for _, k := range knownParts(g, w) {
+		out = append(out, k.name)
 	}
 	for _, d := range w.Detach {
 		out = append(out, d.Group)
@@ -155,9 +150,8 @@ func partCost(g *graph.Graph, ws []Way) map[string]int64 {
 	out := map[string]int64{}
 	for i := range ws {
 		w := &ws[i]
-		if w.HasKnown {
-			p := parts(g, w)[0]
-			out[p] = max(out[p], w.Known)
+		for _, k := range knownParts(g, w) {
+			out[k.name] = max(out[k.name], k.cost)
 		}
 		for _, d := range w.Detach {
 			out[d.Group] = max(out[d.Group], d.Cost)

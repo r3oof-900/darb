@@ -184,6 +184,11 @@ type Finding struct {
 	OtherSideFix []FixStep `json:"other_side_fix,omitempty"`
 	// AlternativeDetail: the cheapest fix of each alternative_fix edge.
 	AlternativeDetail []FixStep `json:"alternative_fix_detail,omitempty"`
+	// AlternativeCost (item 45): what the alternative costs, its steps' sum.
+	AlternativeCost int64 `json:"alternative_cost,omitempty"`
+	// AlternativeEdge, AlternativeFix: the alternative's ways (checks).
+	AlternativeEdge []graph.EdgeID `json:"-"`
+	AlternativeFix  []int          `json:"-"`
 	// SharedFix: resources one change to whose policy breaks two or more
 	// chokepoint edges.
 	SharedFix []string `json:"shared_fix_possible,omitempty"`

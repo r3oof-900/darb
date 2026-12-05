@@ -17,12 +17,14 @@ func (x *context) policySide(t *target, deny *model.StatementInput, why string) 
 	deny.Sid, deny.Effect = x.sid, model.EffectDeny
 	explicit, broad := x.grants(t)
 	if x.fix.Kind == graph.FixNarrow || len(broad) > 0 {
-		doc, reason := x.denyTarget()
-		if doc == "" {
+		docs, reason := x.denyTargets()
+		if len(docs) == 0 {
 			x.todo("%s", reason)
 			return
 		}
-		x.change.Edits = append(x.change.Edits, Edit{Op: OpAddStatement, Policy: doc, Statement: deny})
+		for _, doc := range docs {
+			x.change.Edits = append(x.change.Edits, Edit{Op: OpAddStatement, Policy: doc, Statement: deny})
+		}
 		x.change.Why = why
 	}
 	if x.fix.Kind == graph.FixRevoke {
@@ -79,29 +81,74 @@ func (x *context) revoke(g graph.Grant, t *target) Edit {
 // "<ARN>#bucket-policy" or "<ARN>#key-policy", which the identity side's
 // test took for a managed policy (item 28).
 func (x *context) denyTarget() (doc, reason string) {
-	uses := map[string][]*model.AttachedPolicy{}
-	for _, ap := range x.in.Inventory.Policies {
-		uses[ap.Doc.ID()] = append(uses[ap.Doc.ID()], ap)
-	}
 	for _, g := range x.fix.Grants {
-		aps := uses[g.Policy]
-		switch {
-		case x.fix.Side == graph.SideTrust:
+		ok, why := x.canHold(g.Policy)
+		if ok {
 			return g.Policy, ""
-		case len(aps) == 1 && aps[0].Default != "":
-			reason = fmt.Sprintf("%s is a documented default (%s): write the policy out with the statement added", g.Policy, aps[0].Default)
-		case x.fix.Side == graph.SideResource && len(aps) > 0:
-			return g.Policy, "" // the resource's own policy
-		case len(aps) == 1 && (!strings.HasPrefix(g.Policy, "arn:") || strings.Contains(g.Policy, "#inline/")):
-			return g.Policy, ""
-		default:
-			reason = fmt.Sprintf("%s is a managed policy used by %d principals: add the statement to an inline policy of %s instead", g.Policy, len(aps), x.from())
 		}
+		reason = why
 	}
 	if reason == "" {
 		reason = "no granting policy found for " + x.fix.Policy
 	}
 	return "", reason
+}
+
+// denyTargets: the policies the Deny goes in. On the identity side, every
+// policy that grants the side, each with its own copy (review of item 45):
+// the principal may delete or detach a policy of its own (no escalation:
+// it only loses permissions), which takes that policy's grant with its
+// copy, never a copy while another grant stays; a change of a policy's
+// text (PutRolePolicy, CreatePolicyVersion) is an escalation of its own,
+// which the same cut breaks. A granting policy that cannot hold a copy (a
+// managed policy others use, a documented default) makes the change a step
+// by hand. Elsewhere: the one policy denyTarget names.
+func (x *context) denyTargets() (docs []string, reason string) {
+	if x.fix.Side != graph.SideIdentity {
+		doc, reason := x.denyTarget()
+		if doc == "" {
+			return nil, reason
+		}
+		return []string{doc}, ""
+	}
+	for _, g := range x.fix.Grants {
+		if slices.Contains(docs, g.Policy) {
+			continue
+		}
+		ok, why := x.canHold(g.Policy)
+		if !ok {
+			return nil, why + " (every policy that grants it needs its own Deny: " + x.from() +
+				" could delete or detach a policy that held the only one)"
+		}
+		docs = append(docs, g.Policy)
+	}
+	if len(docs) == 0 {
+		return nil, "no granting policy found for " + x.fix.Policy
+	}
+	return docs, ""
+}
+
+// canHold: a Deny can be added to policy id for this side: on a trust side
+// the trust policy; on a resource side the resource's own policy as
+// written; on the identity side a policy only this principal uses.
+func (x *context) canHold(id string) (ok bool, reason string) {
+	var aps []*model.AttachedPolicy
+	for _, ap := range x.in.Inventory.Policies {
+		if ap.Doc.ID() == id {
+			aps = append(aps, ap)
+		}
+	}
+	switch {
+	case x.fix.Side == graph.SideTrust:
+		return true, ""
+	case len(aps) == 1 && aps[0].Default != "":
+		return false, fmt.Sprintf("%s is a documented default (%s): write the policy out with the statement added", id, aps[0].Default)
+	case x.fix.Side == graph.SideResource && len(aps) > 0:
+		return true, "" // the resource's own policy
+	case len(aps) == 1 && (!strings.HasPrefix(id, "arn:") || strings.Contains(id, "#inline/")):
+		return true, ""
+	}
+	return false, fmt.Sprintf("%s is a managed policy used by %d principals: add the statement to an inline policy of %s instead", id, len(aps), x.from())
 }
 
 func (x *context) statement(g graph.Grant) *model.Statement {

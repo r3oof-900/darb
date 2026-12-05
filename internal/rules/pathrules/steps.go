@@ -13,23 +13,20 @@ import (
 
 // steps: one fix step per change (item 43), named by what it changes (item
 // 44), with every edge of the finding it breaks.
-func steps(g *graph.Graph, ss []paths.Step) []rules.FixStep {
+func steps(g *graph.Graph, ss []paths.Step, cut bool) []rules.FixStep {
+	var all []graph.EdgeID // a cut's edges: they meet its requirements
+	if cut {
+		for i := range ss {
+			all = append(all, ss[i].Edges...)
+		}
+	}
 	out := make([]rules.FixStep, 0, len(ss))
 	for i := range ss {
 		s := &ss[i]
-		var edges []string
-		for _, e := range s.Edges {
-			if d := g.Describe(e); !slices.Contains(edges, d) {
-				edges = append(edges, d)
-			}
-		}
-		if len(edges) == 0 {
-			edges = []string{g.Describe(s.Edge)}
-		}
-		slices.Sort(edges)
+		edges := described(g, s)
 		f := rules.FixStep{
 			Edge: edges[0], Side: s.Side, Kind: s.Kind, Policy: label(g, s), Cost: s.Cost, Resolve: s.Resolve,
-			Requires: requiresOf(g, s),
+			Requires: requiresOf(g, s, all),
 		}
 		if len(edges) > 1 {
 			f.Edges = edges
@@ -53,6 +50,22 @@ func steps(g *graph.Graph, ss []paths.Step) []rules.FixStep {
 	})
 }
 
+// described: the edges a step breaks, as they read in a report, each once,
+// sorted (a synthetic principal's edge reads as its principal's).
+func described(g *graph.Graph, s *paths.Step) []string {
+	var edges []string
+	for _, e := range s.Edges {
+		if d := g.Describe(e); !slices.Contains(edges, d) {
+			edges = append(edges, d)
+		}
+	}
+	if len(edges) == 0 {
+		edges = []string{g.Describe(s.Edge)}
+	}
+	slices.Sort(edges)
+	return edges
+}
+
 func sameRequirement(x, y rules.Requirement) bool {
 	return slices.Equal(x.Remove, y.Remove) && x.From == y.From && x.On == y.On && x.Unknown == y.Unknown
 }
@@ -60,14 +73,15 @@ func sameRequirement(x, y rules.Requirement) bool {
 // requiresOf (item 41): what the step's sides need besides itself (the
 // principal's rewrite of the same resource). A requirement the step meets
 // itself (its change also breaks the rewrite: one statement grants the read
-// and the Put*) is not one.
-func requiresOf(g *graph.Graph, s *paths.Step) []rules.Requirement {
+// and the Put*) is not one, nor one another step of the same cut meets
+// (cut: that cut's edges; item 45).
+func requiresOf(g *graph.Graph, s *paths.Step, cut []graph.EdgeID) []rules.Requirement {
 	if s.Fix < 0 || s.Kind == graph.FixResolve {
 		return nil // a resolve decides an unknown, it changes nothing: no requirement
 	}
 	var out []rules.Requirement
 	for _, r := range s.Requires {
-		if breaksRewrite(g, s.Edges, r.From, r.On) {
+		if breaksRewrite(g, s.Edges, r.From, r.On) || breaksRewrite(g, cut, r.From, r.On) {
 			continue
 		}
 		out = append(out, rules.Requirement{Remove: slices.Clone(r.Remove), From: r.From, On: r.On, Unknown: r.Unknown})
@@ -107,9 +121,13 @@ func actionList(st *graph.Statement) string {
 	return strings.Join(st.Actions, ", ")
 }
 
-// narrowed: what a narrow takes from a statement, on which resources (an
-// identity side) or from which principals (a resource or trust side), and
-// that the rest of what it grants stays.
+// narrowed: what a narrow takes from a statement and what it leaves, as
+// the patch does it (remediate.policySide, escalate): an explicit Deny of
+// exactly the removed actions on these resources (identity side) or to
+// these principals (resource and trust sides); the statement itself is not
+// edited. So everything else it grants stays: with a wildcard (kms:*) or a
+// NotAction, everything it covers but the denied actions there; with a
+// list, its other actions, and the denied ones elsewhere.
 func narrowed(g *graph.Graph, s *paths.Step, st *graph.Statement) string {
 	var whom []string
 	for _, e := range s.Edges {
@@ -124,12 +142,25 @@ func narrowed(g *graph.Graph, s *paths.Step, st *graph.Statement) string {
 	slices.Sort(whom)
 	removed := slices.Clone(s.Actions)
 	slices.Sort(removed)
-	where := " on "
+	where, elsewhere := " on ", "on every other resource"
 	if s.Side != graph.SideIdentity {
-		where = " to "
+		where, elsewhere = " to ", "to every other principal"
 	}
-	return "stop granting " + strings.Join(removed, ", ") + where + strings.Join(whom, ", ") +
-		"; the rest of what it grants (" + actionList(st) + ") stays"
+	if slices.ContainsFunc(s.Edges, func(e graph.EdgeID) bool { return g.Node(g.Edge(e).From).Kind == model.KindAnonymous }) {
+		// A public grant: the patch turns RestrictPublicBuckets on (remediate.read).
+		return "stop granting " + strings.Join(removed, ", ") + " to the anonymous caller (RestrictPublicBuckets on: a public " +
+			"statement no longer applies; the statement is not edited); what it grants to named principals stays"
+	}
+	text := "stop granting " + strings.Join(removed, ", ") + where + strings.Join(whom, ", ") + " (an explicit Deny; the statement is not edited); "
+	wildcard := st.NotAction || slices.ContainsFunc(st.Actions, func(a string) bool { return strings.ContainsAny(a, "*?") })
+	keep := slices.DeleteFunc(slices.Clone(st.Actions), func(a string) bool { return slices.Contains(removed, a) })
+	switch {
+	case wildcard:
+		return text + "everything else " + actionList(st) + " grants stays (except " + strings.Join(removed, ", ") + where + "those)"
+	case len(keep) > 0:
+		return text + "it keeps " + strings.Join(keep, ", ") + ", and " + strings.Join(removed, ", ") + " " + elsewhere
+	}
+	return text + "it keeps " + strings.Join(removed, ", ") + " " + elsewhere
 }
 
 // breaksRewrite: one of edges is an edge of from's rewritten node to on

@@ -38,7 +38,13 @@ type Options struct {
 // and unknown fields are warnings with file:line; a malformed file is
 // reported and the scan continues with the next file.
 func Collect(ctx context.Context, in *collect.Input, opts *Options, rec *coverage.Recorder) (*k8sraw.Objects, error) {
-	base := filepath.Join(in.Root, filepath.FromSlash(in.Path))
+	// The directory was named in --k8s (DIR or DIR=CLUSTER) or found under
+	// the root: absolute, or relative to the root, not confined to it (item
+	// 46, as item 6). Its files stay confined to it.
+	base, err := safeio.ResolveNamed(in.Root, in.Path)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", Name, err)
+	}
 	files, err := safeio.Walk(base, []string{".yaml", ".yml", ".json"})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", Name, err)
