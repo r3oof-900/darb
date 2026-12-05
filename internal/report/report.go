@@ -96,7 +96,7 @@ func finding(f *rules.Finding) schema.Finding {
 			BlastRadius: f.Factors.BlastRadius, Impact: f.Factors.Impact,
 		},
 		Entry: f.Entry, Jewel: f.Jewel, JewelClassification: f.JewelClassification, JewelClassifiedBy: f.JewelClassifiedBy, Resource: f.Resource, Path: f.Path, PathsFound: f.Paths, PathsTruncated: f.Truncated, PathsTruncatedDetail: f.TruncatedDetail,
-		Chokepoints: f.Chokepoints, CutCost: f.CutCost, NoFix: f.NoFix, AlternativeFix: f.Alternative, Fix: steps(f.Fix), OtherSideFix: steps(f.OtherSideFix), AlternativeFixDetail: steps(f.AlternativeDetail), SharedFixPossible: f.SharedFix,
+		Chokepoints: f.Chokepoints, CutCost: f.CutCost, NoFix: f.NoFix, AlternativeFix: f.Alternative, Fix: steps(f.Fix), OtherSideFix: steps(f.OtherSideFix), AlternativeFixDetail: steps(f.AlternativeDetail), AlternativeCost: f.AlternativeCost, SharedFixPossible: f.SharedFix,
 		DefaultsUsed: []schema.Default{}, Evidence: f.Evidence, Fingerprint: f.Fingerprint, Location: location(&f.Location),
 		WorstCasePath: f.WorstCasePath, RemediationStatus: f.RemediationStatus,
 		Hops: hops(f.Hops), WorstCaseHops: hops(f.WorstCaseHops), Branches: branches(f.Branches),

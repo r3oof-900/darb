@@ -292,7 +292,13 @@ func cut(g *graph.Graph, r paths.Result, f *rules.Finding) { //nolint:gocritic /
 	}
 	slices.Sort(f.Chokepoints)
 	slices.Sort(f.Alternative)
-	f.Fix, f.OtherSideFix, f.AlternativeDetail = steps(g, r.Steps), steps(g, r.Other), steps(g, r.AltSteps)
+	// A cut's list shows no requirement another of its steps meets (item
+	// 45); the other sides are each one side alone, and keep theirs.
+	f.Fix, f.OtherSideFix, f.AlternativeDetail = steps(g, r.Steps, true), steps(g, r.Other, false), steps(g, r.AltSteps, true)
+	f.AlternativeCost = r.AltCost
+	for _, w := range r.Alternative {
+		f.AlternativeEdge, f.AlternativeFix = append(f.AlternativeEdge, w.Edge), append(f.AlternativeFix, w.Fix)
+	}
 	for _, u := range r.Uncuttable {
 		f.Uncuttable = append(f.Uncuttable, rules.UncuttableEdge{Edge: g.Describe(u), Reason: "no single change breaks it"})
 	}

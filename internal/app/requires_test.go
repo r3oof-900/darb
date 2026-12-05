@@ -9,6 +9,7 @@ import (
 
 	"github.com/r3oof-900/darb/internal/graph"
 	"github.com/r3oof-900/darb/internal/model"
+	"github.com/r3oof-900/darb/pkg/schema"
 )
 
 // Items 41-43, in one pass over every fixture. Item 41: a side of a
@@ -66,11 +67,11 @@ func TestConditionalSidesSayRequires(t *testing.T) {
 	}
 }
 
-// The requirement is said in every format (scenario 29
-// rewrite_unknown_direct: the direct read holds only with ci's undecided
-// s3:PutBucketPolicy removed. Item 42: in 39 read_alone one statement grants
-// the read and the Put*, so its revoke meets the requirement itself and
-// says none).
+// The requirement is said in every format. Item 45: a cut's list never
+// shows one (another of its steps meets it), so no fixture's report holds
+// one; the other sides keep theirs, and every renderer must say it. The
+// report of scenario 29 rewrite_unknown_direct is given one on a fix step
+// (markdown shows only the fix) and one on an other side.
 func TestRequiresInEveryFormat(t *testing.T) {
 	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "29_credential_leak", "rewrite_unknown_direct")))["normalized.golden.json"]
 	l, err := Load(t.Context(), in)
@@ -82,6 +83,10 @@ func TestRequiresInEveryFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := Report(a, in.Config, DefaultFailOn)
+	req := schema.Requirement{Remove: []string{"s3:PutBucketPolicy"}, From: "arn:aws:iam::111122223333:user/ci", On: "arn:aws:s3:::acme-customer-pii"}
+	f := &r.Findings[slices.IndexFunc(r.Findings, func(f schema.Finding) bool { return len(f.Fix) > 0 })]
+	f.Fix[0].Requires = []schema.Requirement{req}
+	f.OtherSideFix = append(f.OtherSideFix, schema.FixStep{Edge: f.Fix[0].Edge, Side: "resource", Kind: "narrow", Policy: "a bucket policy", Cost: 2, Requires: []schema.Requirement{req}})
 	const want = "only together with removing s3:PutBucketPolicy from arn:aws:iam::111122223333:user/ci on arn:aws:s3:::acme-customer-pii"
 	for _, format := range []string{"console", "json", "sarif", "markdown", "html"} {
 		var out bytes.Buffer

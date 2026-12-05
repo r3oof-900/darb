@@ -1818,6 +1818,10 @@ intended_access:
     a greedy search can miss a cheaper set of changes. The property test
     compares it by brute force with every set of changes on small random
     graphs and has found no cheaper cut.
+  - **A change is one part of a side (item 45).** A side of two parts (one
+    account's identity and resource policies, item 32) is two changes,
+    each its own arc and step: the same statement as a part of one side
+    and as the whole of another is one change.
   - **Only this jewel (item 43).** The network holds only the moves from
     the entry that lie on a way to the finding's jewel (the states a sink
     state is reached from); a change that also breaks edges towards

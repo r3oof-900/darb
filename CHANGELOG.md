@@ -127,6 +127,13 @@ severities, statuses and exit codes move:
   statement it changes (item 44): a revoke, the statement and every action
   it removes; a narrow, what it stops granting, on which resources or to
   which principals, and that the rest stays.
+- **The same in every list (item 45):** `alternative_fix_detail` and
+  `other_side_fix` list each change once too, and a statement that is a
+  part of one side and the whole of another is one step. New field
+  `findings[].alternative_cost`: the alternative's cost, the sum of its
+  steps. A cut's list (`fix`, `alternative_fix_detail`) shows no
+  `requires` another of its steps meets, which, the cut being complete, is
+  every one; `other_side_fix` keeps them, each step being one side alone.
 
 ### Rule catalog `2.0.0` → `2.3.0`
 
@@ -142,9 +149,11 @@ severities, statuses and exit codes move:
 
 #### Inputs and CLI
 - A file named in a flag (`--config`, `--ignore`, `--baseline`,
-  `--aws-snapshot`) may be anywhere: an absolute path (with a drive letter
-  on Windows) works, and a symlink to a snapshot bundle is followed (items
-  6, 13). Files darb finds itself stay confined to the root.
+  `--aws-snapshot`, and `--k8s` as `DIR` or `DIR=CLUSTER`, item 46) may be
+  anywhere: an absolute path (with a drive letter on Windows) works, and a
+  symlink to a snapshot bundle is followed (items 6, 13). Files darb finds
+  itself stay confined to the root. A finding's location names a manifest
+  by the path given.
 - `darb version` of a build without release ldflags reads the Go build
   information (item 38): `go install ...@v0.1.0` prints `0.1.0`; `go build`
   in a checkout prints the VCS revision, with `-dirty` when modified.
@@ -245,6 +254,11 @@ severities, statuses and exit codes move:
 What darb v0.1.0 does **not** see. A clean result means "nothing found in
 what is modelled", never "secure".
 
+- **A drawn branch may stop at an intermediate node (item 47).** In the
+  HTML path view, a cut edge off the drawn path (a merged escalation) is
+  drawn with the edge from its target to the jewel only when there is one:
+  a branch whose target reaches the jewel in more steps stops at that
+  target. The fix and its edges are complete; the drawing is not.
 - **AWS-only entry points are not analysed (item 11).** Public EC2
   instances, ALB / NLB, Lambda function URLs, API Gateway and ECS
   services are not entries. In an account without Kubernetes, paths start

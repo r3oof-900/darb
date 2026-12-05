@@ -86,14 +86,11 @@ func dearest(g *graph.Graph, moves []step, opts *Options, ex *exclude) map[strin
 			if ex.skips(g, &w) {
 				continue
 			}
-			ps := parts(g, &w)
-			k := 0
-			if w.HasKnown {
-				out[ps[0]] = max(out[ps[0]], w.Known)
-				k = 1
+			for _, k := range knownParts(g, &w) {
+				out[k.name] = max(out[k.name], k.cost)
 			}
-			for i, d := range w.Detach {
-				out[ps[k+i]] = max(out[ps[k+i]], d.Cost)
+			for _, d := range w.Detach {
+				out[d.Group] = max(out[d.Group], d.Cost)
 			}
 		}
 	}

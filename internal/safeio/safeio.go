@@ -68,7 +68,7 @@ func readRegular(path, rel string, lim Limits) ([]byte, error) {
 
 // ResolveNamed returns the absolute path, symlinks resolved, of a file or
 // directory the user named explicitly in a flag (--config, --ignore,
-// --baseline, --aws-snapshot; item 6): absolute as given, or relative to
+// --baseline, --aws-snapshot, --k8s; items 6, 46): absolute as given, or relative to
 // root. It is not confined to root: the user chose it. What is found by
 // walking inputs stays confined (ReadFile, Walk).
 func ResolveNamed(root, p string) (string, error) {

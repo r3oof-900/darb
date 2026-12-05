@@ -179,6 +179,8 @@ type Result struct {
 	Other       []Step
 	Alternative []Way
 	AltSteps    []Step
+	// AltCost: what the alternative costs, its steps' sum (item 45).
+	AltCost int64
 	// Uncuttable: underlying edges of a cut derived read that no change breaks.
 	Uncuttable []graph.EdgeID
 	// Shared: other edges the chosen changes break (merged into one unit
@@ -203,34 +205,37 @@ func CutFor(g *graph.Graph, entry, jewel graph.NodeID, sel *Select, opts *Option
 		r.Cost, r.Steps, r.Pending = price(g, r.Ways, c.dear)
 	}
 	ex := &exclude{alternative: true, edges: map[graph.EdgeID]bool{}, groups: map[string]bool{}, pending: r.Pending}
+	var other []Way
 	for _, way := range r.Ways {
 		ex.edges[way.Edge] = true
 		for _, d := range way.Detach {
 			ex.groups[d.Group] = true
 		}
-		r.Other = append(r.Other, others(g, &way, opts)...)
+		other = append(other, others(g, &way, opts)...)
 	}
+	// One step per change (item 45): a change that is another side of two
+	// cut edges is listed once, at its price in the finding.
+	_, r.Other, _ = price(g, other, c.dear)
 	r.Uncuttable = uncuttable(g, w, r.Ways, opts)
 	r.Shared = w.shared(r.Ways)
 	alt := newCutNetwork(g, entry, jewel, sel, opts, ex)
 	if acut, ok := alt.solve(); ok {
 		ac := newCutter(alt, entry)
 		r.Alternative = ac.improve(alt, reuse(g, alt.chosen(acut), opts, ex))
-		_, r.AltSteps, _ = price(g, r.Alternative, ac.dear)
+		r.AltCost, r.AltSteps, _ = price(g, r.Alternative, ac.dear)
 		if subsetOfResolves(r.AltSteps, r.Steps) {
-			r.Alternative, r.AltSteps = nil, nil
+			r.Alternative, r.AltSteps, r.AltCost = nil, nil, 0
 		}
 	}
 	return r
 }
 
 // others: the other sides of a chosen way's edge.
-func others(g *graph.Graph, way *Way, opts *Options) []Step {
-	var out []Step
+func others(g *graph.Graph, way *Way, opts *Options) []Way {
+	var out []Way
 	for _, o := range ways(g, way.Edge, opts) {
 		if o.Fix != way.Fix {
-			_, s, _ := price(g, []Way{o})
-			out = append(out, s...)
+			out = append(out, o)
 		}
 	}
 	return out

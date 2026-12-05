@@ -513,6 +513,19 @@ needs), with the trust side (cost 5) as the other fix.
   together with removing a rewrite (`requires`, §4.2) has that rewrite cut
   in the same fix; a step whose own change removes the rewrite shows no
   requirement.
+- **Every list, one step per change (item 45).** `fix`,
+  `alternative_fix_detail` and `other_side_fix` each list a change once, at
+  its price in the finding, with the edges it breaks. A change is one part
+  of a side: a side of two parts (one account's identity and resource
+  policies, item 32) is two changes, so a statement in it and in a side of
+  one part (the read after a rewrite) is one step. `alternative_cost` is
+  what the alternative costs: its steps sum to it, as `fix` sums to
+  `cut_cost`. A cut's list (`fix`, `alternative_fix_detail`) shows no
+  requirement another of its steps meets; since every requirement of a
+  cut is met in it (above), they show none. `other_side_fix` is not a cut:
+  each step is one side alone, and keeps its `requires` as an explanation
+  (unless the step itself removes the rewrite). Checked on every fixture,
+  for the three lists (`TestConditionalSidesSayRequires`).
 - `alternative_fix`: the cheapest **complete** cut that shares no edge with
   the chosen one: it breaks every path of the finding, the dominated paths
   included (DESIGN.md §8); `alternative_fix_detail`: the cheapest fix of each
