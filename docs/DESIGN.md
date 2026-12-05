@@ -133,7 +133,7 @@ generates. Rules for reading the table:
 | `internal/archtest` | tooling | — (leaf) | — | — |
 | `internal/arn` | core | — (leaf) | — | — |
 | `internal/classify` | core | `internal/model`, `internal/arn` | — | — |
-| `internal/cli` | entry | `internal/app`, `internal/config`, `internal/rules`, `internal/rules/catalog`, `internal/version`, `internal/redact`, `pkg/schema` | `github.com/spf13/cobra` | std: `os/exec`; tests: `internal/collect/awslive`, `internal/collect/awslive/awsfake`, `internal/collect/k8s/live/k8sfake`, `internal/llm` |
+| `internal/cli` | entry | `internal/app`, `internal/config`, `internal/rules`, `internal/rules/catalog`, `internal/version`, `internal/redact`, `internal/serve`, `pkg/schema` | `github.com/spf13/cobra` | std: `os/exec`; tests: `internal/collect/awslive`, `internal/collect/awslive/awsfake`, `internal/collect/k8s/live/k8sfake`, `internal/llm` |
 | `internal/collect` | io | `internal/coverage`, `internal/safeio` | — | std: `net/url`; tests: `internal/model` |
 | `internal/collect/awslive` | io | `internal/collect`, `internal/coverage`, `internal/collect/awsraw` | `github.com/aws/aws-sdk-go-v2`, `github.com/aws/smithy-go`, `golang.org/x/sync` | tests: `internal/collect/awslive/awsfake` |
 | `internal/collect/awslive/awsfake` | io | `internal/collect/awslive` | `github.com/aws/aws-sdk-go-v2`, `github.com/aws/smithy-go` | — |
@@ -181,6 +181,8 @@ generates. Rules for reading the table:
 | `internal/rules/posture` | core | `internal/model`, `internal/arn`, `internal/eval`, `internal/eval/match`, `internal/graph`, `internal/paths`, `internal/rules`, `internal/scoring`, `internal/access` | — | tests: `internal/iampolicy` |
 | `internal/safeio` | io | — (leaf) | — | — |
 | `internal/scoring` | core | `internal/model`, `internal/eval`, `internal/graph`, `internal/paths` | — | — |
+| `internal/serve` | entry | `internal/serve/browser`, `internal/version`, `internal/rules/catalog` | — | — |
+| `internal/serve/browser` | entry | — (leaf) | — | std: `os/exec` |
 | `internal/verify` | core | `internal/model`, `internal/eval`, `internal/graph`, `internal/access`, `internal/paths`, `internal/rules`, `internal/remediate`, `internal/findings` | — | — |
 | `internal/version` | pure | — (leaf) | — | std: `runtime/debug` |
 | `pkg/schema` | pure | — (leaf) | — | — |

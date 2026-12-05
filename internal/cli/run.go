@@ -35,6 +35,7 @@ const usage = `usage:
   darb doctor [--probe-aws [--aws-profile P] [--aws-region R]] [--probe-k8s CONTEXT [--kubeconfig FILE]]
   darb rules list
   darb rules show RULE-ID
+  darb serve [--port N] [--no-browser]   (a local web interface on 127.0.0.1; docs/SERVE.md)
   darb version
 Global flags, anywhere: --log-format text|json (logs on standard error, redacted), --debug.
 Paths are relative to --root (default "."). Exit codes: 0 clean, 1 findings at or
@@ -110,6 +111,8 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 		return doctorCmd(ctx, args[1:], stdout, stderr, env)
 	case "rules":
 		return rulesCmd(args[1:], stdout, stderr)
+	case "serve":
+		return serveCmd(ctx, args[1:], stdout, stderr, env)
 	case "version":
 		v := version.Get()
 		_, _ = fmt.Fprintf(stdout, "darb %s (commit %s, rule catalog %s)\n", v.Version, v.Commit, catalog.Version)

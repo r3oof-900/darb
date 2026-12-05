@@ -264,12 +264,24 @@ func entryRules() []*Rule {
 			Package: "internal/cli", Layer: LayerEntry,
 			Internal: []string{
 				"internal/app", "internal/config", "internal/rules", "internal/rules/catalog",
-				"internal/version", "internal/redact", "pkg/schema",
+				"internal/version", "internal/redact", "internal/serve", "pkg/schema",
 			},
 			External: []string{extCobra},
 			// os/exec only for `git status` before `remediate --write`.
 			ExtraStd:     []string{"os/exec"},
 			TestInternal: []string{"internal/collect/awslive", "internal/collect/awslive/awsfake", "internal/collect/k8s/live/k8sfake", "internal/llm"},
+		},
+		{
+			// darb serve: the local web interface (docs/SERVE.md); net/http,
+			// never a program (os/exec stays denied).
+			Package: "internal/serve", Layer: LayerEntry,
+			Internal: []string{"internal/serve/browser", "internal/version", "internal/rules/catalog"},
+		},
+		{
+			// os/exec only to open the launch file in the default browser:
+			// a fixed program per system, no shell.
+			Package: "internal/serve/browser", Layer: LayerEntry,
+			ExtraStd: []string{"os/exec"},
 		},
 		{Package: "cmd/darb", Layer: LayerEntry, Internal: []string{"internal/cli"}},
 	}

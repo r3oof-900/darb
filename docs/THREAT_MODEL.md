@@ -72,6 +72,13 @@ it is enforced; "Phase N" means the control lands in that phase.
 | Code execution through templates | no `text/template` for HTML; Terraform function whitelist only; no `unsafe`; no `os/exec` except the plan conversion (enforced by `internal/archtest`) |
 | Overly broad live-scan permissions | documented minimal read-only policy (`docs/PERMISSIONS.md`, Phase 6) |
 
+### darb serve (the local web interface)
+
+`darb serve` listens on 127.0.0.1 only, behind a one-time launch token, a
+session cookie with a per-tab header secret, Host and Origin checks, JSON-only
+POSTs and a strict Content-Security-Policy. Its threats and controls are in
+[SERVE.md](SERVE.md).
+
 ## 4. Residual risks (accepted)
 
 - A user who scans with admin credentials gives the process admin rights; darb
