@@ -134,6 +134,13 @@ severities, statuses and exit codes move:
   the access itself in that resource's policy (`kms:Decrypt` in the key
   policy), which the principal could rewrite away; it now denies, or
   revokes, the Put*s (`kms:PutKeyPolicy`, `s3:PutBucketPolicy`, ...).
+- **An identity-side Deny holds against its principal (item 45 review).**
+  When two policies of a principal granted the narrowed access, the Deny
+  went in one of them, and deleting that policy (`iam:DeleteRolePolicy`,
+  which removes permissions and is no escalation) left the other granting;
+  every granting policy now gets its own copy, or the change is a step by
+  hand. A rewrite of the principal's own policies was already an
+  escalation the same cut breaks; a test now proves it.
 - **The same in every list (item 45):** `alternative_fix_detail` and
   `other_side_fix` list each change once too, and a statement that is a
   part of one side and the whole of another is one step. New field

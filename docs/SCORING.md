@@ -497,7 +497,17 @@ needs), with the trust side (cost 5) as the other fix.
   principal's edge is cut where the rewrite's Put* is granted, so its patch
   denies (or revokes) the Put*s, not the access: a Deny of the access in
   the resource's policy would not hold against a principal that may
-  rewrite that policy.
+  rewrite that policy. Likewise on the identity side the Deny goes in the
+  principal's own policies, which it must not be able to take back: a
+  rewrite of them (`PutRolePolicy`, `AttachRolePolicy`,
+  `CreatePolicyVersion` on itself, `SetDefaultPolicyVersion` back to a
+  version without the Deny) is an escalation edge, so the same fix cuts it;
+  and every policy that grants the side holds its own copy of the Deny, so
+  deleting or detaching one (which is no escalation: it only removes
+  permissions) takes its grant with its copy. A granting policy that cannot
+  hold a copy (a managed policy others use) makes the change a step by hand
+  (`TestNarrowDenyHoldsAgainstSelfModification`, and every fixture in
+  `TestNarrowPatchIsTheDenyItsLabelSays`).
   `other_side_fix`: the other sides that also break each cut edge, dearer.
   The console prints a revoke with a warning: *this removes an explicit
   grant; confirm it is not needed*.
