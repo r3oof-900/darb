@@ -486,7 +486,18 @@ needs), with the trust side (cost 5) as the other fix.
   it removes (`<policy> Buckets (s3:GetObject, s3:PutObject,
   s3:PutBucketPolicy, s3:ListBucket)`); a narrow, what the statement stops
   granting, on which resources (identity side) or to which principals
-  (resource and trust sides), and that the rest of what it grants stays.
+  (resource and trust sides), and what stays, as the patch does it: an
+  explicit Deny of exactly those actions there, the statement not edited.
+  With a wildcard or a NotAction it says "everything else kms:* grants
+  stays (except kms:CreateGrant, kms:Decrypt, kms:PutKeyPolicy to those)";
+  with a list, the other actions it keeps and the denied ones elsewhere. A
+  public grant's narrow turns RestrictPublicBuckets on, and says so
+  (`TestNarrowPatchIsTheDenyItsLabelSays`: every narrowed side of every
+  fixture's fix, against its generated patch). The side of a rewritten
+  principal's edge is cut where the rewrite's Put* is granted, so its patch
+  denies (or revokes) the Put*s, not the access: a Deny of the access in
+  the resource's policy would not hold against a principal that may
+  rewrite that policy.
   `other_side_fix`: the other sides that also break each cut edge, dearer.
   The console prints a revoke with a warning: *this removes an explicit
   grant; confirm it is not needed*.

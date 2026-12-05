@@ -126,7 +126,14 @@ severities, statuses and exit codes move:
   was a step per edge, each at its cost). A step's `policy` names the
   statement it changes (item 44): a revoke, the statement and every action
   it removes; a narrow, what it stops granting, on which resources or to
-  which principals, and that the rest stays.
+  which principals (an explicit Deny, the statement not edited), and what
+  stays ("everything else kms:* grants stays (except ...)" for a
+  wildcard); a public grant's narrow says RestrictPublicBuckets.
+- **A rewrite's patch takes the rewrite away (item 45 review).** For the
+  edge of a principal with a resource policy rewritten, `--fixes` denied
+  the access itself in that resource's policy (`kms:Decrypt` in the key
+  policy), which the principal could rewrite away; it now denies, or
+  revokes, the Put*s (`kms:PutKeyPolicy`, `s3:PutBucketPolicy`, ...).
 - **The same in every list (item 45):** `alternative_fix_detail` and
   `other_side_fix` list each change once too, and a statement that is a
   part of one side and the whole of another is one step. New field

@@ -1014,14 +1014,18 @@ E["19_secrets_manager/unknown_managed_policy"] = {
                      # together with removing that rewrite, which is unknown
                      # (requires); the rewritten decrypt's, which removes it,
                      # names the Put*s in its policy.
-                     other_side=[step(UNKNOWN_DECRYPT, "resource", "narrow", 2, requires=[
-                                     {"remove": ["kms:PutKeyPolicy", "kms:CreateGrant"], "from": ROLE, "on": SECRET_KEY, "unknown": True}]),
-                                 # Item 44 (approved): the step names the
-                                 # statement, what it stops granting to whom,
-                                 # and that the rest stays.
-                                 step(UNKNOWN_DECRYPT, "resource", "narrow", 2,
+                     # Item 45 (approved): both other sides narrow the
+                     # same key policy statement for the same role (its
+                     # kms:Decrypt, and the kms:PutKeyPolicy and
+                     # kms:CreateGrant of its rewrite): one change, one
+                     # step at 2. The change removes the rewrite itself, so
+                     # no requirement is shown. The label says what the
+                     # patch does: an explicit Deny, the statement (kms:*)
+                     # left as it is.
+                     other_side=[step(UNKNOWN_DECRYPT, "resource", "narrow", 2,
                                       f"{SECRET_KEY}#key-policy Enable IAM User Permissions: stop granting kms:CreateGrant, "
-                                      f"kms:PutKeyPolicy to {ROLE}; the rest of what it grants (kms:*) stays")],
+                                      f"kms:Decrypt, kms:PutKeyPolicy to {ROLE} (an explicit Deny; the statement is not edited); "
+                                      "everything else kms:* grants stays (except kms:CreateGrant, kms:Decrypt, kms:PutKeyPolicy to those)")],
                      alternative_detail=[step(TRUST_EDGE, "trust", "revoke", 7)]),
         # Phase 6 review, dominance (DESIGN.md 8): the unknown policy may let
         # payments-api rewrite its own policies (an unconfirmed escalation),
