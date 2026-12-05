@@ -34,8 +34,11 @@ cosign verify-blob checksums.txt \
   --certificate-identity-regexp '^https://github.com/r3oof-900/darb/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --ignore-missing -c checksums.txt
-gh attestation verify darb_0.1.0-rc.1_linux_amd64.tar.gz --repo r3oof-900/darb --signer-workflow r3oof-900/darb/.github/workflows/release.yml
+gh attestation verify darb_0.1.0_linux_amd64.tar.gz --repo r3oof-900/darb --signer-workflow r3oof-900/darb/.github/workflows/release.yml
 ```
+
+To rebuild a release at its tag and compare it with the published archives,
+see [docs/RELEASING.md](docs/RELEASING.md).
 
 From source (Go 1.26 or newer):
 

@@ -32,18 +32,23 @@ archives:
       - goos: windows
         formats: [zip]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
-    # File times from the commit, so the archives are reproducible too.
+    # File times from the commit and every member owned by root, so the
+    # archives are reproducible too: a tar header holds its member's owner,
+    # which was the build machine's (uid 1001 on GitHub runners) up to
+    # v0.1.0. The binaries are unchanged (builds: above).
     builds_info:
+      owner: root
+      group: root
       mtime: "{{ .CommitDate }}"
     files:
       - src: LICENSE
-        info: {mtime: "{{ .CommitDate }}"}
+        info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
       - src: README.md
-        info: {mtime: "{{ .CommitDate }}"}
+        info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
       - src: SECURITY.md
-        info: {mtime: "{{ .CommitDate }}"}
+        info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
       - src: docs/*.md
-        info: {mtime: "{{ .CommitDate }}"}
+        info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
 
 # One SPDX SBOM per archive (syft).
 sboms:

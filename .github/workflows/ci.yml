@@ -127,7 +127,10 @@ jobs:
 
   release-snapshot:
     # .goreleaser.yaml builds, archives and SBOMs on every change (nothing is
-    # signed or published), twice: the archives must be byte-identical.
+    # signed or published), twice: the archives must be byte-identical. The
+    # second build runs as another user (its own uid, gid, home and module
+    # cache, in a copy of the tree), so an archive field that depends on the
+    # build machine, such as a member's owner, fails here.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,13 +155,18 @@ jobs:
           args: release --snapshot --clean --skip=sign
       - name: Keep the first build's archive checksums
         run: grep -v 'spdx.json' dist/checksums.txt > /tmp/first.txt && cat /tmp/first.txt
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          distribution: goreleaser
-          version: v2.19.0
-          args: release --snapshot --clean --skip=sign
+      - name: Build again as another user
+        run: |
+          sudo useradd --create-home --uid 1234 --user-group darbbuild
+          gr="$(find "$RUNNER_TOOL_CACHE" -type f -name goreleaser -perm -u+x | head -n 1)"
+          test -n "$gr" || { echo "goreleaser not found in the tool cache"; exit 1; }
+          sudo cp -a "$GITHUB_WORKSPACE" /tmp/second
+          sudo chown -R darbbuild:darbbuild /tmp/second
+          cd /tmp/second
+          sudo -u darbbuild env "PATH=$PATH" HOME=/home/darbbuild GOTOOLCHAIN=local GOFLAGS=-mod=readonly \
+            "$gr" release --snapshot --clean --skip=sign
       - name: The second build is identical
-        run: grep -v 'spdx.json' dist/checksums.txt | diff /tmp/first.txt -
+        run: grep -v 'spdx.json' /tmp/second/dist/checksums.txt | diff /tmp/first.txt -
 
   security:
     runs-on: ubuntu-latest
