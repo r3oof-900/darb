@@ -8,7 +8,7 @@ import { shortName } from "./pathmap.js";
 const SHOWN_PATHS = 6;
 
 // stepKey: one change, whichever paths it is in.
-function stepKey(s) {
+export function stepKey(s) {
   return [s.edge, s.side, s.fix_kind, s.policy].join("\u0000");
 }
 

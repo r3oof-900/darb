@@ -35,9 +35,13 @@ func (s *Server) report(w http.ResponseWriter) *schema.Report {
 
 // findingsBody is GET /api/v1/findings: every finding, in the report's
 // order (score, then rule, entry, jewel, resource), and the summary.
+// Lanes: for each path finding (by fingerprint), the lane of each node of
+// its path in order (its entry, then each hop's target), as the map draws
+// the path alone: the page marks each name with its lane's icon.
 type findingsBody struct {
-	Summary  schema.Summary   `json:"summary"`
-	Findings []schema.Finding `json:"findings"`
+	Summary  schema.Summary      `json:"summary"`
+	Findings []schema.Finding    `json:"findings"`
+	Lanes    map[string][]string `json:"lanes"`
 }
 
 func (s *Server) findings(w http.ResponseWriter, _ *http.Request) {
@@ -45,7 +49,24 @@ func (s *Server) findings(w http.ResponseWriter, _ *http.Request) {
 	if rep == nil {
 		return
 	}
-	writeJSON(w, http.StatusOK, findingsBody{Summary: rep.Summary, Findings: nonNil(rep.Findings)})
+	writeJSON(w, http.StatusOK, findingsBody{Summary: rep.Summary, Findings: nonNil(rep.Findings), Lanes: pathLanes(rep.Findings)})
+}
+
+// pathLanes: each path finding's node lanes, in path order.
+func pathLanes(fs []schema.Finding) map[string][]string {
+	out := map[string][]string{}
+	for i := range fs {
+		f := &fs[i]
+		if f.Kind != "path" || len(f.Hops) == 0 {
+			continue
+		}
+		ls := []string{lane(f.Hops[0].FromKind, true, false)}
+		for k, h := range f.Hops {
+			ls = append(ls, lane(h.ToKind, false, k == len(f.Hops)-1))
+		}
+		out[f.Fingerprint] = ls
+	}
+	return out
 }
 
 // coverage is GET /api/v1/coverage: the loaded report's coverage, as the
@@ -195,6 +216,13 @@ func nonNil[T any](xs []T) []T {
 	return xs
 }
 
+// isK8sIdentity: a Kubernetes service account, user, group or RBAC
+// subject, by the report's node kinds (hops' from_kind and to_kind).
+func isK8sIdentity(kind string) bool {
+	return kind == "k8s:serviceaccount" || kind == "k8s:user" || kind == "k8s:group" ||
+		strings.HasPrefix(kind, "k8s:subject") || strings.HasPrefix(kind, "k8s:rbac")
+}
+
 // lane is where a node sits in a drawn path: the entry, an identity it
 // becomes, the access it uses, the jewel.
 func lane(kind string, first, last bool) string {
@@ -203,8 +231,7 @@ func lane(kind string, first, last bool) string {
 		return "jewel"
 	case first:
 		return "entry"
-	case strings.Contains(kind, ":iam:") || strings.HasSuffix(kind, "ServiceAccount") ||
-		strings.Contains(kind, "principal") || strings.HasPrefix(kind, "k8s:rbac"):
+	case strings.Contains(kind, ":iam:") || strings.Contains(kind, "principal") || isK8sIdentity(kind):
 		return "identity"
 	}
 	return "access"

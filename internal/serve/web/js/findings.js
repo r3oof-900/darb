@@ -25,10 +25,11 @@ export function reset() {
   view.limit = PAGE;
 }
 
-async function ensure() {
+// ensure: the report's findings and coverage (read once per report).
+export async function ensure() {
   if (!data) {
     const [f, c] = await Promise.all([get("/api/v1/findings"), get("/api/v1/coverage")]);
-    data = { summary: f.summary, findings: f.findings, coverage: c };
+    data = { summary: f.summary, findings: f.findings, lanes: f.lanes || {}, coverage: c };
   }
   return data;
 }
@@ -57,6 +58,11 @@ export async function list(loadedAt, gaps) {
   }
 }
 
+// kicker: "LAST SCAN · <when>", or nothing.
+export function kicker(loadedAt) {
+  return loadedAt ? el("span", { cls: "kicker", text: t("lastScan", { when: when(loadedAt) }) }) : null;
+}
+
 function head(d, loadedAt) {
   const s = d.summary;
   const paths = d.findings.filter((f) => f.kind === "path").length;
@@ -70,7 +76,7 @@ function head(d, loadedAt) {
     el(
       "div",
       { cls: "view-head-text" },
-      loadedAt ? el("span", { cls: "kicker", text: t("lastScan", { when: when(loadedAt) }) }) : null,
+      kicker(loadedAt),
       el("p", { cls: "view-sub", text: sub }),
     ),
     el(
@@ -288,7 +294,7 @@ function rows(d) {
 
 // present: the nodes given, without the absent ones (replaceChildren and
 // append would write null as text).
-function present(...nodes) {
+export function present(...nodes) {
   return nodes.filter((n) => n !== null && n !== undefined);
 }
 
@@ -301,15 +307,30 @@ export function names(f) {
   return [f.resource || f.jewel || f.entry].filter(Boolean);
 }
 
-function pills(f) {
+// pills: a finding's names, left to right, each with its lane's icon (the
+// map's: entry, identity, access, crown jewel), so two names alike (a
+// workload and its service account) read apart; the full name, lane and
+// kind are in the title.
+export function pills(f) {
   const ns = names(f);
+  const lanes = (data && data.lanes[f.fingerprint]) || [];
+  const kinds = f.kind === "path" && (f.hops || []).length ? [f.hops[0].from_kind, ...f.hops.map((h) => h.to_kind)] : [];
   const kids = [];
   ns.forEach((n, i) => {
     if (i > 0) {
       kids.push(el("span", { cls: "pill-arrow", attrs: { "aria-hidden": "true" }, text: "→" }));
     }
     const last = f.kind === "path" && i === ns.length - 1;
-    kids.push(el("span", { cls: "pill mono" + (last ? " jewel" : ""), attrs: { title: n }, text: shortName(n) }));
+    const lane = lanes[i];
+    const title = [n, [lane ? t("kinds")[lane] : "", kinds[i] || ""].filter(Boolean).join(" · ")].filter(Boolean).join("\n");
+    kids.push(
+      el(
+        "span",
+        { cls: "pill mono" + (last ? " jewel" : ""), attrs: { title } },
+        lane ? el("span", { cls: "pill-icon " + lane }, icon(lane, 11)) : null,
+        el("span", { cls: "pill-name", text: shortName(n) }),
+      ),
+    );
   });
   return el("span", { cls: "pills", attrs: { dir: "ltr" } }, ...kids);
 }
@@ -331,7 +352,7 @@ export function fixSummary(f) {
   return head + " · " + num(f.cut_cost || 0);
 }
 
-function sevChip(f) {
+export function sevChip(f) {
   return el("span", { cls: "sev " + f.severity, text: (t("sev")[f.severity] || f.severity) + " " + f.score });
 }
 
@@ -364,15 +385,6 @@ export async function detail(fp) {
     root.replaceChildren(back, el("p", { cls: "panel notice", text: t("notFound") }));
     return;
   }
-  let lanes = new Map();
-  if (f.kind === "path") {
-    try {
-      const g = await get("/api/v1/graph?path=" + encodeURIComponent(fp));
-      lanes = new Map(g.nodes.map((n) => [n.id, n.lane]));
-    } catch {
-      // the strip is drawn without its lanes
-    }
-  }
   const others = (f.also_fixes || []).length;
   const sub = [];
   if (f.kind === "path") {
@@ -396,7 +408,7 @@ export async function detail(fp) {
     f.kind === "path" ? fixPanel(f) : posturePanel(f),
     el("aside", { cls: "detail-aside" }, f.kind === "path" ? alternative(f) : null, facts(f), explanation(f)),
   );
-  root.replaceChildren(...present(back, head, f.kind === "path" ? strip(f, lanes) : null, grid));
+  root.replaceChildren(...present(back, head, f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null, grid));
 }
 
 function join(parts, sep) {
@@ -411,8 +423,8 @@ function join(parts, sep) {
 }
 
 // strip: the path, node by node, left to right in both languages: each
-// node's lane, name and kind; each edge's kind (marked where the fix cuts
-// it).
+// node's lane (its icon and name), name and kind; each edge's kind (marked
+// where the fix cuts it).
 function strip(f, lanes) {
   const hops = f.hops || [];
   const ids = hops.length ? [hops[0].from, ...hops.map((h) => h.to)] : [];
@@ -430,12 +442,12 @@ function strip(f, lanes) {
         ),
       );
     }
-    const lane = lanes.get(id) || (i === 0 ? "entry" : i === ids.length - 1 ? "jewel" : "");
+    const lane = lanes[i] || "";
     kids.push(
       el(
         "div",
         { cls: "hop-node" + (i === ids.length - 1 ? " jewel" : ""), attrs: { title: id } },
-        el("span", { cls: "hop-lane", text: lane ? t("kinds")[lane] : "" }),
+        el("span", { cls: "hop-lane" }, lane ? icon(lane, 12) : null, lane ? t("kinds")[lane] : ""),
         el("span", { cls: "hop-name mono", text: shortName(id) }),
         el("span", { cls: "hop-kind mono", text: kinds[i] || "" }),
       ),
@@ -495,7 +507,10 @@ function fixPanel(f) {
   return panel;
 }
 
-function step(s, n) {
+// step: one change as a numbered card: its verb (a line of its own), the
+// engine's words for it, the edges it breaks, what it needs along, and its
+// side, kind and cost.
+export function step(s, n) {
   const sides = t("sides");
   const kinds = t("kindsFix");
   const meta = [sides[s.side] || s.side, kinds[s.fix_kind] || s.fix_kind, s.fix_kind === "resolve" && !s.cost ? t("decision") : t("costIs", { cost: num(s.cost || 0) })];
