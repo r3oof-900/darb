@@ -7,10 +7,17 @@ these.
 
 ## Unreleased (v0.2.0)
 
-- **New command `darb serve`** (PR 8.1, the server only): a local web
-  interface on 127.0.0.1, opened through a one-time link. Its security
-  design is [docs/SERVE.md](docs/SERVE.md). No change to `darb scan` or
-  any report.
+- **New command `darb serve`**: a local web interface on 127.0.0.1,
+  opened through a one-time link. Its security design is
+  [docs/SERVE.md](docs/SERVE.md). No change to `darb scan` or any report.
+  - `--snapshot DIR` scans a bundle once, at start, as `darb scan
+    --aws-snapshot DIR` does; a read API serves that report from memory:
+    findings, paths (paged, most severe first), the graph of one path or of
+    the N most severe (lanes, intended access marked), and fixes
+    ([docs/API.md](docs/API.md)). The JSON reuses the report's structures.
+  - Exit codes: 2 for a bad argument, 4 when the server cannot start (a
+    port in use); a snapshot that cannot be scanned gives `darb scan`'s
+    code.
 
 ## v0.1.0 (2026-12-05)
 

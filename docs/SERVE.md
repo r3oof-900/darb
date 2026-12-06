@@ -6,10 +6,18 @@ no analysis of its own. This page is its security design (PR 8.1, the
 server; the screens come in later PRs).
 
 ```sh
-darb serve                 # a free port; opens the browser
-darb serve --port 8765     # a fixed port
-darb serve --no-browser    # prints the link instead
+darb serve                       # a free port; opens the browser
+darb serve --snapshot DIR        # scans the bundle once, at start, and serves its report
+darb serve --port 8765           # a fixed port
+darb serve --no-browser          # prints the link instead
 ```
+
+The data comes from the command line only: `--snapshot DIR` is scanned at
+start exactly as `darb scan --aws-snapshot DIR` scans it, and the API reads
+that report from memory (docs/API.md). No route takes a path from the
+browser. Exit codes: `2` for a bad argument, `4` when the server cannot
+start (a port in use), `0` when it is stopped; a snapshot that cannot be
+scanned gives `darb scan`'s code (`2` for a bundle that is not one).
 
 ## Threats
 
@@ -25,6 +33,7 @@ fixes. Whoever talks to it must be you, from the page it served:
 | Another local service on another port of 127.0.0.1 receives the session cookie (cookies are not isolated by port) | The cookie alone opens nothing: every call also needs the `X-Darb-Session` secret, which the page keeps in `sessionStorage` (per origin, the port included, and per tab). |
 | Another user of the machine reads the link from a process list | The browser opens a launch file, not the link: the token is never on a command line. |
 | A stolen link | The launch token works once and is dead after ten minutes (or after 20 wrong tokens). |
+| A local process sends 20 wrong tokens | The launch token is dropped: nobody can open a session with that link any more. This only denies access, it never grants any; restart `darb serve` for a new link. Accepted. |
 | Script injection into the page | A strict Content-Security-Policy (`default-src 'self'`, no `unsafe-inline`, no `unsafe-eval`, no `data:`, `frame-ancestors 'none'`); the page writes text only (`textContent`). |
 | Clickjacking, leaks through headers | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and `-Resource-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`. |
 | Secrets reaching the browser or a log | No AWS key, kubeconfig or other secret is ever sent to the page (it names a profile or context; the server resolves credentials through the standard chain). The token, cookie and header secret are never logged; logs go through the redacting handler. No `.env` file is read. |
@@ -81,13 +90,7 @@ server writes a small HTML file and opens that instead:
 what you ask for: fixes written to the output directory you choose, in a
 later PR).
 
-## API (v1, PR 8.1)
+## API
 
-| Route | |
-|---|---|
-| `GET /` and its assets | the page |
-| `POST /api/v1/session` | `{"token": "…"}` → the session cookie and `{"session": "<header secret>"}` |
-| `GET /api/v1/status` | `{"version", "commit", "rule_catalog"}` |
-
-Errors are JSON: `{"error": "…"}`. The full API is documented with PR 8.2
-(docs/API.md).
+docs/API.md: the session, the status, and the read API of PR 8.2
+(findings, paths, graph, fixes).

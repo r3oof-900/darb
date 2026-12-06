@@ -275,7 +275,7 @@ func entryRules() []*Rule {
 			// darb serve: the local web interface (docs/SERVE.md); net/http,
 			// never a program (os/exec stays denied).
 			Package: "internal/serve", Layer: LayerEntry,
-			Internal: []string{"internal/serve/browser", "internal/version", "internal/rules/catalog"},
+			Internal: []string{"internal/serve/browser", "internal/version", "internal/rules/catalog", "pkg/schema"},
 		},
 		{
 			// os/exec only to open the launch file in the default browser:

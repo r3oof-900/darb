@@ -2069,6 +2069,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/serve/browser$"
             - "github.com/r3oof-900/darb/internal/version$"
             - "github.com/r3oof-900/darb/internal/rules/catalog$"
+            - "github.com/r3oof-900/darb/pkg/schema$"
           deny:
             - pkg: "os/exec"
               desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
