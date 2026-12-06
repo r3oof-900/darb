@@ -237,11 +237,28 @@ func TestLiveScanEvents(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"live_scan":{"id":"`+body["id"]+`","state":"done"}`) || !strings.Contains(w.Body.String(), `"live_scans":true`) {
 		t.Fatalf("status: %s", w.Body)
 	}
-	// A second read of the stream replays the same events.
+	// A second read of the stream replays the same events. Its progress is
+	// one frame, first, with the latest counts: a reader that kept pace got
+	// each update, a later reader gets them coalesced.
 	again, _ := lf.stream(body["id"])
-	if !slices.Equal(types(again), types(evs)) {
+	if !slices.Equal(withoutProgress(types(again)), withoutProgress(got)) {
 		t.Fatalf("replay differs:\n%v\n%v", types(again), got)
 	}
+	last := evs[slices.Index(got, "progress")]
+	for _, e := range evs {
+		if e.typ == "progress" {
+			last = e
+		}
+	}
+	if at := slices.Index(types(again), "progress"); at != 0 || again[0].data != last.data || len(again)-len(withoutProgress(types(again))) != 1 {
+		t.Fatalf("replayed progress: %v %s (latest %s)", types(again), again[0].data, last.data)
+	}
+}
+
+// withoutProgress: the event types but progress, which a reader may get
+// coalesced.
+func withoutProgress(typs []string) []string {
+	return slices.DeleteFunc(slices.Clone(typs), func(t string) bool { return t == "progress" })
 }
 
 // No event carries a credential: a log line or an error that holds one is
