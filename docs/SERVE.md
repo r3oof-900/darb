@@ -114,14 +114,17 @@ The overview (PR 8.4) shows the loaded report and the live scan:
   choice of names from `GET /api/v1/sources`;
 - four cards: the attack paths, the critical findings, the changes that
   close every path, and the coverage gaps;
-- the path map (`/graph?top=6`, or `?path=` for the path chosen): the path
-  chosen in red, with a flow along it; intended access dashed;
+- the path map (`/graph?top=6`): always the top paths; a path chosen is
+  drawn over them in red, with a flow along it, and the others fade;
+  intended access is dashed;
 - the most dangerous paths, and the fix of the one chosen (`/fixes`).
 
 Arabic and English (`dir="rtl"` for Arabic), dark and light: the choice is
 kept in the browser's `localStorage`. With `prefers-reduced-motion`, nothing
-moves. The fonts (Inter, IBM Plex Sans Arabic, JetBrains Mono) are served by
-darb (`/fonts/…`, their licences beside them).
+moves. The fonts (Cairo; JetBrains Mono for technical names and numbers)
+are served by darb (`/fonts/…`, their licences beside them). A path, an
+ARN or a resource name is shown left to right in an isolated element, in
+Arabic too.
 
 ## API
 

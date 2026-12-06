@@ -1,8 +1,8 @@
 // The overview's cards: the KPIs (from the report's summary, /paths and
 // /fixes), the most dangerous paths, and the fix of the selected path.
 
-import { $, el, icon, setVars, shown } from "./dom.js";
-import { num, reducedMotion, t } from "./i18n.js";
+import { $, chain, el, icon, setVars, shown, withIDs } from "./dom.js";
+import { num, reducedMotion, ruleTitle, t, tx } from "./i18n.js";
 import { shortName } from "./pathmap.js";
 
 const SHOWN_PATHS = 6;
@@ -126,12 +126,13 @@ function countUp(box, cards, animate) {
   requestAnimationFrame(step);
 }
 
-// matches: a path the search box finds (its title, entry, jewel or rule).
+// matches: a path the search box finds (its title in either language,
+// entry, jewel or rule).
 function matches(p, q) {
   if (!q) {
     return true;
   }
-  return [p.title, p.entry, p.jewel, p.rule].some((v) => String(v || "").toLowerCase().includes(q));
+  return [p.title, ruleTitle(p.rule, p.title), p.entry, p.jewel, p.rule].some((v) => String(v || "").toLowerCase().includes(q));
 }
 
 // paths draws the most dangerous paths (those the search finds).
@@ -153,7 +154,12 @@ export function paths(list, selected, query, pick) {
           on: { click: () => pick(p.fingerprint === selected ? "" : p.fingerprint) },
         },
         el("span", { cls: "sev " + p.severity, text: (t("sev")[p.severity] || p.severity) + " " + p.score }),
-        el("span", { cls: "row-title", text: p.title }),
+        el(
+          "span",
+          { cls: "row-text" },
+          el("span", { cls: "row-title", text: ruleTitle(p.rule, p.title) }),
+          chain(pathName(p.entry, p.jewel), "row-path mono trunc"),
+        ),
         el("span", { cls: "chev flip" }, icon("chev", 14)),
       ),
     ),
@@ -166,7 +172,8 @@ export function fix(p, f, all) {
   if (!p || !f) {
     return;
   }
-  $("fix-path").textContent = p.title;
+  $("fix-title").textContent = ruleTitle(p.rule, p.title);
+  $("fix-path").replaceChildren(chain(pathName(p.entry, p.jewel), "mono"));
   const rem = f.remediation;
   shown($("fix-verified"), Boolean(rem && (rem.fixes || []).some((x) => x.verified_in_memory)));
   if (f.no_fix_within_constraints || !(f.fix || []).length) {
@@ -175,25 +182,30 @@ export function fix(p, f, all) {
     $("fix-closes").textContent = "—";
     return;
   }
+  // The engine's own words, as they are (in English), or the first change
+  // said in the page's language.
   const suggestion = rem && (rem.fixes || []).map((x) => x.suggestion).find(Boolean);
-  $("fix-text").textContent = suggestion || sentence(f.fix);
+  const text = $("fix-text");
+  text.setAttribute("dir", suggestion ? "ltr" : "auto");
+  text.replaceChildren(...(suggestion ? withIDs(suggestion) : sentence(f.fix)));
   $("fix-cost").textContent = num(f.cut_cost || 0);
   const n = closes(f, all);
   $("fix-closes").textContent = n === 1 ? t("closesOne") : t("closesN", { n: num(n) });
 }
 
-// sentence says a fix in words: its first change, and how many more.
+// sentence says a fix in words, as parts: its first change, and how many
+// more. The policy or the question it names keeps its identifiers in <code>.
 function sentence(steps) {
   const s = steps[0];
-  let text;
+  let parts;
   if (s.fix_kind === "resolve") {
-    text = t("fixResolve", { resolve: s.resolve || s.policy });
+    parts = tx("fixResolve", { resolve: el("span", { attrs: { dir: "ltr" } }, withIDs(s.resolve || s.policy)) });
   } else if (s.fix_kind === "revoke") {
-    text = t("fixRevoke", { policy: s.policy });
+    parts = tx("fixRevoke", { policy: el("span", { attrs: { dir: "ltr" } }, withIDs(s.policy)) });
   } else {
-    text = t("fixNarrow", { policy: s.policy });
+    parts = tx("fixNarrow", { policy: el("span", { attrs: { dir: "ltr" } }, withIDs(s.policy)) });
   }
-  return steps.length > 1 ? text + t("fixMore", { n: num(steps.length - 1) }) : text;
+  return steps.length > 1 ? [...parts, t("fixMore", { n: num(steps.length - 1) })] : parts;
 }
 
 // closes: the paths whose whole fix is in this one (applying this fix
@@ -216,7 +228,7 @@ export function alerts(crit) {
   $("alerts").setAttribute("aria-label", crit > 0 ? t("alertsN", { n: num(crit) }) : t("alerts"));
 }
 
-// pathName: a path for a log line (its entry and jewel, shortened).
+// pathName: a path's names as shown (its entry and jewel, shortened).
 export function pathName(entry, jewel) {
-  return { entry: shortName(entry), jewel: shortName(jewel) };
+  return [shortName(entry), shortName(jewel)];
 }

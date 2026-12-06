@@ -44,8 +44,8 @@
     </div>
     <label class="search">
       <span data-icon="search"></span>
-      <span class="sr-only" data-t="search">Search resources or paths…</span>
-      <input type="search" id="search" data-t-ph="search" placeholder="Search resources or paths…" autocomplete="off">
+      <span class="sr-only" data-t="search">Search…</span>
+      <input type="search" id="search" data-t-ph="search" placeholder="Search…" autocomplete="off">
     </label>
     <button type="button" class="icon-button" id="alerts" data-t-aria="alerts"><span data-icon="bell" data-size="18"></span><span class="alert-dot" id="alert-dot" hidden></span></button>
     <button type="button" class="primary pressable" id="new-scan" disabled><span id="new-scan-icon" data-icon="scan" data-size="15"></span><span data-t="run">New scan</span></button>
@@ -119,6 +119,7 @@
             <div class="panel-title"><span class="square-icon" data-icon="wrench" data-size="17"></span><h2 data-t="fixThis">Fix this path</h2></div>
             <span class="verified" id="fix-verified" hidden><span data-icon="check" data-size="14"></span><span data-t="verified">Verified</span></span>
           </div>
+          <p class="fix-title" id="fix-title"></p>
           <p class="fix-path" id="fix-path"></p>
           <p class="fix-text" id="fix-text"></p>
           <div class="facts">

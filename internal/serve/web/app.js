@@ -4,7 +4,7 @@
 // with the DOM: nothing from the server is parsed as HTML.
 
 import { APIError, exchange, get, hasSession } from "./js/api.js";
-import { $, el, icon, placeIcons, shown } from "./js/dom.js";
+import { $, el, icon, ltr, placeIcons, shown } from "./js/dom.js";
 import { apply, num, onChange, setLang, setTheme, t } from "./js/i18n.js";
 import * as overview from "./js/overview.js";
 import { draw, empty, fit } from "./js/pathmap.js";
@@ -16,7 +16,8 @@ const MAP_TOP = 6; // the map draws the most severe paths: as many as the list s
 const state = {
   status: null,
   data: null, // {summary, total, paths, fixes}
-  graph: null,
+  graph: null, // the map's graph: the most severe paths, and the selected one
+  top: null, // GET /api/v1/graph?top=MAP_TOP
   selected: "",
   query: "",
   firstLoad: true,
@@ -57,13 +58,48 @@ async function load() {
   state.firstLoad = false;
 }
 
-async function loadGraph() {
+// loadGraph: the most severe paths (read once per report), with the
+// selected path added when it is not one of them.
+async function loadGraph(fresh = true) {
   if (!state.data || !state.data.total) {
     state.graph = null;
+    state.top = null;
     return;
   }
-  const q = state.selected ? "path=" + encodeURIComponent(state.selected) : "top=" + MAP_TOP;
-  state.graph = await get("/api/v1/graph?" + q);
+  if (fresh || !state.top) {
+    state.top = await get("/api/v1/graph?top=" + MAP_TOP);
+  }
+  const fp = state.selected;
+  if (!fp || state.top.edges.some((e) => e.paths.includes(fp))) {
+    state.graph = state.top;
+    return;
+  }
+  state.graph = merge(state.top, await get("/api/v1/graph?path=" + encodeURIComponent(fp)));
+}
+
+// merge: graph a with b's nodes and edges added (an edge in both is on the
+// paths of both).
+function merge(a, b) {
+  const nodes = [...a.nodes];
+  const ids = new Set(nodes.map((n) => n.id));
+  for (const n of b.nodes) {
+    if (!ids.has(n.id)) {
+      ids.add(n.id);
+      nodes.push(n);
+    }
+  }
+  const key = (e) => [e.from, e.to, e.kind, e.intended || ""].join("\u0000");
+  const edges = new Map(a.edges.map((e) => [key(e), { ...e, paths: [...e.paths] }]));
+  for (const e of b.edges) {
+    const k = key(e);
+    const have = edges.get(k);
+    if (have) {
+      have.paths = [...new Set([...have.paths, ...e.paths])];
+    } else {
+      edges.set(k, e);
+    }
+  }
+  return { ...a, paths: [...new Set([...(a.paths || []), ...(b.paths || [])])], nodes, edges: [...edges.values()] };
 }
 
 // draw0: no report loaded.
@@ -115,14 +151,14 @@ function drawFix() {
   overview.fix(p, f, d.fixes);
 }
 
-// select picks a path (its fingerprint), or none: the map draws that path
-// alone, or the most severe ones.
+// select picks a path (its fingerprint), or none ("All top paths"): the
+// map draws the most severe paths, the selected one over them.
 async function select(fp) {
   state.selected = fp;
   drawPaths();
   drawFix();
   try {
-    await loadGraph();
+    await loadGraph(false);
     drawMap();
   } catch (e) {
     notice(e.message);
@@ -207,7 +243,7 @@ function sourceRow(ic, name, sub, running) {
       "span",
       { cls: "source-text" },
       el("span", { cls: "source-name", text: name }),
-      el("span", { cls: "source-sub", text: sub, attrs: { title: sub } }),
+      ltr(sub, "source-sub trunc"),
     ),
     el("span", { cls: "live-dot" + (running ? "" : " still") }, el("span", { cls: "ring" }), el("span")),
   );

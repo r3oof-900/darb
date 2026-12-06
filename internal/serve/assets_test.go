@@ -123,8 +123,11 @@ func TestScriptsBuildTheDOM(t *testing.T) {
 	}
 }
 
+// isFont: whether an embedded file is a font.
+func isFont(name string) bool { return path.Ext(name) == ".woff2" || path.Ext(name) == ".ttf" }
+
 // fontRow: a row of web/fonts/README.md's table: the file and its SHA-256.
-var fontRow = regexp.MustCompile("(?m)^\\| `([^`]+\\.woff2)` \\|.*\\| `([0-9a-f]{64})` \\|$")
+var fontRow = regexp.MustCompile("(?m)^\\| `([^`]+\\.(?:woff2|ttf))` \\|.*\\| `([0-9a-f]{64})` \\|$")
 
 // Each embedded font is the file web/fonts/README.md lists, byte for byte
 // (its SHA-256); every one is listed; each family's licence is embedded
@@ -144,7 +147,7 @@ func TestFontsAreAsListed(t *testing.T) {
 	}
 	var embedded []string
 	for _, n := range names {
-		if path.Ext(n) != ".woff2" {
+		if !isFont(n) {
 			continue
 		}
 		rel := strings.TrimPrefix(n, "fonts/")

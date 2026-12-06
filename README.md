@@ -213,6 +213,6 @@ Terraform (not needed by CI or the tests) and no AWS account; details in
 
 Apache-2.0. See [LICENSE](LICENSE).
 
-`darb serve`'s page embeds the fonts Inter, IBM Plex Sans Arabic and
-JetBrains Mono, unmodified, under the SIL Open Font License 1.1: see
+`darb serve`'s page embeds the fonts Cairo and JetBrains Mono, unmodified,
+under the SIL Open Font License 1.1: see
 [internal/serve/web/fonts/README.md](internal/serve/web/fonts/README.md).

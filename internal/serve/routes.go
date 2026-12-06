@@ -18,7 +18,7 @@ import (
 // fonts' README is documentation and stays out of the binary; their
 // licences are served beside them.
 //
-//go:embed web/*.html web/*.js web/*.css web/js/*.js web/fonts/*/*.woff2 web/fonts/*/OFL.txt
+//go:embed web/*.html web/*.js web/*.css web/js/*.js web/fonts/*/*.woff2 web/fonts/*/*.ttf web/fonts/*/OFL.txt
 var web embed.FS
 
 // assetTypes: the content type of each kind of asset.
@@ -28,6 +28,7 @@ func assetTypes() map[string]string {
 		".js":    "text/javascript; charset=utf-8",
 		".css":   "text/css; charset=utf-8",
 		".woff2": "font/woff2",
+		".ttf":   "font/ttf",
 		".txt":   "text/plain; charset=utf-8",
 	}
 }

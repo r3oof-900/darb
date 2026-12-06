@@ -4,8 +4,8 @@
 // shown on resume); "Cancel" cancels the scan.
 
 import { APIError, post, stream } from "./api.js";
-import { $, el, icon, setVars, shown } from "./dom.js";
-import { num, t } from "./i18n.js";
+import { $, chain, el, icon, ltr, setVars, shown } from "./dom.js";
+import { num, t, tx } from "./i18n.js";
 import { pathName } from "./overview.js";
 
 const SERVICES = {
@@ -158,7 +158,7 @@ function apply(type, data) {
       break;
     case "path_found":
       view.paths++;
-      addLog("crit", "logPath", pathName(data.entry, data.jewel));
+      addLog("crit", "logPath", { path: pathName(data.entry, data.jewel) });
       blip(true);
       break;
     case "done":
@@ -190,7 +190,7 @@ function where(d) {
 }
 
 // addLog keeps a line: its text key and values, said again in the
-// language chosen (a log event's code: log_<code>).
+// language chosen (a log event's code: log_<code>). path is a path's names.
 function addLog(level, key, vars) {
   const lvl = ["ok", "warn", "crit"].includes(level) ? level : "warn";
   const at = view.start ? Date.now() - view.start : -1;
@@ -332,8 +332,8 @@ function serviceCard(s) {
     el(
       "span",
       { cls: "service-text" },
-      el("span", { cls: "service-name", text: name }),
-      s.region ? el("span", { cls: "service-region mono", attrs: { dir: "ltr" }, text: s.region }) : null,
+      ltr(name, "service-name"),
+      s.region ? ltr(s.region, "service-region mono trunc") : null,
       el("span", { cls: "service-state" }, icon(stIcon, 11), state),
     ),
   );
@@ -349,17 +349,29 @@ function drawLog() {
         { cls: "logline " + l.level, vars: { "--op": String(1 - i * 0.12) } },
         l.at >= 0 ? el("time", { text: clock(l.at) }) : null,
         icon(l.level === "ok" ? "check" : "warn", 13),
-        el("span", { cls: "text", text: say(l) }),
+        el("span", { cls: "text" }, say(l)),
       ),
     ),
   );
 }
 
-// say: a log line's text. A code this page does not know is shown with
-// its detail as it came.
+// say: a log line's text, as parts. The names in it (a service and its
+// region, an API, a path, an SDK error) stay left to right in Arabic too. A
+// code this page does not know is shown with its detail as it came.
 function say(l) {
-  const text = t(l.key, l.vars);
-  return text === l.key ? [l.key.replace(/^log_/, ""), l.vars.detail].filter(Boolean).join(": ") : text;
+  if (t(l.key) === l.key) {
+    return [l.key.replace(/^log_/, ""), l.vars.detail].filter(Boolean).join(": ");
+  }
+  const v = { ...l.vars };
+  for (const k of ["where", "api", "detail"]) {
+    if (v[k]) {
+      v[k] = ltr(v[k]);
+    }
+  }
+  if (v.path) {
+    v.path = chain(v.path);
+  }
+  return tx(l.key, v);
 }
 
 function drawBlips() {

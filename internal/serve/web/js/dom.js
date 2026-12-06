@@ -125,6 +125,45 @@ export function placeIcons(root = document) {
   }
 }
 
+// ltr: a name (a service, a resource, an ARN, a region) kept left to right
+// in an isolated element, in Arabic too: its letters never mix with the
+// sentence around it, and a name too long is cut at its end ("Secrets Ma…").
+// A name that may be cut (cls trunc) shows whole in its title.
+export function ltr(text, cls = "") {
+  const title = cls.split(" ").includes("trunc") ? text : null;
+  return el("bdi", { cls: ("ltr " + cls).trim(), attrs: { dir: "ltr", title }, text });
+}
+
+// chain: a path, its names joined by → , left to right in both languages.
+export function chain(names, cls = "") {
+  const text = names.join(" → ");
+  return el("bdi", { cls: ("ltr chain " + cls).trim(), attrs: { dir: "ltr", title: text }, text });
+}
+
+// An identifier in a fix's text: an ARN, a Kubernetes object, a Terraform
+// address, or any other long token without spaces.
+const ID = /\b(?:arn:[^\s,;()"']+|k8s:[^\s,;()"']+|(?:aws|kubernetes)_[a-z0-9_]+(?:\.[\w-]+)+)|[^\s,;()"']{32,}/g;
+
+// withIDs: text as nodes, each identifier in it a <code> (monospace, and
+// the only part that may break anywhere); the rest stays text.
+export function withIDs(text) {
+  const s = String(text);
+  const out = [];
+  let at = 0;
+  for (const m of s.matchAll(ID)) {
+    const id = m[0].replace(/[.:]+$/, "");
+    if (m.index > at) {
+      out.push(s.slice(at, m.index));
+    }
+    out.push(el("code", { cls: "id", attrs: { dir: "ltr" }, text: id }));
+    at = m.index + id.length;
+  }
+  if (at < s.length) {
+    out.push(s.slice(at));
+  }
+  return out;
+}
+
 export function $(id) {
   return document.getElementById(id);
 }

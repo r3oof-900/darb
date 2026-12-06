@@ -16,7 +16,7 @@ const STRINGS = {
     local: "Runs locally · nothing leaves this machine",
     sources: "CONNECTED SOURCES",
     noSource: "No live source yet: start a New scan.",
-    search: "Search resources or paths…",
+    search: "Search…",
     alerts: "Alerts",
     alertsN: "Alerts: {n} critical",
     connecting: "Connecting…",
@@ -55,7 +55,7 @@ const STRINGS = {
     log_scan_cancelled: "The scan was cancelled; the report loaded before stays.",
     log_scan_failed: "The scan failed: {detail}",
     log_logs_dropped: "{count} more log lines were not kept (the first {kept} are)",
-    logPath: "Path found: {entry} → {jewel}",
+    logPath: "Path found: {path}",
     logComplete: "Scan complete · {n} paths",
     statusRunning: "Live scan running · {sources}",
     statusPaused: "View paused · the scan goes on",
@@ -127,7 +127,7 @@ const STRINGS = {
     local: "يعمل محلياً · لا شيء يغادر جهازك",
     sources: "المصادر المتصلة",
     noSource: "لا مصدر مباشر بعد: ابدأ فحصاً جديداً.",
-    search: "ابحث عن مورد أو مسار…",
+    search: "ابحث…",
     alerts: "التنبيهات",
     alertsN: "التنبيهات: {n} حرجة",
     connecting: "جارٍ الاتصال…",
@@ -166,7 +166,7 @@ const STRINGS = {
     log_scan_cancelled: "أُلغي الفحص، ويبقى التقرير المحمّل قبله.",
     log_scan_failed: "فشل الفحص: {detail}",
     log_logs_dropped: "لم يُحفظ {count} سطراً آخر (حُفظ أول {kept})",
-    logPath: "مسار مكتشف: {entry} ← {jewel}",
+    logPath: "مسار مكتشف: {path}",
     logComplete: "اكتمل الفحص · {n} مسار",
     statusRunning: "فحص مباشر يعمل · {sources}",
     statusPaused: "العرض متوقف مؤقتاً · الفحص مستمر",
@@ -226,6 +226,40 @@ const STRINGS = {
   },
 };
 
+// The rules' titles, by rule ID (darb rules list). The report gives the
+// English one: a rule this page does not know shows it.
+const RULES = {
+  "DARB-PATH-001": ["A workload can read crown-jewel data", "حمل عمل يستطيع قراءة بيانات حساسة"],
+  "DARB-PATH-002": ["Privilege escalation leads to crown-jewel data", "تصعيد صلاحيات يصل إلى بيانات حساسة"],
+  "DARB-PATH-003": ["Crown-jewel data is publicly readable", "بيانات حساسة يقرؤها أي أحد"],
+  "DARB-POST-001": ["IRSA trust policy accepts any service account", "سياسة ثقة IRSA تقبل أي حساب خدمة"],
+  "DARB-POST-002": ["Node group allows IMDSv1", "مجموعة العقد تسمح بـ IMDSv1"],
+  "DARB-POST-003": ["Container runs privileged", "حاوية تعمل بامتيازات كاملة (privileged)"],
+  "DARB-POST-004": [
+    "Service account token mounted in a workload whose account has RBAC permissions",
+    "رمز حساب الخدمة مركَّب في حمل عمل لحسابه صلاحيات RBAC",
+  ],
+  "DARB-POST-005": ["Crown-jewel bucket has Block Public Access off", "حظر الوصول العام معطّل على bucket حساس"],
+  "DARB-POST-006": ["KMS key rotation is off", "تدوير مفتاح KMS معطّل"],
+  "DARB-POST-007": [
+    "Namespace has no default-deny ingress NetworkPolicy",
+    "مساحة أسماء بلا NetworkPolicy تمنع الوارد افتراضياً",
+  ],
+  "DARB-POST-008": [
+    "Sensitive action granted on every resource or to every principal",
+    "إجراء حساس ممنوح على كل الموارد أو لكل الجهات",
+  ],
+  "DARB-POST-009": ["Root user has active access keys", "للمستخدم الجذر مفاتيح وصول فعّالة"],
+  "DARB-POST-010": ["Account S3 Block Public Access is off", "حظر الوصول العام في S3 معطّل على مستوى الحساب"],
+};
+
+// ruleTitle: rule id's title in the current language; fallback (the
+// report's title) for a rule this page does not know.
+export function ruleTitle(id, fallback) {
+  const r = RULES[id];
+  return r ? r[lang === "ar" ? 1 : 0] : fallback || id;
+}
+
 const LANG = "darb-lang";
 const THEME = "darb-theme";
 
@@ -244,6 +278,21 @@ export function t(key, vars = {}) {
     return s;
   }
   return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
+
+// tx is t as parts: the text around each {name}, and the value itself in
+// its place, so a value may be an element (a name kept left to right).
+export function tx(key, vars = {}) {
+  const s = STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+  const out = [];
+  let at = 0;
+  for (const m of String(s).matchAll(/\{(\w+)\}/g)) {
+    out.push(s.slice(at, m.index));
+    out.push(m[1] in vars ? vars[m[1]] : m[0]);
+    at = m.index + m[0].length;
+  }
+  out.push(s.slice(at));
+  return out.filter((x) => x !== "");
 }
 
 export function currentLang() {

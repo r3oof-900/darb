@@ -1,8 +1,9 @@
 // The path map: the nodes and edges of GET /api/v1/graph, in four lanes
-// (entry points, identities, access, crown jewels). The selected path is
-// red, with a flow along it; intended access is dashed.
+// (entry points, identities, access, crown jewels). The most severe paths
+// are always drawn; a selected path is red over them, with a flow along
+// it, and the others fade. Intended access is dashed.
 
-import { el, icon, setVars, svg } from "./dom.js";
+import { el, icon, ltr, setVars, svg } from "./dom.js";
 import { num, t } from "./i18n.js";
 
 const LANES = ["entry", "identity", "access", "jewel"];
@@ -36,6 +37,7 @@ function kindLabel(kind) {
 // severe first; pick(fp) selects a path.
 export function draw(map, g, selected, order, pick) {
   map.replaceChildren();
+  map.classList.toggle("picked", selected !== "");
   const lanes = LANES.map(() => []);
   for (const n of g.nodes) {
     lanes[Math.max(0, LANES.indexOf(n.lane))].push(n);
@@ -102,8 +104,8 @@ export function draw(map, g, selected, order, pick) {
         el(
           "span",
           { cls: "node-text" },
-          el("span", { cls: "node-name", text: shortName(n.id) }),
-          el("span", { cls: "node-sub", text: kindLabel(n.kind) }),
+          ltr(shortName(n.id), "node-name trunc"),
+          ltr(kindLabel(n.kind), "node-sub trunc"),
         ),
         el("span", { cls: "tip", text: tip }),
       ),
