@@ -40,6 +40,10 @@ func TestEveryUsageErrorSaysSomething(t *testing.T) {
 		{"collect-snapshot"},
 		{"rules", "bogus"},
 		{"rules", "show", "DARB-NOPE"},
+		{"serve", "extra"},
+		{"serve", "--port", "70000"},
+		{"serve", "--port", "-1"},
+		{"serve", "--listen", "0.0.0.0"}, // no option to listen elsewhere
 	} {
 		code, _, errOut := run(t, args...)
 		if code != ExitUsage || strings.TrimSpace(errOut) == "" {

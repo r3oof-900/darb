@@ -5,6 +5,13 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
+## Unreleased (v0.2.0)
+
+- **New command `darb serve`** (PR 8.1, the server only): a local web
+  interface on 127.0.0.1, opened through a one-time link. Its security
+  design is [docs/SERVE.md](docs/SERVE.md). No change to `darb scan` or
+  any report.
+
 ## v0.1.0 (2026-12-05)
 
 Everything since `v0.1.0-rc.1` (2026-11-22): PRs #3 to #37. Rule catalog

@@ -1,0 +1,93 @@
+# darb serve — the local web interface and its threat model
+
+`darb serve` runs a web server on your machine and opens it in your
+browser. The interface calls the same engine the command line runs; it has
+no analysis of its own. This page is its security design (PR 8.1, the
+server; the screens come in later PRs).
+
+```sh
+darb serve                 # a free port; opens the browser
+darb serve --port 8765     # a fixed port
+darb serve --no-browser    # prints the link instead
+```
+
+## Threats
+
+The server holds what a scan holds (a ranked map of how to breach an
+estate), and later starts live scans with your credentials and writes
+fixes. Whoever talks to it must be you, from the page it served:
+
+| Threat | Control |
+|---|---|
+| Another machine on the network | It listens on `127.0.0.1` only. No option changes the address in this version. |
+| A web page you visit makes your browser call the server (CSRF) | Every API call needs a session; a request that changes something needs this server's `Origin` (and `Sec-Fetch-Site: same-origin` when sent), and a POST a JSON body (`415` otherwise), which a form cannot send. No CORS headers, ever. |
+| DNS rebinding (a page whose name resolves to 127.0.0.1) | `Host` must be `127.0.0.1:<port>` or `localhost:<port>` (`421` otherwise). |
+| Another local service on another port of 127.0.0.1 receives the session cookie (cookies are not isolated by port) | The cookie alone opens nothing: every call also needs the `X-Darb-Session` secret, which the page keeps in `sessionStorage` (per origin, the port included, and per tab). |
+| Another user of the machine reads the link from a process list | The browser opens a launch file, not the link: the token is never on a command line. |
+| A stolen link | The launch token works once and is dead after ten minutes (or after 20 wrong tokens). |
+| Script injection into the page | A strict Content-Security-Policy (`default-src 'self'`, no `unsafe-inline`, no `unsafe-eval`, no `data:`, `frame-ancestors 'none'`); the page writes text only (`textContent`). |
+| Clickjacking, leaks through headers | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and `-Resource-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`. |
+| Secrets reaching the browser or a log | No AWS key, kubeconfig or other secret is ever sent to the page (it names a profile or context; the server resolves credentials through the standard chain). The token, cookie and header secret are never logged; logs go through the redacting handler. No `.env` file is read. |
+| Assets from elsewhere | Every file the page loads is embedded in the binary (`go:embed`): no CDN, no web font service; it works offline. |
+| Slow or huge requests | Header, read, write and idle timeouts; a request body is at most 1 MiB. |
+
+## The session
+
+1. At every start the server makes a **launch token**: 256 bits from
+   `crypto/rand`, in the link's fragment:
+   `http://127.0.0.1:<port>/#token=…`. A fragment is never sent to a
+   server, so the token is in no request line and no log.
+2. The page reads the fragment, removes it from the address bar, and sends
+   the token once in the body of `POST /api/v1/session`. The server
+   compares it in constant time and drops it: the link works once.
+3. In return the page gets a **session**: a cookie (`darb_session_<port>`,
+   `HttpOnly; SameSite=Strict; Path=/`, no expiry: it ends with the browser
+   session) and a header secret, each 256 bits, neither the launch token.
+4. Every other API call needs both: the cookie and `X-Darb-Session`.
+   Without them, `401`.
+
+The cookie has no `Secure` attribute: the server speaks plain HTTP on
+127.0.0.1, where not every browser keeps a `Secure` cookie. The header
+secret is what binds a session to the page.
+
+**A new link for a new tab.** `sessionStorage` belongs to one tab, so a
+new tab (or a browser restarted) needs a new link: restart `darb serve`.
+(PR 8.4: when standard input is a terminal, pressing Enter prints a new
+link; sessions already open stay valid.)
+
+**When the server stops** every session ends: they are in memory only.
+
+## The launch file
+
+Opening the browser on the link itself would put the token on the
+opener's command line, which other users of the machine can read. So the
+server writes a small HTML file and opens that instead:
+
+- in your cache directory, `<os.UserCacheDir()>/darb/` (directory `0700`,
+  file `0600`, named `darb-open-*.html`). Not `/tmp`: a browser installed
+  as a Snap (Firefox and Chromium on Ubuntu) cannot read it;
+- it redirects to the link with a `<meta http-equiv="refresh">` and links to
+  it, with no script;
+- it is removed as soon as the token is used, and when the server stops.
+  At start the server removes the launch files a crashed run left behind.
+  Even one that stays is harmless: its token was used once or is more than
+  ten minutes old;
+- the browser is started with a fixed program per system (`xdg-open`,
+  `open`, `rundll32 url.dll,FileProtocolHandler`) and fixed arguments,
+  never through a shell. If that fails, or with `--no-browser`, the link is
+  printed instead and the server runs on.
+
+**Nothing is stored on disk except the launch file described above** (and
+what you ask for: fixes written to the output directory you choose, in a
+later PR).
+
+## API (v1, PR 8.1)
+
+| Route | |
+|---|---|
+| `GET /` and its assets | the page |
+| `POST /api/v1/session` | `{"token": "…"}` → the session cookie and `{"session": "<header secret>"}` |
+| `GET /api/v1/status` | `{"version", "commit", "rule_catalog"}` |
+
+Errors are JSON: `{"error": "…"}`. The full API is documented with PR 8.2
+(docs/API.md).

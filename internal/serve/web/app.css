@@ -1,0 +1,53 @@
+/* darb serve (PR 8.1): a minimal page; the design comes with PR 8.4.
+   System fonts only; dark by default. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --fg: #e6e8ec;
+  --muted: #a9b0bc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* hidden stays hidden whatever display a rule gives the element */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

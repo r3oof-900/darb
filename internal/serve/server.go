@@ -1,0 +1,166 @@
+package serve
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/r3oof-900/darb/internal/serve/browser"
+)
+
+// loopback is the only address darb serve listens on (no option changes
+// it in this version), and the host of the link it prints.
+const loopback = "127.0.0.1"
+
+// Options configures darb serve.
+type Options struct {
+	// Port is the port to listen on; 0 lets the system choose a free one.
+	Port int
+	// NoBrowser prints the link instead of opening a browser.
+	NoBrowser bool
+	// Out receives the link and what the server says; Log its warnings
+	// (redacted by the caller's handler; nothing secret is logged).
+	Out io.Writer
+	Log *slog.Logger
+	// CacheDir is where the launch file goes (os.UserCacheDir), Open opens
+	// it (browser.Open), Now is the clock (time.Now): tests replace them.
+	CacheDir func() (string, error)
+	Open     func(path string) error
+	Now      func() time.Time
+	// Ready, when set, is called once the server listens (tests).
+	Ready func(s *Server)
+}
+
+// Server is one darb serve process: its port, its launch token and its
+// sessions, all in memory.
+type Server struct {
+	port     int
+	log      *slog.Logger
+	sessions *sessions
+	launch   *launchFile
+	handler  http.Handler
+}
+
+// Addr is the address the server listens on.
+func (s *Server) Addr() string { return net.JoinHostPort(loopback, strconv.Itoa(s.port)) }
+
+func newServer(port int, log *slog.Logger, now func() time.Time) (*Server, error) {
+	s := &Server{port: port, log: log, launch: &launchFile{}}
+	s.sessions = newSessions(now, s.launch.remove)
+	h, err := s.routes()
+	if err != nil {
+		return nil, err
+	}
+	s.handler = s.secure(h)
+	return s, nil
+}
+
+// Run serves until ctx is done, then stops: the sessions end with the
+// process, and the launch file is removed.
+func Run(ctx context.Context, o *Options) error {
+	defaults(o)
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", net.JoinHostPort(loopback, strconv.Itoa(o.Port)))
+	if err != nil {
+		return fmt.Errorf("serve: listen on %s port %d: %w", loopback, o.Port, err)
+	}
+	addr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		_ = ln.Close()
+		return errors.New("serve: not a TCP listener")
+	}
+	s, err := newServer(addr.Port, o.Log, o.Now)
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
+	defer s.launch.remove()
+	token, err := s.sessions.newLaunch()
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
+	s.announce(o, fmt.Sprintf("http://%s:%d/#token=%s", loopback, s.port, token))
+	srv := &http.Server{
+		Handler:           s.handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    64 << 10,
+		ErrorLog:          slog.NewLogLogger(o.Log.Handler(), slog.LevelWarn),
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+	}
+	if o.Ready != nil {
+		o.Ready(s)
+	}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
+	select {
+	case <-ctx.Done():
+	case err := <-errc:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("serve: %w", err)
+		}
+	}
+	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(stop); err != nil {
+		return fmt.Errorf("serve: stop: %w", err)
+	}
+	_, _ = fmt.Fprintln(o.Out, "darb serve: stopped")
+	return nil
+}
+
+func defaults(o *Options) {
+	if o.Out == nil {
+		o.Out = io.Discard
+	}
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	if o.CacheDir == nil {
+		o.CacheDir = os.UserCacheDir
+	}
+	if o.Open == nil {
+		o.Open = browser.Open
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+}
+
+// announce opens the link in a browser through the launch file (the token
+// stays out of the opener's command line), or prints it: with
+// --no-browser, or when the file cannot be written or the browser opened.
+func (s *Server) announce(o *Options, link string) {
+	if !o.NoBrowser {
+		err := s.openLaunch(o, link)
+		if err == nil {
+			_, _ = fmt.Fprintf(o.Out, "darb serve: opened in your browser (http://%s:%d/). Ctrl+C stops it.\n", loopback, s.port)
+			return
+		}
+		o.Log.Warn("serve: no browser opened; open the link printed below", "error", err)
+	}
+	_, _ = fmt.Fprintf(o.Out, "darb serve: open %s\n(the link works once; Ctrl+C stops the server)\n", link)
+}
+
+func (s *Server) openLaunch(o *Options, link string) error {
+	path, err := writeLaunch(o.CacheDir, link)
+	if err != nil {
+		return err
+	}
+	s.launch.set(path)
+	if err := o.Open(path); err != nil {
+		s.launch.remove()
+		return err
+	}
+	return nil
+}

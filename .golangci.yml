@@ -332,6 +332,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/rules/catalog$"
             - "github.com/r3oof-900/darb/internal/version$"
             - "github.com/r3oof-900/darb/internal/redact$"
+            - "github.com/r3oof-900/darb/internal/serve$"
             - "github.com/r3oof-900/darb/pkg/schema$"
             - "github.com/spf13/cobra$"
             - "github.com/spf13/cobra/"
@@ -2058,6 +2059,48 @@ linters:
               desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
             - pkg: "testing"
               desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+        internal-serve:
+          list-mode: strict
+          files:
+            - "**/internal/serve/*.go"
+            - "!$test"
+          allow:
+            - "$gostd"
+            - "github.com/r3oof-900/darb/internal/serve/browser$"
+            - "github.com/r3oof-900/darb/internal/version$"
+            - "github.com/r3oof-900/darb/internal/rules/catalog$"
+          deny:
+            - pkg: "os/exec"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "syscall"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "plugin"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "unsafe"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "text/template"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "testing"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+        internal-serve-browser:
+          list-mode: strict
+          files:
+            - "**/internal/serve/browser/*.go"
+            - "!$test"
+          allow:
+            - "$gostd"
+            - "os/exec$"
+          deny:
+            - pkg: "syscall"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "plugin"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "unsafe"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "text/template"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
+            - pkg: "testing"
+              desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"
         internal-verify:
           list-mode: strict
           files:
