@@ -136,6 +136,9 @@ type scanFlags struct {
 	plans, tfDirs, k8sDirs, snapshots                   list
 	aws                                                 awsFlags
 	k8s                                                 k8sFlags
+	// observe is set by darb serve's live scan (no flag sets it): it is
+	// told the phases and the collections' progress, and only reports.
+	observe *scanObserver
 }
 
 func parseScan(args []string, stderr io.Writer) (*scanFlags, bool) {
@@ -203,6 +206,7 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		return nil, ExitUsage
 	}
 	in := inputs(f, cfg)
+	f.observe.phase("connect")
 	if f.aws.live {
 		if in.AWSLive, err = f.aws.options(ctx, env); err != nil {
 			_, _ = fmt.Fprintln(stderr, "darb:", err)
@@ -213,12 +217,15 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		return nil, ExitUsage
 	}
+	in.Progress = f.observe.collected()
+	f.observe.phase("collect")
 	l, err := app.Load(ctx, in)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		return nil, loadExit(err)
 	}
 	logLoaded(env.logger(), f, l)
+	f.observe.phase("analyze")
 	start := time.Now()
 	a, err := app.Analyze(l, cfg, f.failOn)
 	if err != nil {
@@ -232,6 +239,7 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		return nil, ExitUsage
 	}
 	app.ApplyTriage(a, t, f.failOn)
+	f.observe.phase("report")
 	rep := app.Report(a, cfg, f.failOn)
 	if f.fixes {
 		if err := app.AttachFixes(ctx, in, l, a, rep); err != nil {

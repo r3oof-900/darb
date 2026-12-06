@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/r3oof-900/darb/internal/serve/browser"
@@ -38,8 +39,10 @@ type Options struct {
 	// Ready, when set, is called once the server listens (tests).
 	Ready func(s *Server)
 	// Report is the report the API serves (darb serve --snapshot: scanned
-	// once at start); nil: no scan loaded.
+	// once at start); nil: no scan loaded. A live scan replaces it.
 	Report *schema.Report
+	// Scanner runs live scans (POST /api/v1/scans); nil: none.
+	Scanner Scanner
 }
 
 // Server is one darb serve process: its port, its launch token and its
@@ -50,14 +53,23 @@ type Server struct {
 	sessions *sessions
 	launch   *launchFile
 	handler  http.Handler
-	rep      *schema.Report
+	// rep is the report the read API serves: the snapshot's, then the last
+	// live scan's that succeeded.
+	rep     atomic.Pointer[schema.Report]
+	scanner Scanner
+	scans   scans
+	// base is the context of live scans: Run's, so stopping the server
+	// cancels a running scan.
+	base      context.Context
+	heartbeat time.Duration
 }
 
 // Addr is the address the server listens on.
 func (s *Server) Addr() string { return net.JoinHostPort(loopback, strconv.Itoa(s.port)) }
 
 func newServer(port int, log *slog.Logger, now func() time.Time, rep *schema.Report) (*Server, error) {
-	s := &Server{port: port, log: log, launch: &launchFile{}, rep: rep}
+	s := &Server{port: port, log: log, launch: &launchFile{}, base: context.Background(), heartbeat: heartbeat}
+	s.rep.Store(rep)
 	s.sessions = newSessions(now, s.launch.remove)
 	h, err := s.routes()
 	if err != nil {
@@ -87,6 +99,7 @@ func Run(ctx context.Context, o *Options) error {
 		return err
 	}
 	defer s.launch.remove()
+	s.scanner, s.base = o.Scanner, ctx
 	token, err := s.sessions.newLaunch()
 	if err != nil {
 		_ = ln.Close()
@@ -124,6 +137,9 @@ func Run(ctx context.Context, o *Options) error {
 	if err := srv.Shutdown(stop); err != nil {
 		_ = srv.Close()
 	}
+	// A running scan was cancelled with ctx; its end is waited for as long
+	// as the requests' grace.
+	s.scans.wait(stop)
 	_, _ = fmt.Fprintln(o.Out, "darb serve: stopped")
 	return nil
 }

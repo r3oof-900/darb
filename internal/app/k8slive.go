@@ -25,6 +25,10 @@ type K8sConnector struct {
 	EKS        func(ctx context.Context, profile, region, cluster string) (clients *K8sClients, arn string, err error)
 }
 
+// KubeContexts lists the contexts of the default kubeconfig, names only
+// (darb serve's sources).
+func KubeContexts() ([]string, error) { return live.ContextNames() }
+
 // ConnectKubeconfig connects to a kubeconfig context (no exec plugins).
 func ConnectKubeconfig(path, kubeContext string, insecure bool) (*K8sClients, error) {
 	cfg, err := live.KubeconfigREST(path, kubeContext, insecure)

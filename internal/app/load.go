@@ -28,6 +28,7 @@ import (
 	normaws "github.com/r3oof-900/darb/internal/normalize/aws"
 	normk8s "github.com/r3oof-900/darb/internal/normalize/k8s"
 	normtf "github.com/r3oof-900/darb/internal/normalize/terraform"
+	"github.com/r3oof-900/darb/internal/progress"
 	"github.com/r3oof-900/darb/internal/safeio"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
@@ -42,7 +43,11 @@ type Inputs struct {
 	// AWSLive, when set, collects AWS live (read-only; --live-aws).
 	AWSLive *AWSLive
 	// K8sLive are live clusters (--live-k8s, --k8s-eks).
-	K8sLive      []K8sLive
+	K8sLive []K8sLive
+	// Progress, when set, is told what the live collections are doing
+	// (darb serve). It only reports: the report, its digests and its JSON
+	// are the same with and without it.
+	Progress     progress.Func
 	Config       *config.Config
 	Limits       safeio.Limits
 	TerraformBin string
@@ -167,7 +172,7 @@ func (l *loader) kubernetes(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		objs, err := live.Collect(ctx, &live.Options{Cluster: key, Clients: k.Clients}, l.rec)
+		objs, err := live.Collect(ctx, &live.Options{Cluster: key, Clients: k.Clients, Progress: l.in.Progress}, l.rec)
 		if err != nil {
 			return err
 		}
@@ -272,7 +277,11 @@ func (l *loader) aws(ctx context.Context) error {
 		l.recordFiles(inputAWSSnapshot, s, "", accountsOf(snap))
 	}
 	if l.in.AWSLive != nil {
-		snap, err := awslive.Collect(ctx, l.in.AWSLive, l.rec)
+		opts := *l.in.AWSLive // the caller's options stay as they were
+		if l.in.Progress != nil {
+			opts.Progress = l.in.Progress
+		}
+		snap, err := awslive.Collect(ctx, &opts, l.rec)
 		if err != nil {
 			return err
 		}

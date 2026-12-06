@@ -3,7 +3,7 @@
 `darb serve` runs a web server on your machine and opens it in your
 browser. The interface calls the same engine the command line runs; it has
 no analysis of its own. This page is its security design (PR 8.1, the
-server; the screens come in later PRs).
+server; PR 8.3, live scans; the screens come in later PRs).
 
 ```sh
 darb serve                       # a free port; opens the browser
@@ -12,10 +12,14 @@ darb serve --port 8765           # a fixed port
 darb serve --no-browser          # prints the link instead
 ```
 
-The data comes from the command line only: `--snapshot DIR` is scanned at
-start exactly as `darb scan --aws-snapshot DIR` scans it, and the API reads
-that report from memory (docs/API.md). No route takes a path from the
-browser. Exit codes: `2` for a bad argument, `4` when the server cannot
+The data comes from two places: `--snapshot DIR`, scanned at start exactly
+as `darb scan --aws-snapshot DIR` scans it, and **live scans** the page
+starts by naming an AWS profile, regions and kubeconfig contexts among those
+the server read from your configuration files (`GET /api/v1/sources`). A
+live scan runs `darb scan --live-aws`'s pipeline, read only, one at a time,
+and its report replaces the one served. The API reads the report from
+memory (docs/API.md). No route takes a path, a credential or free text from
+the browser. Exit codes: `2` for a bad argument, `4` when the server cannot
 start (a port in use), `0` when it is stopped; a snapshot that cannot be
 scanned gives `darb scan`'s code (`2` for a bundle that is not one).
 
@@ -39,6 +43,10 @@ fixes. Whoever talks to it must be you, from the page it served:
 | Secrets reaching the browser or a log | No AWS key, kubeconfig or other secret is ever sent to the page (it names a profile or context; the server resolves credentials through the standard chain). The token, cookie and header secret are never logged; logs go through the redacting handler. No `.env` file is read. |
 | Assets from elsewhere | Every file the page loads is embedded in the binary (`go:embed`): no CDN, no web font service; it works offline. |
 | Slow or huge requests | Header, read, write and idle timeouts; a request body is at most 1 MiB. |
+| The page names a file, a profile it should not, or a flag (a live scan) | A scan request holds names only, each of which must be one the server listed from the AWS config file and the kubeconfig (`400` otherwise); no path and no free text. Each name is passed joined to its flag (`--aws-profile=NAME`), never read as a flag. |
+| Credentials of a live scan | Resolved in the server by the AWS SDK's standard chain and client-go, never sent to the page. `/sources` reads the AWS config file, **not the credentials file**, and returns only names. The scan is `darb scan`'s: read-only calls only (docs/PERMISSIONS.md); no `remediate --write`. |
+| A secret in a scan's events (an SDK error that quotes one) | Every log line and error message goes through `internal/redact`; one that holds a secret is withheld whole and says only which formats it held. |
+| A slow or absent page during a scan | The scan never waits for the page: its events are kept in memory, `progress` coalesced to the latest counts, log lines capped at 1000; each write to the page has a 10 s deadline. One scan at a time (`409`); cancel stops its calls through its context, and so does stopping the server. |
 
 ## The session
 
@@ -88,9 +96,10 @@ server writes a small HTML file and opens that instead:
 
 **Nothing is stored on disk except the launch file described above** (and
 what you ask for: fixes written to the output directory you choose, in a
-later PR).
+later PR). A live scan's report and events stay in memory.
 
 ## API
 
-docs/API.md: the session, the status, and the read API of PR 8.2
-(findings, paths, graph, fixes).
+docs/API.md: the session, the status, the read API of PR 8.2 (findings,
+paths, graph, fixes), and the live scans of PR 8.3 (sources, scans,
+cancel, the event stream).

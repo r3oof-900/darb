@@ -18,6 +18,7 @@ import (
 
 	"github.com/r3oof-900/darb/internal/collect/k8sraw"
 	"github.com/r3oof-900/darb/internal/coverage"
+	"github.com/r3oof-900/darb/internal/progress"
 )
 
 // Name identifies this collector in coverage gaps.
@@ -53,6 +54,10 @@ type Options struct {
 	PageSize int64
 	// CallTimeout bounds each page; default 30s.
 	CallTimeout time.Duration
+	// Progress, when set, is told when the cluster's collection starts and
+	// ends and when each page ends (darb serve shows it). It only reports:
+	// the objects are the same with and without it.
+	Progress progress.Func
 }
 
 // ErrNothingCollected is returned when not one list succeeded (the cluster is unreachable
@@ -69,6 +74,26 @@ func Collect(ctx context.Context, o *Options, rec *coverage.Recorder) (*k8sraw.O
 	c := &collector{o: o, rec: rec, out: &k8sraw.Objects{Cluster: o.Cluster}}
 	c.pageSize = cmp.Or(o.PageSize, 500)
 	c.timeout = cmp.Or(o.CallTimeout, 30*time.Second)
+	o.Progress.Emit(&progress.Event{Kind: progress.ServiceStarted, Source: Name, Service: service, Region: o.Cluster})
+	objs, err := c.collect(ctx)
+	o.Progress.Emit(&progress.Event{Kind: progress.ServiceDone, Source: Name, Service: service, Region: o.Cluster, OK: err == nil && !c.failed})
+	return objs, err
+}
+
+type collector struct {
+	o        *Options
+	rec      *coverage.Recorder
+	out      *k8sraw.Objects
+	pageSize int64
+	timeout  time.Duration
+	listed   int  // successful list operations
+	failed   bool // a call failed (a gap)
+}
+
+// service names the Kubernetes API in progress events.
+const service = "kubernetes"
+
+func (c *collector) collect(ctx context.Context) (*k8sraw.Objects, error) {
 	for _, k := range kinds() {
 		if err := c.listKind(ctx, &k); err != nil {
 			return nil, err
@@ -87,15 +112,6 @@ func Collect(ctx context.Context, o *Options, rec *coverage.Recorder) (*k8sraw.O
 	return c.out, nil
 }
 
-type collector struct {
-	o        *Options
-	rec      *coverage.Recorder
-	out      *k8sraw.Objects
-	pageSize int64
-	timeout  time.Duration
-	listed   int // successful list operations
-}
-
 // page runs one call with the timeout; it returns an error only when the
 // caller's ctx is done, and records any other failure as a gap.
 func (c *collector) page(ctx context.Context, api string, fn func(context.Context) error) (ok bool, err error) {
@@ -105,11 +121,15 @@ func (c *collector) page(ctx context.Context, api string, fn func(context.Contex
 	if ctx.Err() != nil {
 		return false, fmt.Errorf("%s: %w", Name, ctx.Err())
 	}
+	ev := &progress.Event{Kind: progress.Call, Source: Name, Service: service, Region: c.o.Cluster, API: api, OK: err == nil}
 	if err != nil {
-		c.rec.Add(&coverage.Gap{Kind: kindOf(err), Source: Name, Service: "kubernetes", Address: c.o.Cluster, API: api, Detail: err.Error()})
-		return false, nil
+		g := &coverage.Gap{Kind: kindOf(err), Source: Name, Service: service, Address: c.o.Cluster, API: api, Detail: err.Error()}
+		c.rec.Add(g)
+		c.failed = true
+		ev.Detail = string(g.Kind) + ": " + g.Detail
 	}
-	return true, nil
+	c.o.Progress.Emit(ev)
+	return err == nil, nil
 }
 
 func kindOf(err error) coverage.Kind {

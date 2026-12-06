@@ -76,8 +76,11 @@ it is enforced; "Phase N" means the control lands in that phase.
 
 `darb serve` listens on 127.0.0.1 only, behind a one-time launch token, a
 session cookie with a per-tab header secret, Host and Origin checks, JSON-only
-POSTs and a strict Content-Security-Policy. Its threats and controls are in
-[SERVE.md](SERVE.md).
+POSTs and a strict Content-Security-Policy. Its live scans take only names
+the server listed from the AWS config file and the kubeconfig, resolve
+credentials in the server, run `darb scan`'s read-only pipeline one at a
+time, and withhold any event text that holds a secret. Its threats and
+controls are in [SERVE.md](SERVE.md).
 
 ## 4. Residual risks (accepted)
 

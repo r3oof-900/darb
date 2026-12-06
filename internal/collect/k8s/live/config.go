@@ -5,7 +5,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,6 +31,17 @@ func execPluginError(kubeContext, plugin string) error {
 		"For an EKS cluster use --k8s-eks NAME (an in-memory token from your AWS profile); "+
 		"for another cluster use a kubeconfig whose user has a static token or a client certificate",
 		ErrExecPlugin, kubeContext, plugin)
+}
+
+// ContextNames lists the contexts of the kubeconfig of the default loading
+// rules ($KUBECONFIG, then ~/.kube/config), sorted: only their names,
+// nothing of their users or clusters. No kubeconfig: no names.
+func ContextNames() ([]string, error) {
+	cfg, err := clientcmd.NewDefaultClientConfigLoadingRules().Load()
+	if err != nil {
+		return nil, fmt.Errorf("%s: kubeconfig: %w", Name, err)
+	}
+	return slices.Sorted(maps.Keys(cfg.Contexts)), nil
 }
 
 // KubeconfigREST loads a context of a kubeconfig (path "" for the default

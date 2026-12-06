@@ -1,10 +1,12 @@
 # darb serve API — v1
 
 The API of `darb serve` (docs/SERVE.md), version 1. It serves the report of
-one scan, made once when the server starts (`darb serve --snapshot DIR`
-scans the bundle exactly as `darb scan --aws-snapshot DIR` does), from
-memory. No route takes a path from the browser or starts a scan (live scans
-come with v1 additions in a later PR, and are listed here when they do).
+one scan from memory: the snapshot scanned when the server starts
+(`darb serve --snapshot DIR` scans the bundle exactly as `darb scan
+--aws-snapshot DIR` does), then the last live scan that succeeded. A live
+scan is started from the page by **names** the server read from your
+configuration files (an AWS profile, regions, kubeconfig contexts): no route
+takes a path, a credential or free text from the browser.
 
 The JSON reuses the structures of `darb scan --format json`
 (`pkg/schema`, `schemas/report.v1.schema.json`): a finding here is a
@@ -16,8 +18,8 @@ finding there, field for field.
   session: the cookie `darb_session_<port>` **and** the header
   `X-Darb-Session` (docs/SERVE.md). Without them: `401`.
 - Errors are JSON: `{"error": "…"}`.
-- No scan loaded (the server started without `--snapshot`): the data routes
-  answer `404` with `{"error": "no scan loaded: start darb serve --snapshot DIR"}`.
+- No scan loaded (no `--snapshot`, and no live scan has succeeded yet): the
+  data routes answer `404` with `{"error": "no scan loaded: …"}`.
 
 ## Routes
 
@@ -30,11 +32,14 @@ server's `Origin` and `Content-Type: application/json`.
 ### `GET /api/v1/status`
 
 ```json
-{"version": "0.2.0", "commit": "…", "rule_catalog": "2.3.0", "scan": {…} }
+{"version": "0.2.0", "commit": "…", "rule_catalog": "2.3.0", "scan": {…},
+ "live_scans": true, "live_scan": {"id": "…", "state": "running"} }
 ```
 
-`scan` is the report's `summary` (findings, by severity, …), or `null`
-when no scan is loaded.
+`scan` is the loaded report's `summary` (findings, by severity, …), or
+`null` when no scan is loaded. `live_scan` is the last live scan
+(`running`, `done`, `failed` or `cancelled`), or `null`: a page that
+reloads finds a running scan again.
 
 ### `GET /api/v1/findings`
 
@@ -103,3 +108,89 @@ order of `/paths`). Never the whole graph.
 The fix of every path finding, in the order of `/paths`, in its finding's
 field names. Read only: previewing a patch and applying it come with a
 later PR.
+
+## Live scans
+
+A live scan is the scan of `darb scan --live-aws --aws-profile P
+--aws-region R… --live-k8s C… --format json`, through the same flags,
+defaults and pipeline, **read only**. The server resolves the credentials
+through the AWS SDK's standard chain and client-go: no credential reaches
+the browser. When it succeeds, its report is the one `/findings`, `/paths`,
+`/graph` and `/fixes` serve; nothing is written to disk.
+
+### `GET /api/v1/sources`
+
+```json
+{"aws_profiles": ["default", "audit"], "k8s_contexts": ["kind-a"], "regions": ["us-east-1"]}
+```
+
+Names only, read when asked:
+
+- `aws_profiles`: the `[default]` and `[profile NAME]` sections of the AWS
+  config file (`AWS_CONFIG_FILE`, else `~/.aws/config`), in the file's
+  order. **The credentials file is not read**, so a profile defined only
+  there is not listed.
+- `k8s_contexts`: the contexts of the kubeconfig (`$KUBECONFIG`, then
+  `~/.kube/config`), sorted; nothing of their users or clusters.
+- `regions`: the `region` values of the config file's profiles, and
+  `AWS_REGION` and `AWS_DEFAULT_REGION`, sorted.
+- A name with a space, a control character or `=` is left out (it could
+  not be passed to `--live-k8s CONTEXT[=CLUSTER]`).
+
+### `POST /api/v1/scans`
+
+```json
+{"aws_profile": "audit", "regions": ["us-east-1"], "k8s_contexts": ["kind-a"]}
+```
+
+- Every name must be one of `/sources` (read again for this request), at
+  most once, at most 64 of each; regions need a profile; something must be
+  scanned. Otherwise `400`, and an unknown field is `400` too. No path and
+  no free text are accepted.
+- An empty `regions` scans the profile's own region (as `darb scan` does);
+  an empty `aws_profile` scans the contexts only.
+- One scan at a time: while one runs, `409` with
+  `{"error": "…", "id": "<the running scan>"}`.
+- `202` with `{"id": "<32 hex>", "events": "/api/v1/scans/<id>/events"}`.
+
+### `POST /api/v1/scans/{id}/cancel`
+
+Cancels the running scan through its context (its AWS and Kubernetes calls
+stop). `202` with `{"state": "cancelling"}`; the stream then ends with an
+`error` event whose `cancelled` is `true`. `409` once the scan has ended,
+`404` for another id. Stopping the server cancels a running scan too.
+
+### `GET /api/v1/scans/{id}/events`
+
+A `text/event-stream` (server-sent events) of the scan, read with `fetch`
+(EventSource cannot send the session header). It replays the scan's events
+from its start, then follows them, and ends after `done` or `error`; it
+can be read again after the scan has ended (until the next scan starts).
+
+```
+event: phase
+data: {"phase":"collect"}
+```
+
+| Event | Data |
+|---|---|
+| `phase` | `{"phase"}`: `connect`, `collect`, `analyze`, `report`, in that order |
+| `service_started` | `{"source", "service", "region"}`: `aws-live` or `k8s-live`; `iam`, `s3`, `kms`, `eks`, `secretsmanager`, `ssm`, `kubernetes`; the region, or the context's cluster |
+| `progress` | `{"calls", "failed", "services", "services_done"}`: counts so far |
+| `log` | `{"level", "message"}`: `ok` (a service done), `warn` (a failed call: a coverage gap; a service done with failures; cancelled), `crit` (the scan failed) |
+| `path_found` | `{"id", "severity", "score", "title", "entry", "jewel"}`: each path finding, most severe first; `id` is the fingerprint `/paths` and `/graph?path=` use |
+| `done` | `{"id", "summary", "paths"}`: the report is loaded |
+| `error` | `{"id", "message", "cancelled"}`: the scan ended without a report; the one loaded before stays |
+
+- A comment (`: heartbeat`) is sent after 15 s without an event. Each
+  write has a 10 s deadline: a reader that does not take a message in that
+  time is dropped (reconnecting replays).
+- **A slow reader:** the scan never waits for the browser. `progress` is
+  one slot: a reader that falls behind gets the latest counts, not a
+  backlog. `phase`, `service_started`, `path_found`, `done` and `error` are
+  all kept and none is ever dropped. `log` lines are kept up to 1000; past
+  that they are counted, and one last line says how many were not kept.
+- **Secrets:** a log line or an error message (an AWS SDK error included)
+  goes through `internal/redact`; when it holds a secret, the event says
+  `this message was withheld: it held a secret (<formats>)` and nothing
+  else of the text, not even the name the secret was assigned to.

@@ -16,6 +16,7 @@ import (
 
 	"github.com/r3oof-900/darb/internal/collect/awsraw"
 	"github.com/r3oof-900/darb/internal/coverage"
+	"github.com/r3oof-900/darb/internal/progress"
 )
 
 // Name identifies this collector in coverage gaps.
@@ -42,6 +43,10 @@ type Options struct {
 	// between polls (nil: a timer); tests replace it.
 	ReportWait time.Duration
 	Sleep      func(ctx context.Context, d time.Duration) error
+	// Progress, when set, is told when each service starts and ends and
+	// when each call ends (darb serve shows it). It only reports: the
+	// snapshot is the same with and without it.
+	Progress progress.Func
 
 	abort context.Context // the caller's ctx: its end is an error
 }
@@ -128,20 +133,31 @@ func collectAccount(ctx context.Context, o *Options, t Target) (*account, error)
 	// A service that stops on a failed call (recorded, a gap) stops only
 	// itself: only the caller's ctx ends the collection (item 16; a denied
 	// IAM call used to cancel every other service through the errgroup).
-	g.Go(func() error { return onlyDone(a.iam(gctx, c)) })
-	g.Go(func() error { return onlyDone(a.s3(gctx, c)) })
+	g.Go(a.service("iam", "", func() error { return a.iam(gctx, c) }))
+	g.Go(a.service("s3", "", func() error { return a.s3(gctx, c) }))
 	for _, r := range o.Regions {
 		rc := o.Factory.Clients(t, r)
-		g.Go(func() error { return onlyDone(a.kms(gctx, rc, r)) })
-		g.Go(func() error { return onlyDone(a.eks(gctx, rc, r)) })
-		g.Go(func() error { return onlyDone(a.secrets(gctx, rc, r)) })
-		g.Go(func() error { return onlyDone(a.ssm(gctx, rc, r)) })
+		g.Go(a.service("kms", r, func() error { return a.kms(gctx, rc, r) }))
+		g.Go(a.service("eks", r, func() error { return a.eks(gctx, rc, r) }))
+		g.Go(a.service("secretsmanager", r, func() error { return a.secrets(gctx, rc, r) }))
+		g.Go(a.service("ssm", r, func() error { return a.ssm(gctx, rc, r) }))
 	}
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 	a.sort()
 	return a, nil
+}
+
+// service runs one service of an account, telling o.Progress when it
+// starts and ends; a recorded failure stops only that service.
+func (a *account) service(name, region string, run func() error) func() error {
+	return func() error {
+		a.o.Progress.Emit(&progress.Event{Kind: progress.ServiceStarted, Source: Name, Service: name, Region: region})
+		err := run()
+		a.o.Progress.Emit(&progress.Event{Kind: progress.ServiceDone, Source: Name, Service: name, Region: region, OK: err == nil})
+		return onlyDone(err)
+	}
 }
 
 func roleTarget(t Target) string { return t.RoleARN }
@@ -179,6 +195,11 @@ func (a *account) call(ctx context.Context, service, region, api, target string,
 	a.mu.Lock()
 	a.acct.Calls = append(a.acct.Calls, awsraw.Call{Service: service, Region: region, API: api, Target: target, Status: status, Error: detail})
 	a.mu.Unlock()
+	ev := &progress.Event{Kind: progress.Call, Source: Name, Service: service, Region: region, API: api, OK: status == awsraw.StatusOK}
+	if !ev.OK {
+		ev.Detail = status + ": " + detail
+	}
+	a.o.Progress.Emit(ev)
 	if status != awsraw.StatusOK {
 		return errFailed
 	}
