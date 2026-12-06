@@ -4,8 +4,9 @@
 // with the DOM: nothing from the server is parsed as HTML.
 
 import { APIError, exchange, get, hasSession } from "./js/api.js";
-import { $, el, icon, ltr, placeIcons, shown } from "./js/dom.js";
+import { $, el, free, icon, ltr, placeIcons, shown } from "./js/dom.js";
 import { apply, num, onChange, setLang, setTheme, t } from "./js/i18n.js";
+import * as findings from "./js/findings.js";
 import * as overview from "./js/overview.js";
 import { draw, empty, fit } from "./js/pathmap.js";
 import { open as openPicker } from "./js/picker.js";
@@ -30,16 +31,32 @@ function notice(text, isError = true) {
   shown(n, Boolean(text));
 }
 
+// fail shows an error: the page's own words, then the server's or the
+// browser's message as a left-to-right block of its own (never mixed into
+// an Arabic sentence). A lapsed session asks for the launch link again.
+function fail(e) {
+  if (e instanceof APIError && e.status === 401) {
+    notice(t("openLink"));
+    return;
+  }
+  const n = $("notice");
+  n.classList.add("error");
+  n.replaceChildren(el("span", { cls: "notice-title", text: t("errorTitle") }), free(e.message || String(e)));
+  shown(n, true);
+}
+
 // load reads the loaded report: its summary, its paths (up to 200, enough
 // for the cards and the search) and their fixes, then draws.
 async function load() {
   state.status = await get("/api/v1/status");
+  findings.reset();
   $("version").textContent = "darb " + state.status.version;
   scan.setAvailable(state.status.live_scans);
   if (!state.status.scan) {
     state.data = null;
     state.graph = null;
     draw0();
+    await drawView();
     return;
   }
   const [paths, fixes] = await Promise.all([get("/api/v1/paths?limit=200"), get("/api/v1/fixes")]);
@@ -56,6 +73,64 @@ async function load() {
   await loadGraph();
   drawAll();
   state.firstLoad = false;
+  await drawView();
+}
+
+// route: the view the address asks for: the overview (#/, or none), the
+// findings (#/findings; ?gaps opens the coverage gaps) or one finding
+// (#/findings/<fingerprint>).
+function route() {
+  const h = location.hash;
+  const m = /^#\/findings\/([^?]+)$/.exec(h);
+  if (m) {
+    return { view: "finding", fp: decodeURIComponent(m[1]) };
+  }
+  if (/^#\/findings(\?|$)/.test(h)) {
+    return { view: "findings", gaps: h.endsWith("?gaps") };
+  }
+  return { view: "overview" };
+}
+
+// drawView shows the view the address asks for (the side's tab, the
+// title; the search box is the overview's) and draws it.
+async function drawView() {
+  const r = route();
+  const over = r.view === "overview";
+  shown($("view-overview"), over);
+  shown($("view-findings"), !over);
+  shown($("search-box"), over);
+  for (const [id, on] of [
+    ["nav-overview", over],
+    ["nav-findings", !over],
+  ]) {
+    if (on) {
+      $(id).setAttribute("aria-current", "page");
+    } else {
+      $(id).removeAttribute("aria-current");
+    }
+  }
+  const title = $("view-title");
+  title.dataset.t = over ? "overview" : "findings";
+  title.textContent = t(title.dataset.t);
+  if (over) {
+    if (state.data) {
+      drawMap();
+    }
+    return;
+  }
+  if (!state.status || !state.status.scan) {
+    $("view-findings").replaceChildren(el("p", { cls: "panel notice", text: t("noReport") }));
+    return;
+  }
+  try {
+    if (r.view === "finding") {
+      await findings.detail(r.fp);
+    } else {
+      await findings.list(state.status.loaded_at, r.gaps);
+    }
+  } catch (e) {
+    fail(e);
+  }
 }
 
 // loadGraph: the most severe paths (read once per report), with the
@@ -95,6 +170,7 @@ function merge(a, b) {
     const have = edges.get(k);
     if (have) {
       have.paths = [...new Set([...have.paths, ...e.paths])];
+      have.part = Boolean(have.part && e.part); // a hop of either is no part
     } else {
       edges.set(k, e);
     }
@@ -161,7 +237,7 @@ async function select(fp) {
     await loadGraph(false);
     drawMap();
   } catch (e) {
-    notice(e.message);
+    fail(e);
   }
 }
 
@@ -269,11 +345,15 @@ function wire() {
   });
   $("show-top").addEventListener("click", () => select(""));
   window.addEventListener("resize", () => fit($("map")));
+  window.addEventListener("hashchange", () => {
+    window.scrollTo(0, 0);
+    drawView();
+  });
   $("new-scan").addEventListener("click", async () => {
     try {
       await openPicker((id) => scan.follow(id));
     } catch (e) {
-      notice(e.message);
+      fail(e);
     }
   });
   onChange(() => {
@@ -287,10 +367,13 @@ function wire() {
     } else if (state.status) {
       draw0();
     }
+    if (route().view !== "overview") {
+      drawView();
+    }
   });
   scan.init({
     changed: status,
-    done: () => load().catch((e) => notice(e.message)),
+    done: () => load().catch(fail),
   });
 }
 
@@ -304,7 +387,7 @@ async function main() {
     try {
       await exchange(m[1]);
     } catch (e) {
-      notice(e.message);
+      fail(e);
       return;
     }
   }
@@ -320,7 +403,7 @@ async function main() {
       scan.follow(ls.id);
     }
   } catch (e) {
-    notice(e instanceof APIError && e.status === 401 ? t("openLink") : e.message);
+    fail(e);
   }
 }
 

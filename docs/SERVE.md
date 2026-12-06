@@ -3,8 +3,8 @@
 `darb serve` runs a web server on your machine and opens it in your
 browser. The interface calls the same engine the command line runs; it has
 no analysis of its own. This page is its security design (PR 8.1, the
-server; PR 8.3, live scans; PR 8.4, the overview screen; the other screens
-come in later PRs).
+server; PR 8.3, live scans; PR 8.4, the overview screen; PR 8.5, the
+findings; the other screens come in later PRs).
 
 ```sh
 darb serve                       # a free port; opens the browser
@@ -119,15 +119,29 @@ The overview (PR 8.4) shows the loaded report and the live scan:
   intended access is dashed;
 - the most dangerous paths, and the fix of the one chosen (`/fixes`).
 
+The findings (PR 8.5, `#/findings`) list every finding of the report
+(`/findings`): a filter by severity, the coverage (`/coverage`; its gaps
+open into a list, also from the overview's gaps card), a search and a
+sort; each row shows the path's names and its fix in a few words. A
+finding's page (`#/findings/<fingerprint>`) shows its path node by node
+(lanes from `/graph`, the cut marked), the cheapest fix step by step
+(decisions first; a fix that only decides unknowns costs "Decision", not
+0), the alternative, what would decide an unconfirmed path, the evidence,
+the location and the explanation. Previewing and applying a fix come in a
+later PR; AWS commands are only ever shown.
+
 Arabic and English (`dir="rtl"` for Arabic), dark and light: the choice is
 kept in the browser's `localStorage`. With `prefers-reduced-motion`, nothing
 moves. The fonts (Cairo; JetBrains Mono for technical names and numbers)
 are served by darb (`/fonts/…`, their licences beside them). A path, an
 ARN or a resource name is shown left to right in an isolated element, in
-Arabic too.
+Arabic too. Free text from the engine or AWS (a fix's policy or
+suggestion, an SDK error, a gap's detail, an error message) is never
+inside a translated sentence: it is a left-to-right block of its own,
+under the page's own words.
 
 ## API
 
 docs/API.md: the session, the status, the read API of PR 8.2 (findings,
-paths, graph, fixes), and the live scans of PR 8.3 (sources, scans,
+paths, graph, fixes; coverage with PR 8.5), and the live scans of PR 8.3 (sources, scans,
 cancel, the event stream).

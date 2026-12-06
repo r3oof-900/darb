@@ -73,11 +73,16 @@ export function draw(map, g, selected, order, pick) {
     const { d, x2, y2 } = curve(a, b);
     const on = onPath(e);
     const intended = Boolean(e.intended);
-    if (on && !intended) {
+    // A part (the read, decrypt or key a derived read stands for) is drawn
+    // thinner, without the glow and flow: it belongs to the path, but it is
+    // not another route.
+    const main = on && !intended && !e.part;
+    if (main) {
       edges.append(svg("path", { cls: "edge-glow", attrs: { d } }));
     }
-    edges.append(svg("path", { cls: "edge" + (intended ? " intended" : "") + (on ? " on" : ""), attrs: { d } }));
-    if (on && !intended) {
+    const cls = "edge" + (intended ? " intended" : "") + (e.part ? " part" : "") + (on ? " on" : "");
+    edges.append(svg("path", { cls, attrs: { d } }));
+    if (main) {
       edges.append(svg("path", { cls: "edge-flow", attrs: { d } }));
       edges.append(svg("circle", { cls: "edge-end", attrs: { cx: x2, cy: y2, r: 4 } }));
     }

@@ -49,7 +49,7 @@ var (
 
 // The page loads nothing from another server: no URL in its code but the
 // SVG namespace, every CSS url() and every src or href of index.html on
-// this server, and no @import. The binary works offline, and the CSP
+// this server (or a view of this page: #/findings), and no @import. The binary works offline, and the CSP
 // (default-src 'self') would block anything else.
 func TestAssetsAreSelfContained(t *testing.T) {
 	for name, s := range textAssets(t) {
@@ -68,6 +68,9 @@ func TestAssetsAreSelfContained(t *testing.T) {
 		}
 		if name == "index.html" {
 			for _, m := range htmlRef.FindAllStringSubmatch(s, -1) {
+				if strings.HasPrefix(m[1], "#") {
+					continue // a view of this page
+				}
 				if !strings.HasPrefix(m[1], "/") || strings.HasPrefix(m[1], "//") {
 					t.Errorf("index.html refers to %q", m[1])
 				}

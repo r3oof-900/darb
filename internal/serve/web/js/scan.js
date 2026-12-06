@@ -4,7 +4,7 @@
 // shown on resume); "Cancel" cancels the scan.
 
 import { APIError, post, stream } from "./api.js";
-import { $, chain, el, icon, ltr, setVars, shown } from "./dom.js";
+import { $, chain, el, free, icon, ltr, setVars, shown } from "./dom.js";
 import { num, t, tx } from "./i18n.js";
 import { pathName } from "./overview.js";
 
@@ -356,14 +356,18 @@ function drawLog() {
 }
 
 // say: a log line's text, as parts. The names in it (a service and its
-// region, an API, a path, an SDK error) stay left to right in Arabic too. A
-// code this page does not know is shown with its detail as it came.
+// region, an API, a path) stay left to right in Arabic too; the free text
+// (an SDK error, the engine's words) is never inside the sentence: it is a
+// left-to-right block of its own after it. A code this page does not know
+// is shown as it came.
 function say(l) {
+  const detail = l.vars.detail ? free(l.vars.detail) : null;
   if (t(l.key) === l.key) {
-    return [l.key.replace(/^log_/, ""), l.vars.detail].filter(Boolean).join(": ");
+    return [ltr(l.key.replace(/^log_/, "")), detail];
   }
   const v = { ...l.vars };
-  for (const k of ["where", "api", "detail"]) {
+  delete v.detail;
+  for (const k of ["where", "api"]) {
     if (v[k]) {
       v[k] = ltr(v[k]);
     }
@@ -371,7 +375,7 @@ function say(l) {
   if (v.path) {
     v.path = chain(v.path);
   }
-  return tx(l.key, v);
+  return [...tx(l.key, v), detail];
 }
 
 function drawBlips() {

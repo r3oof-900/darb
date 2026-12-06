@@ -48,6 +48,12 @@ these.
   - When standard input is an interactive terminal, Enter prints a new
     link (for a new tab or browser); the unused link before it stops
     working.
+  - **The findings screen**: every finding with a severity filter, the
+    coverage and its gaps, search and sort, and a page per finding (its
+    path, the cheapest fix step by step, the alternative, the evidence).
+    New `GET /api/v1/coverage`; `GET /api/v1/status` gives `loaded_at`. In
+    `/graph`, `part` is set only on an edge that is no drawn path's own
+    hop.
 
 ## v0.1.0 (2026-12-05)
 

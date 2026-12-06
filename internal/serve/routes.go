@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/r3oof-900/darb/internal/rules/catalog"
 	"github.com/r3oof-900/darb/internal/version"
@@ -80,6 +81,7 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("GET /api/v1/paths", s.authed(s.paths))
 	mux.HandleFunc("GET /api/v1/graph", s.authed(s.graph))
 	mux.HandleFunc("GET /api/v1/fixes", s.authed(s.fixes))
+	mux.HandleFunc("GET /api/v1/coverage", s.authed(s.coverage))
 	mux.HandleFunc("GET /api/v1/sources", s.authed(s.sources))
 	mux.HandleFunc("POST /api/v1/scans", s.authed(s.startScan))
 	mux.HandleFunc("POST /api/v1/scans/{id}/cancel", s.authed(s.cancelScan))
@@ -98,9 +100,12 @@ type statusBody struct {
 	Scan        *schema.Summary `json:"scan"`
 	// CoverageGaps: the loaded report's coverage gaps (coverage.gaps: what
 	// the scan could not read), or null when no scan is loaded.
-	CoverageGaps *int          `json:"coverage_gaps"`
-	LiveScans    bool          `json:"live_scans"`
-	LiveScan     *liveScanBody `json:"live_scan"`
+	CoverageGaps *int `json:"coverage_gaps"`
+	// LoadedAt: when this server loaded the report (RFC 3339, UTC): the
+	// snapshot at start, a live scan when it finished; null without one.
+	LoadedAt  *string       `json:"loaded_at"`
+	LiveScans bool          `json:"live_scans"`
+	LiveScan  *liveScanBody `json:"live_scan"`
 }
 
 type liveScanBody struct {
@@ -111,10 +116,12 @@ type liveScanBody struct {
 func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 	v := version.Get()
 	body := statusBody{Version: v.Version, Commit: v.Commit, RuleCatalog: catalog.Version, LiveScans: s.scanner != nil}
-	if rep := s.rep.Load(); rep != nil {
-		body.Scan = &rep.Summary
-		gaps := len(rep.Coverage.Gaps)
+	if l := s.cur.Load(); l != nil {
+		body.Scan = &l.rep.Summary
+		gaps := len(l.rep.Coverage.Gaps)
 		body.CoverageGaps = &gaps
+		at := l.at.Format(time.RFC3339)
+		body.LoadedAt = &at
 	}
 	s.scans.mu.Lock()
 	if cur := s.scans.current; cur != nil {
