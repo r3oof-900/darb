@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -94,7 +95,7 @@ func reportFixture(t *testing.T, rep *schema.Report) (f *fixture, get func(path 
 
 func TestReadAPINeedsASession(t *testing.T) {
 	f, _ := reportFixture(t, testReport())
-	for _, p := range []string{"/api/v1/findings", "/api/v1/paths", "/api/v1/graph?top=1", "/api/v1/fixes", "/api/v1/status"} {
+	for _, p := range []string{"/api/v1/findings", "/api/v1/paths", "/api/v1/graph?top=1", "/api/v1/fixes", "/api/v1/coverage", "/api/v1/status"} {
 		if w := f.do(http.MethodGet, p, "", nil); w.Code != http.StatusUnauthorized {
 			t.Errorf("%s without a session: %d, want 401", p, w.Code)
 		}
@@ -103,14 +104,17 @@ func TestReadAPINeedsASession(t *testing.T) {
 
 func TestNoScanLoaded(t *testing.T) {
 	_, get := reportFixture(t, nil)
-	for _, p := range []string{"/api/v1/findings", "/api/v1/paths", "/api/v1/graph?top=1", "/api/v1/fixes"} {
+	for _, p := range []string{"/api/v1/findings", "/api/v1/paths", "/api/v1/graph?top=1", "/api/v1/fixes", "/api/v1/coverage"} {
 		if code, body := get(p); code != http.StatusNotFound || !bytes.Contains(body, []byte("--snapshot")) {
 			t.Errorf("%s with no scan: %d %s", p, code, body)
 		}
 	}
 	code, body := get("/api/v1/status")
-	var st struct{ Scan *schema.Summary }
-	if code != http.StatusOK || json.Unmarshal(body, &st) != nil || st.Scan != nil {
+	var st struct {
+		Scan     *schema.Summary
+		LoadedAt *string `json:"loaded_at"`
+	}
+	if code != http.StatusOK || json.Unmarshal(body, &st) != nil || st.Scan != nil || st.LoadedAt != nil {
 		t.Errorf("status with no scan: %d %s", code, body)
 	}
 }
@@ -245,6 +249,82 @@ func TestGraphOfAPathAndOfTheTopN(t *testing.T) {
 		if code, _ := get(p); code != want {
 			t.Errorf("%s: %d, want %d", p, code, want)
 		}
+	}
+}
+
+// Choosing a path lights only its own edges: two paths share the bucket,
+// and each edge names the paths it is on, so the other path's edges (and
+// the shared node's other edges) never carry the chosen one. A derived
+// read's parts are its own edges, marked part (the page draws them
+// thinner) unless the edge is a hop of another drawn path.
+func TestChoosingAPathLightsOnlyItsEdges(t *testing.T) {
+	rep := testReport()
+	_, get := reportFixture(t, rep)
+	_, body := get("/api/v1/graph?top=2")
+	var g graphBody
+	if err := json.Unmarshal(body, &g); err != nil {
+		t.Fatal(err)
+	}
+	hopOf := map[[3]string]bool{} // a hop of any drawn path
+	for _, f := range rep.Findings[:2] {
+		for _, h := range f.Hops {
+			hopOf[[3]string{h.From, h.To, h.Kind}] = true
+		}
+	}
+	own := func(f *schema.Finding) (all, parts map[[3]string]bool) {
+		all, parts = map[[3]string]bool{}, map[[3]string]bool{}
+		for _, h := range f.Hops {
+			all[[3]string{h.From, h.To, h.Kind}] = true
+			for _, p := range h.Parts {
+				all[[3]string{p.From, p.To, p.Kind}] = true
+				parts[[3]string{p.From, p.To, p.Kind}] = true
+			}
+		}
+		return all, parts
+	}
+	shared := false
+	for _, f := range rep.Findings[:2] {
+		mine, parts := own(&f)
+		lit := map[[3]string]bool{}
+		for _, e := range g.Edges {
+			k := [3]string{e.From, e.To, e.Kind}
+			if slices.Contains(e.Paths, f.Fingerprint) {
+				lit[k] = true
+				if want := parts[k] && !hopOf[k]; e.Part != want {
+					t.Errorf("%s: %v part=%v, want %v", f.Fingerprint, k, e.Part, want)
+				}
+			}
+			if e.To == tBucket && !slices.Contains(e.Paths, f.Fingerprint) {
+				shared = true // an edge into the shared node that this path is not on
+			}
+		}
+		if !maps.Equal(lit, mine) {
+			t.Errorf("%s lights %v, want its own edges %v", f.Fingerprint, lit, mine)
+		}
+	}
+	if !shared {
+		t.Error("the two paths share no node: the test proves nothing")
+	}
+}
+
+// The coverage route serves the report's coverage as it is; status says
+// when this server loaded the report (its clock: the fixture's).
+func TestCoverageAndWhenTheReportWasLoaded(t *testing.T) {
+	rep := testReport()
+	rep.Coverage = schema.Coverage{Collected: 12, Gaps: []schema.Gap{{Kind: "access-denied", Source: "aws-live", API: "s3:GetBucketPolicy", Detail: "AccessDenied"}}}
+	_, get := reportFixture(t, rep)
+	code, body := get("/api/v1/coverage")
+	var c schema.Coverage
+	if code != http.StatusOK || json.Unmarshal(body, &c) != nil || c.Collected != 12 || len(c.Gaps) != 1 || c.Gaps[0].API != "s3:GetBucketPolicy" || c.Notes == nil {
+		t.Errorf("coverage: %d %s", code, body)
+	}
+	_, body = get("/api/v1/status")
+	var st struct {
+		CoverageGaps int    `json:"coverage_gaps"`
+		LoadedAt     string `json:"loaded_at"`
+	}
+	if json.Unmarshal(body, &st) != nil || st.CoverageGaps != 1 || st.LoadedAt != "2026-12-06T10:00:00Z" {
+		t.Errorf("status: %s", body)
 	}
 }
 

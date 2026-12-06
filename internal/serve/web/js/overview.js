@@ -2,7 +2,7 @@
 // /fixes), the most dangerous paths, and the fix of the selected path.
 
 import { $, chain, el, icon, setVars, shown, withIDs } from "./dom.js";
-import { num, reducedMotion, ruleTitle, t, tx } from "./i18n.js";
+import { num, reducedMotion, ruleTitle, t } from "./i18n.js";
 import { shortName } from "./pathmap.js";
 
 const SHOWN_PATHS = 6;
@@ -57,7 +57,7 @@ export function kpis(data, animate) {
       bars: costs.slice(0, 12),
     },
     {
-      // 0: blue, no gaps; more: amber, and (with PR 8.5) their details.
+      // 0: blue, no gaps; more: amber, and a link to their details.
       cls: gaps ? "amber" : "",
       icon: gaps ? "warn" : "shieldCheck",
       label: t("kpiGaps"),
@@ -65,11 +65,7 @@ export function kpis(data, animate) {
       note: gaps ? t("kpiGapsSome") : t("kpiGapsNone"),
       bars: null,
       action: gaps
-        ? el("button", {
-            cls: "link-button",
-            attrs: { type: "button", disabled: true, title: t("soon") },
-            text: t("details"),
-          })
+        ? el("a", { cls: "link-button", attrs: { href: "#/findings?gaps" }, text: t("details") })
         : null,
     },
   ];
@@ -167,6 +163,10 @@ export function paths(list, selected, query, pick) {
 }
 
 // fix draws the fix card of path p (its /fixes entry f) among all fixes.
+// The change's verb, in the page's language, is a line of its own; the
+// engine's words (its suggestion, or the policy or question the change
+// names) are a left-to-right block of their own: Arabic and the engine's
+// English never share a line.
 export function fix(p, f, all) {
   shown($("fix"), Boolean(p && f));
   if (!p || !f) {
@@ -176,41 +176,64 @@ export function fix(p, f, all) {
   $("fix-path").replaceChildren(chain(pathName(p.entry, p.jewel), "mono"));
   const rem = f.remediation;
   shown($("fix-verified"), Boolean(rem && (rem.fixes || []).some((x) => x.verified_in_memory)));
-  if (f.no_fix_within_constraints || !(f.fix || []).length) {
-    $("fix-text").textContent = t("noFix");
-    $("fix-cost").textContent = "—";
+  const steps = f.fix || [];
+  const cost = $("fix-cost");
+  if (f.no_fix_within_constraints || !steps.length) {
+    $("fix-verb").textContent = t("noFix");
+    shown($("fix-text"), false);
+    shown($("fix-more"), false);
+    cost.textContent = "—";
+    cost.removeAttribute("title");
     $("fix-closes").textContent = "—";
     return;
   }
-  // The engine's own words, as they are (in English), or the first change
-  // said in the page's language.
+  $("fix-verb").textContent = verb(steps[0].fix_kind);
   const suggestion = rem && (rem.fixes || []).map((x) => x.suggestion).find(Boolean);
-  const text = $("fix-text");
-  text.setAttribute("dir", suggestion ? "ltr" : "auto");
-  text.replaceChildren(...(suggestion ? withIDs(suggestion) : sentence(f.fix)));
-  $("fix-cost").textContent = num(f.cut_cost || 0);
+  shown($("fix-text"), true);
+  $("fix-text").replaceChildren(...withIDs(suggestion || engineWords(steps[0])));
+  shown($("fix-more"), steps.length > 1);
+  $("fix-more").textContent = t("fixMore", { n: num(steps.length - 1) });
+  costText(cost, f);
   const n = closes(f, all);
   $("fix-closes").textContent = n === 1 ? t("closesOne") : t("closesN", { n: num(n) });
 }
 
-// sentence says a fix in words, as parts: its first change, and how many
-// more. The policy or the question it names keeps its identifiers in <code>.
-function sentence(steps) {
-  const s = steps[0];
-  let parts;
-  if (s.fix_kind === "resolve") {
-    parts = tx("fixResolve", { resolve: el("span", { attrs: { dir: "ltr" } }, withIDs(s.resolve || s.policy)) });
-  } else if (s.fix_kind === "revoke") {
-    parts = tx("fixRevoke", { policy: el("span", { attrs: { dir: "ltr" } }, withIDs(s.policy)) });
-  } else {
-    parts = tx("fixNarrow", { policy: el("span", { attrs: { dir: "ltr" } }, withIDs(s.policy)) });
+// verb: a change's kind as a verb (Narrow, Revoke, Decide).
+export function verb(kind) {
+  const v = t("fixVerb_" + kind);
+  return v === "fixVerb_" + kind ? kind : v;
+}
+
+// engineWords: what a change names in the engine's words: the question a
+// resolve step decides, else the policy.
+export function engineWords(step) {
+  return step.fix_kind === "resolve" ? step.resolve || step.policy : step.policy;
+}
+
+// decision: a fix that changes no permission: it costs 0 and its every
+// step decides an unknown (resolve).
+export function decision(f) {
+  const steps = f.fix || [];
+  return !(f.cut_cost > 0) && steps.length > 0 && steps.every((s) => s.fix_kind === "resolve");
+}
+
+// costText writes a fix's cost into node: the number, or "Decision" (with
+// a hint saying why) when the fix changes no permission.
+export function costText(node, f) {
+  if (decision(f)) {
+    node.textContent = t("decision");
+    node.setAttribute("title", t("decisionHint"));
+    node.classList.add("decision");
+    return;
   }
-  return steps.length > 1 ? [...parts, t("fixMore", { n: num(steps.length - 1) })] : parts;
+  node.textContent = num(f.cut_cost || 0);
+  node.removeAttribute("title");
+  node.classList.remove("decision");
 }
 
 // closes: the paths whose whole fix is in this one (applying this fix
 // closes them too), this path included.
-function closes(f, all) {
+export function closes(f, all) {
   const mine = new Set((f.fix || []).map(stepKey));
   return all.filter((o) => (o.fix || []).length && o.fix.every((s) => mine.has(stepKey(s)))).length;
 }

@@ -1,0 +1,595 @@
+// The Findings screen (#/findings) and a finding's page (#/findings/<fp>):
+// every finding of the loaded report, the coverage behind them, and for one
+// finding its path, its cheapest fix step by step, the alternative and the
+// evidence. Names stay left to right; the engine's own words (a policy, a
+// suggestion, a gap's detail) are left-to-right blocks of their own, never
+// inside an Arabic sentence.
+
+import { get } from "./api.js";
+import { $, el, free, icon, ltr, shown } from "./dom.js";
+import { currentLang, num, ruleTitle, t, tx } from "./i18n.js";
+import { costText, decision, engineWords, verb } from "./overview.js";
+import { shortName } from "./pathmap.js";
+
+const PAGE = 25;
+const SEVERITIES = ["critical", "high", "medium", "low", "info"];
+
+// data: the loaded report's findings and coverage, read once per report.
+let data = null;
+const view = { sev: "all", query: "", sort: "severe", limit: PAGE, gaps: false };
+
+// reset forgets the report read (a new one was loaded) and the view's
+// choices that may not hold for it.
+export function reset() {
+  data = null;
+  view.limit = PAGE;
+}
+
+async function ensure() {
+  if (!data) {
+    const [f, c] = await Promise.all([get("/api/v1/findings"), get("/api/v1/coverage")]);
+    data = { summary: f.summary, findings: f.findings, coverage: c };
+  }
+  return data;
+}
+
+// list draws the Findings screen; loadedAt: when the server loaded the
+// report (RFC 3339); gaps: open the coverage gaps (the overview's link).
+export async function list(loadedAt, gaps) {
+  const d = await ensure();
+  if (gaps) {
+    view.gaps = true;
+  }
+  const root = $("view-findings");
+  root.replaceChildren(
+    head(d, loadedAt),
+    el("section", { cls: "panel sev-panel" }, chips(d), distribution(d), coverage(d)),
+    toolbar(),
+    el("div", { cls: "panel findings-list", attrs: { id: "findings-rows" } }),
+    el("div", { cls: "findings-foot", attrs: { id: "findings-foot" } }),
+  );
+  rows(d);
+  if (gaps) {
+    const g = $("gap-list");
+    if (g) {
+      g.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
+function head(d, loadedAt) {
+  const s = d.summary;
+  const paths = d.findings.filter((f) => f.kind === "path").length;
+  const sub = [
+    t("findingsSub", { n: num(s.findings), p: num(paths), s: num(s.findings - paths) }),
+    s.unconfirmed ? t("subSome", { n: num(s.unconfirmed) }) : t("subAll"),
+  ].join(" · ");
+  return el(
+    "div",
+    { cls: "view-head" },
+    el(
+      "div",
+      { cls: "view-head-text" },
+      loadedAt ? el("span", { cls: "kicker", text: t("lastScan", { when: when(loadedAt) }) }) : null,
+      el("p", { cls: "view-sub", text: sub }),
+    ),
+    el(
+      "div",
+      { cls: "view-actions" },
+      el("button", { cls: "ghost", attrs: { type: "button", disabled: true, title: t("soon") }, text: t("compare") }),
+      el("button", { cls: "ghost", attrs: { type: "button", disabled: true, title: t("soon") }, text: t("exportReport") }),
+    ),
+  );
+}
+
+// when: a time in the page's language, in this machine's time zone.
+function when(at) {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) {
+    return at;
+  }
+  return d.toLocaleString(currentLang() === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function counts(d) {
+  const c = Object.fromEntries(SEVERITIES.map((s) => [s, 0]));
+  for (const f of d.findings) {
+    c[f.severity] = (c[f.severity] || 0) + 1;
+  }
+  return c;
+}
+
+function chips(d) {
+  const c = counts(d);
+  const ids = ["all", ...SEVERITIES.filter((s) => s !== "info" || c.info)];
+  return el(
+    "div",
+    { cls: "chips", attrs: { role: "group" } },
+    ...ids.map((id) =>
+      el(
+        "button",
+        {
+          cls: "chip " + id,
+          attrs: { type: "button", "aria-pressed": String(view.sev === id) },
+          on: {
+            click: () => {
+              view.sev = id;
+              view.limit = PAGE;
+              for (const b of document.querySelectorAll(".chips .chip")) {
+                b.setAttribute("aria-pressed", String(b.classList.contains(view.sev)));
+              }
+              rows(d);
+            },
+          },
+        },
+        el("span", { cls: "chip-dot" }),
+        id === "all" ? t("chipAll") : t("chips")[id],
+        el("span", { cls: "chip-count", text: num(id === "all" ? d.findings.length : c[id]) }),
+      ),
+    ),
+  );
+}
+
+// distribution: one bar, a segment per severity as wide as its share.
+function distribution(d) {
+  const c = counts(d);
+  const total = Math.max(1, d.findings.length);
+  return el(
+    "div",
+    { cls: "dist", attrs: { "aria-hidden": "true" } },
+    ...SEVERITIES.filter((s) => c[s]).map((s) => el("span", { cls: s, vars: { "--w": ((100 * c[s]) / total).toFixed(2) + "%" } })),
+  );
+}
+
+// coverage: complete, or the gaps (what the scan could not read), which
+// open into a list; each gap's detail is the engine's own words.
+function coverage(d) {
+  const gaps = d.coverage.gaps || [];
+  const truncated = d.findings.some((f) => f.paths_truncated);
+  const notes = [gaps.length ? t("coverageGapsNote") : t("coverageOkNote")];
+  if (truncated) {
+    notes.push(t("truncatedNote"));
+  }
+  const box = el(
+    "div",
+    { cls: "coverage" + (gaps.length ? " gaps" : "") },
+    el(
+      "div",
+      { cls: "coverage-head" },
+      el(
+        "span",
+        { cls: "coverage-title" },
+        icon(gaps.length ? "warn" : "shieldCheck", 15),
+        gaps.length === 0 ? t("coverageOk") : gaps.length === 1 ? t("coverageGap") : t("coverageGaps", { n: num(gaps.length) }),
+      ),
+      el("span", { cls: "coverage-note", text: notes.join(" ") }),
+    ),
+  );
+  if (!gaps.length) {
+    return box;
+  }
+  const listBox = el("ul", { cls: "gap-list", attrs: { id: "gap-list" } }, ...gaps.map(gap));
+  shown(listBox, view.gaps);
+  const toggle = el("button", {
+    cls: "link-button",
+    attrs: { type: "button", "aria-expanded": String(view.gaps), "aria-controls": "gap-list" },
+    text: view.gaps ? t("hideGaps") : t("showGaps"),
+    on: {
+      click: () => {
+        view.gaps = !view.gaps;
+        shown(listBox, view.gaps);
+        toggle.setAttribute("aria-expanded", String(view.gaps));
+        toggle.textContent = view.gaps ? t("hideGaps") : t("showGaps");
+      },
+    },
+  });
+  box.querySelector(".coverage-head").append(toggle);
+  box.append(listBox);
+  return box;
+}
+
+function gap(g) {
+  const where = g.file ? g.file + (g.line ? ":" + g.line : "") : [g.account, g.api].filter(Boolean).join(" · ");
+  return el(
+    "li",
+    { cls: "gap" },
+    el(
+      "span",
+      { cls: "gap-head" },
+      ltr(g.kind, "gap-kind mono"),
+      ltr([g.source, where, g.address].filter(Boolean).join(" · "), "gap-where mono trunc"),
+    ),
+    g.detail ? free(g.detail, "gap-detail") : null,
+  );
+}
+
+function toolbar() {
+  const input = el("input", {
+    attrs: { type: "search", placeholder: t("searchFindings"), autocomplete: "off", value: view.query },
+    on: {
+      input: (e) => {
+        view.query = e.target.value;
+        view.limit = PAGE;
+        rows(data);
+      },
+    },
+  });
+  const sort = el(
+    "select",
+    {
+      attrs: { "aria-label": t("sortLabel") },
+      on: {
+        change: (e) => {
+          view.sort = e.target.value;
+          rows(data);
+        },
+      },
+    },
+    el("option", { attrs: { value: "severe", selected: view.sort === "severe" }, text: t("sortSevere") }),
+    el("option", { attrs: { value: "rule", selected: view.sort === "rule" }, text: t("sortRule") }),
+  );
+  return el(
+    "div",
+    { cls: "toolbar" },
+    el("label", { cls: "search wide" }, icon("search", 16), el("span", { cls: "sr-only", text: t("searchFindings") }), input),
+    el("label", { cls: "sort" }, el("span", { cls: "sort-label", text: t("sortLabel") }), sort),
+  );
+}
+
+// matches: a finding the search finds (its title in either language, a
+// name on it, its rule or fingerprint).
+function matches(f, q) {
+  if (!q) {
+    return true;
+  }
+  const names = [f.title, ruleTitle(f.rule, f.title), f.rule, f.fingerprint, f.entry, f.jewel, f.resource];
+  for (const h of f.hops || []) {
+    names.push(h.from, h.to);
+  }
+  return names.some((v) => String(v || "").toLowerCase().includes(q));
+}
+
+const rank = (s) => {
+  const i = SEVERITIES.indexOf(s);
+  return i < 0 ? SEVERITIES.length : i;
+};
+
+function sorted(d) {
+  const q = view.query.trim().toLowerCase();
+  const out = d.findings.filter((f) => (view.sev === "all" || f.severity === view.sev) && matches(f, q));
+  if (view.sort === "rule") {
+    return out.sort((a, b) => a.rule.localeCompare(b.rule) || b.score - a.score);
+  }
+  return out.sort((a, b) => rank(a.severity) - rank(b.severity) || b.score - a.score);
+}
+
+function rows(d) {
+  const all = sorted(d);
+  const box = $("findings-rows");
+  box.replaceChildren(...(all.length ? all.slice(0, view.limit).map(row) : [el("p", { cls: "empty", text: t("noFindings") })]));
+  const foot = $("findings-foot");
+  const n = Math.min(view.limit, all.length);
+  const more =
+    n < all.length
+      ? el("button", {
+          cls: "link-button",
+          attrs: { type: "button" },
+          text: t("showMore"),
+          on: {
+            click: () => {
+              view.limit += PAGE;
+              rows(d);
+            },
+          },
+        })
+      : null;
+  foot.replaceChildren(...present(el("span", { text: t("showing", { n: num(n), m: num(d.findings.length) }) }), more));
+}
+
+// present: the nodes given, without the absent ones (replaceChildren and
+// append would write null as text).
+function present(...nodes) {
+  return nodes.filter((n) => n !== null && n !== undefined);
+}
+
+// names: a finding's names as pills: a path's entry and each node it
+// reaches, or a setting's resource.
+export function names(f) {
+  if (f.kind === "path" && (f.hops || []).length) {
+    return [f.hops[0].from, ...f.hops.map((h) => h.to)];
+  }
+  return [f.resource || f.jewel || f.entry].filter(Boolean);
+}
+
+function pills(f) {
+  const ns = names(f);
+  const kids = [];
+  ns.forEach((n, i) => {
+    if (i > 0) {
+      kids.push(el("span", { cls: "pill-arrow", attrs: { "aria-hidden": "true" }, text: "→" }));
+    }
+    const last = f.kind === "path" && i === ns.length - 1;
+    kids.push(el("span", { cls: "pill mono" + (last ? " jewel" : ""), attrs: { title: n }, text: shortName(n) }));
+  });
+  return el("span", { cls: "pills", attrs: { dir: "ltr" } }, ...kids);
+}
+
+// fixSummary: a finding's fix in a few words (its verb and cost, or how
+// many changes, or a decision).
+export function fixSummary(f) {
+  const steps = f.fix || [];
+  if (f.kind !== "path") {
+    return "—";
+  }
+  if (f.no_fix_within_constraints || !steps.length) {
+    return t("noFixShort");
+  }
+  if (decision(f)) {
+    return t("decision");
+  }
+  const head = steps.length === 1 ? verb(steps[0].fix_kind) : t("changesN", { n: num(steps.length) });
+  return head + " · " + num(f.cut_cost || 0);
+}
+
+function sevChip(f) {
+  return el("span", { cls: "sev " + f.severity, text: (t("sev")[f.severity] || f.severity) + " " + f.score });
+}
+
+function row(f) {
+  const href = "#/findings/" + encodeURIComponent(f.fingerprint);
+  return el(
+    "div",
+    { cls: "finding-row" },
+    sevChip(f),
+    el("span", { cls: "row-text" }, el("span", { cls: "row-title", text: ruleTitle(f.rule, f.title) }), pills(f)),
+    el(
+      "span",
+      { cls: "row-fix" },
+      el("span", { cls: "row-fix-label", text: t("fixLabel") }),
+      el("span", { cls: "row-fix-text" + (decision(f) ? " decision" : ""), text: fixSummary(f) }),
+    ),
+    el("a", { cls: "ghost open", attrs: { href } }, t("open"), el("span", { cls: "flip" }, icon("chev", 13))),
+  );
+}
+
+// ---------- One finding ----------
+
+// detail draws the page of finding fp.
+export async function detail(fp) {
+  const d = await ensure();
+  const root = $("view-findings");
+  const f = d.findings.find((x) => x.fingerprint === fp);
+  const back = el("a", { cls: "back", attrs: { href: "#/findings" } }, el("span", { cls: "back-chev" }, icon("chev", 14)), t("back"));
+  if (!f) {
+    root.replaceChildren(back, el("p", { cls: "panel notice", text: t("notFound") }));
+    return;
+  }
+  let lanes = new Map();
+  if (f.kind === "path") {
+    try {
+      const g = await get("/api/v1/graph?path=" + encodeURIComponent(fp));
+      lanes = new Map(g.nodes.map((n) => [n.id, n.lane]));
+    } catch {
+      // the strip is drawn without its lanes
+    }
+  }
+  const others = (f.also_fixes || []).length;
+  const sub = [];
+  if (f.kind === "path") {
+    sub.push(el("span", {}, ...tx("entryIs", { entry: ltr(shortName(f.entry), "mono") })));
+    if (others) {
+      sub.push(el("span", { text: others === 1 ? t("alsoClosesOne") : t("alsoClosesN", { n: num(others) }) }));
+    }
+  } else if (f.resource) {
+    sub.push(ltr(f.resource, "mono"));
+  }
+  const head = el(
+    "div",
+    { cls: "detail-head" },
+    el("div", { cls: "detail-tags" }, sevChip(f), el("span", { cls: "status-chip " + f.status, text: t("status_" + f.status) })),
+    el("h2", { cls: "detail-title", text: ruleTitle(f.rule, f.title) }),
+    el("p", { cls: "detail-sub" }, ...join(sub, " · ")),
+  );
+  const grid = el(
+    "div",
+    { cls: "detail-grid" },
+    f.kind === "path" ? fixPanel(f) : posturePanel(f),
+    el("aside", { cls: "detail-aside" }, f.kind === "path" ? alternative(f) : null, facts(f), explanation(f)),
+  );
+  root.replaceChildren(...present(back, head, f.kind === "path" ? strip(f, lanes) : null, grid));
+}
+
+function join(parts, sep) {
+  const out = [];
+  parts.forEach((p, i) => {
+    if (i) {
+      out.push(sep);
+    }
+    out.push(p);
+  });
+  return out;
+}
+
+// strip: the path, node by node, left to right in both languages: each
+// node's lane, name and kind; each edge's kind (marked where the fix cuts
+// it).
+function strip(f, lanes) {
+  const hops = f.hops || [];
+  const ids = hops.length ? [hops[0].from, ...hops.map((h) => h.to)] : [];
+  const kinds = hops.length ? [hops[0].from_kind, ...hops.map((h) => h.to_kind)] : [];
+  const kids = [];
+  ids.forEach((id, i) => {
+    if (i > 0) {
+      const h = hops[i - 1];
+      kids.push(
+        el(
+          "div",
+          { cls: "hop-edge" + (h.cut ? " cut " + h.cut : "") },
+          el("span", { cls: "hop-edge-kind mono", text: h.kind }),
+          el("span", { cls: "hop-edge-line" }),
+        ),
+      );
+    }
+    const lane = lanes.get(id) || (i === 0 ? "entry" : i === ids.length - 1 ? "jewel" : "");
+    kids.push(
+      el(
+        "div",
+        { cls: "hop-node" + (i === ids.length - 1 ? " jewel" : ""), attrs: { title: id } },
+        el("span", { cls: "hop-lane", text: lane ? t("kinds")[lane] : "" }),
+        el("span", { cls: "hop-name mono", text: shortName(id) }),
+        el("span", { cls: "hop-kind mono", text: kinds[i] || "" }),
+      ),
+    );
+  });
+  // The scrolling box is left to right too, so it opens at the entry.
+  return el("section", { cls: "panel hop-strip", attrs: { dir: "ltr" } }, el("div", { cls: "hop-row" }, ...kids));
+}
+
+// fixPanel: the cheapest fix, a step per change: the verb (a line of its
+// own), the engine's words for it, the edge it breaks, what it needs
+// along, and its side, kind and cost.
+function fixPanel(f) {
+  const steps = f.fix || [];
+  const rem = f.remediation;
+  const verified = Boolean(rem && (rem.fixes || []).some((x) => x.verified_in_memory));
+  const cost = el("span", { cls: "fix-cost-inline" });
+  costText(cost, f);
+  const panel = el(
+    "section",
+    { cls: "panel fix-panel" },
+    el(
+      "div",
+      { cls: "panel-head" },
+      el("h2", { cls: "section-title" }, t("cheapestFix"), " · ", steps.length ? cost : "—"),
+      verified ? el("span", { cls: "verified" }, icon("check", 14), t("verified")) : null,
+    ),
+  );
+  if (f.no_fix_within_constraints || !steps.length) {
+    panel.append(el("p", { cls: "fix-verb", text: t("noFix") }));
+    if (rem && rem.note) {
+      panel.append(free(rem.note, "engine-note"));
+    }
+    return panel;
+  }
+  // Resolve steps first: decide the unknowns, then the rest holds.
+  const ordered = [...steps].sort((a, b) => Number(b.fix_kind === "resolve") - Number(a.fix_kind === "resolve"));
+  panel.append(el("ol", { cls: "steps" }, ...ordered.map((s, i) => step(s, i + 1))));
+  if (ordered.some((s) => s.fix_kind === "resolve") && ordered.some((s) => s.fix_kind !== "resolve")) {
+    panel.append(el("p", { cls: "pending-note", text: t("pendingNote") }));
+  }
+  const words = rem ? (rem.fixes || []).map((x) => x.suggestion).filter(Boolean) : [];
+  if (rem && rem.note) {
+    words.push(rem.note);
+  }
+  if (words.length) {
+    panel.append(el("div", { cls: "engine-says" }, el("span", { cls: "engine-label", text: t("engineSays") }), ...words.map((w) => free(w, "engine-note"))));
+  }
+  panel.append(
+    el(
+      "div",
+      { cls: "fix-actions" },
+      el("button", { cls: "primary pressable", attrs: { type: "button", disabled: true, title: t("soon") } }, icon("eye", 15), t("apply")),
+      el("span", { cls: "safety" }, icon("lock", 14), t("safety")),
+    ),
+  );
+  return panel;
+}
+
+function step(s, n) {
+  const sides = t("sides");
+  const kinds = t("kindsFix");
+  const meta = [sides[s.side] || s.side, kinds[s.fix_kind] || s.fix_kind, s.fix_kind === "resolve" && !s.cost ? t("decision") : t("costIs", { cost: num(s.cost || 0) })];
+  const reqs = s.requires || [];
+  return el(
+    "li",
+    { cls: "step" },
+    el("span", { cls: "step-n", text: num(n) }),
+    el(
+      "div",
+      { cls: "step-body" },
+      el("span", { cls: "step-verb", text: verb(s.fix_kind) }),
+      free(engineWords(s), "step-words"),
+      el("span", { cls: "step-label", text: t("breaks") }),
+      free((s.edges && s.edges.length ? s.edges : [s.edge]).join("\n"), "step-edge mono"),
+      reqs.length ? el("span", { cls: "step-label", text: t("requires") }) : null,
+      ...reqs.map((r) => free(requirement(r), "step-edge mono")),
+      el("span", { cls: "step-meta", text: meta.join(" · ") }),
+    ),
+  );
+}
+
+// requirement: what a step needs along, in the engine's words (as the
+// report's text has it).
+function requirement(r) {
+  const acts = r.remove || [];
+  const list = acts.length < 2 ? acts.join("") : acts.slice(0, -1).join(", ") + " and " + acts[acts.length - 1];
+  return "remove " + list + " from " + r.from + " on " + r.on + (r.unknown ? " (unknown: resolve first)" : "");
+}
+
+function posturePanel(f) {
+  return el(
+    "section",
+    { cls: "panel fix-panel" },
+    el("div", { cls: "panel-head" }, el("h2", { cls: "section-title", text: t("fixSetting") })),
+    el("p", { cls: "fix-verb", text: t("postureFix") }),
+    f.location && f.location.address ? free(f.location.address, "engine-note mono") : null,
+  );
+}
+
+// alternative: the cheapest fix that shares no change with this one.
+function alternative(f) {
+  const alt = f.alternative_fix_detail || [];
+  const box = el("section", { cls: "panel aside-block" });
+  const title = el("h2", { cls: "section-title" }, t("alternative"));
+  if (alt.length) {
+    title.append(" · ", t("costIs", { cost: num(f.alternative_cost || 0) }));
+  }
+  box.append(title);
+  if (!alt.length) {
+    box.append(el("p", { cls: "aside-text", text: t("altNone") }));
+    return box;
+  }
+  for (const s of alt) {
+    box.append(el("span", { cls: "step-verb", text: verb(s.fix_kind) }), free(engineWords(s), "step-words"));
+  }
+  return box;
+}
+
+// facts: what would decide an unconfirmed path, the evidence, where it is.
+function facts(f) {
+  const blocks = [];
+  if ((f.undecided || []).length) {
+    blocks.push(block(t("undecided"), f.undecided));
+  }
+  if ((f.evidence || []).length) {
+    blocks.push(block(t("evidence"), f.evidence));
+  }
+  const loc = f.location;
+  if (loc && (loc.file || loc.arn || loc.address)) {
+    const lines = loc.file ? loc.file + (loc.start_line ? ":" + loc.start_line + (loc.end_line && loc.end_line !== loc.start_line ? "-" + loc.end_line : "") : "") : "";
+    blocks.push(block(t("location"), [[lines, loc.address].filter(Boolean).join(" · "), loc.arn, loc.api].filter(Boolean)));
+  }
+  return blocks.length ? el("section", { cls: "panel aside-block" }, ...blocks) : null;
+}
+
+function block(label, lines) {
+  return el("div", { cls: "fact-block" }, el("h3", { cls: "fact-title", text: label }), ...lines.map((l) => free(l, "fact-line")));
+}
+
+function explanation(f) {
+  const x = f.explanation;
+  if (!x) {
+    return null;
+  }
+  return el(
+    "section",
+    { cls: "panel aside-block" },
+    el(
+      "div",
+      { cls: "panel-head" },
+      el("h2", { cls: "section-title", text: t("explanation") }),
+      el("span", { cls: "tag-small", text: x.ai_generated ? t("aiGenerated") : t("templateText") }),
+    ),
+    ...[x.summary, x.attack, x.fix].filter(Boolean).map((s) => free(s, "aside-text")),
+  );
+}

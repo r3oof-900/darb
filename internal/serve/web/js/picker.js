@@ -3,7 +3,7 @@
 // names are sent; the server checks each against the same list.
 
 import { APIError, get, post } from "./api.js";
-import { el } from "./dom.js";
+import { el, free } from "./dom.js";
 import { t } from "./i18n.js";
 
 // open shows the dialog; started(id) runs with the scan's id once it has
@@ -86,7 +86,7 @@ export async function open(started) {
         started(e.body.id);
         return;
       }
-      error.textContent = e.message;
+      error.replaceChildren(free(e.message));
     }
   });
   dialog.showModal();

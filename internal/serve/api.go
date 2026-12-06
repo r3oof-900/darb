@@ -26,7 +26,7 @@ const (
 
 // report: the loaded report, or a 404 that says how to load one.
 func (s *Server) report(w http.ResponseWriter) *schema.Report {
-	rep := s.rep.Load()
+	rep := s.loadedReport()
 	if rep == nil {
 		fail(w, http.StatusNotFound, "no scan loaded: run a live scan, or start darb serve --snapshot DIR")
 	}
@@ -46,6 +46,18 @@ func (s *Server) findings(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, findingsBody{Summary: rep.Summary, Findings: nonNil(rep.Findings)})
+}
+
+// coverage is GET /api/v1/coverage: the loaded report's coverage, as the
+// JSON report has it (what was collected, the gaps, the notes).
+func (s *Server) coverage(w http.ResponseWriter, _ *http.Request) {
+	rep := s.report(w)
+	if rep == nil {
+		return
+	}
+	c := rep.Coverage
+	c.Gaps, c.Notes = nonNil(c.Gaps), nonNil(c.Notes)
+	writeJSON(w, http.StatusOK, c)
 }
 
 // pathFindings: the path findings, most severe first (the severity's rank,

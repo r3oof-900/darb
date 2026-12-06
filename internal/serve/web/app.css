@@ -706,6 +706,27 @@ code.id {
   background: var(--red-soft);
 }
 
+.notice-title {
+  display: block;
+  font-weight: 700;
+}
+
+/* Free text from the engine or AWS (an error, a suggestion, a detail):
+   a block of its own, left to right from the line's start, in Arabic too. */
+.free {
+  display: block;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.logline .free {
+  margin-top: 2px;
+  font: 500 11px var(--mono);
+  color: var(--muted);
+}
+
 /* The live scan */
 
 .live {
@@ -1399,6 +1420,17 @@ code.id {
   stroke-opacity: 1;
 }
 
+/* A part of a derived read (the read, decrypt or key behind it): thinner
+   than the path's own hops, so it never looks like another route. */
+.edge.part {
+  stroke-width: 1.1;
+  stroke-dasharray: 2 4;
+}
+
+.edge.part.on {
+  stroke-width: 2;
+}
+
 /* A path selected: the other paths fade (intended access stays). */
 .map.picked .edge:not(.on):not(.intended) {
   stroke-opacity: 0.3;
@@ -1687,11 +1719,33 @@ code.id {
   overflow-wrap: anywhere;
 }
 
+/* The change's verb, in the page's language: a small title of its own. */
+.fix-verb {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--icon-ink);
+}
+
+/* The engine's words under it: a left-to-right block of their own. */
 .fix-text {
-  font-size: 15px;
+  margin-top: -8px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.5;
-  text-align: start;
+}
+
+.fix-more {
+  margin-top: -8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* The Decision cost: a word, not a number. */
+.fact-value.decision {
+  font: 700 15px var(--font);
+  color: var(--amber);
+  cursor: help;
 }
 
 .facts {
@@ -1814,6 +1868,677 @@ dialog.picker::backdrop {
   gap: 10px;
 }
 
+/* ---------- Views ---------- */
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+a.nav,
+a.link-button,
+a.ghost,
+a.back {
+  text-decoration: none;
+}
+
+/* ---------- Findings ---------- */
+
+.view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.view-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kicker {
+  font: 700 11px var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--faint);
+}
+
+/* Arabic words are never set in the monospace font. */
+:root[dir="rtl"] .kicker,
+:root[dir="rtl"] .row-fix-label {
+  font-family: var(--font);
+  letter-spacing: 0;
+}
+
+.view-sub {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sev-panel {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--text);
+}
+
+.chip-count {
+  font: 700 12px var(--mono);
+  color: var(--faint);
+}
+
+.chip.critical .chip-dot,
+.dist .critical {
+  background: var(--red);
+}
+
+.chip.high .chip-dot,
+.dist .high {
+  background: var(--red-text);
+}
+
+.chip.medium .chip-dot,
+.dist .medium {
+  background: var(--amber);
+}
+
+.chip.low .chip-dot,
+.chip.info .chip-dot,
+.dist .low,
+.dist .info {
+  background: var(--faint);
+}
+
+.dist {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.dist span {
+  flex: 0 0 var(--w, 0%);
+  min-width: 4px;
+}
+
+.coverage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.coverage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.coverage-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--good);
+}
+
+.coverage.gaps .coverage-title {
+  color: var(--amber);
+}
+
+.coverage-note {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.gap-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+}
+
+.gap-head {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gap-kind {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.gap-where {
+  min-width: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.gap-detail {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.search.wide {
+  flex: 1;
+  margin-inline-start: 0;
+}
+
+.sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sort select {
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.findings-list {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.finding-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 190px auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.finding-row + .finding-row {
+  border-top: 1px solid var(--border);
+}
+
+.finding-row:hover {
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.finding-row .sev {
+  justify-self: start;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+:root[dir="rtl"] .pills {
+  justify-content: flex-end;
+}
+
+.pill {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--node);
+}
+
+.pill.jewel {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-text);
+}
+
+.pill-arrow {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.row-fix {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.row-fix-label {
+  font: 700 10px var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--faint);
+}
+
+.row-fix-text {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.row-fix-text.decision {
+  color: var(--amber);
+}
+
+.open {
+  height: 32px;
+}
+
+.findings-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+/* ---------- One finding ---------- */
+
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--icon-ink);
+}
+
+/* The chevron points back: left in English, right in Arabic. */
+.back-chev {
+  display: inline-flex;
+  transform: scaleX(-1);
+}
+
+:root[dir="rtl"] .back-chev {
+  transform: none;
+}
+
+.detail-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-tags {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.status-chip {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.status-chip.unconfirmed {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.detail-title {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.detail-sub {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.hop-strip {
+  padding: 18px;
+  overflow-x: auto;
+}
+
+.hop-row {
+  display: flex;
+  align-items: stretch;
+  min-width: min-content;
+}
+
+.hop-node {
+  flex: 0 0 auto;
+  width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--node);
+}
+
+.hop-node.jewel {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+
+.hop-lane {
+  font: 700 10px var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+:root[dir="rtl"] .hop-lane {
+  font-family: var(--font);
+  text-align: left;
+}
+
+.hop-node.jewel .hop-lane {
+  color: var(--red-text);
+}
+
+.hop-name {
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hop-kind {
+  font-size: 10.5px;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.hop-edge {
+  flex: 0 0 auto;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.hop-edge-kind {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hop-edge-line {
+  height: 2px;
+  background: var(--red);
+  position: relative;
+}
+
+.hop-edge-line::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -4px;
+  border-left: 7px solid var(--red);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+/* Where the fix cuts the path (or decides an unknown on it). */
+.hop-edge.cut .hop-edge-kind {
+  color: var(--good);
+  font-weight: 800;
+}
+
+.hop-edge.cut .hop-edge-line {
+  background: repeating-linear-gradient(90deg, var(--good) 0 6px, transparent 6px 10px);
+}
+
+.hop-edge.cut .hop-edge-line::after {
+  border-left-color: var(--good);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.detail-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.fix-panel,
+.aside-block {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.fix-cost-inline {
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.fix-cost-inline.decision {
+  font-family: var(--font);
+  color: var(--amber);
+  cursor: help;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.step-n {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font: 700 12px var(--mono);
+  background: var(--accent-soft);
+  color: var(--icon-ink);
+}
+
+.step-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.step-verb {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--icon-ink);
+}
+
+.step-words {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.step-label {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--faint);
+}
+
+.step-edge {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: pre-line;
+}
+
+.step-meta {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.pending-note {
+  font-size: 12.5px;
+  color: var(--amber);
+}
+
+.engine-says {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.engine-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--faint);
+}
+
+.engine-note {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.fix-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.aside-text {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.fact-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fact-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--faint);
+}
+
+.fact-line {
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.tag-small {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--icon-ink);
+}
+
 /* ---------- Narrow screens ---------- */
 
 @media (max-width: 1100px) {
@@ -1824,5 +2549,17 @@ dialog.picker::backdrop {
   .activity {
     border-inline-start: 0;
     padding-inline-start: 0;
+  }
+
+  .finding-row {
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+  }
+
+  .row-fix {
+    grid-column: 2;
+  }
+
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

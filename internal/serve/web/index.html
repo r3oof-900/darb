@@ -13,8 +13,8 @@
 <aside class="side">
   <div class="brand"><span class="brand-mark" data-icon="route"></span>darb</div>
   <nav class="navs">
-    <button type="button" class="nav" aria-current="page"><span data-icon="overview"></span><span class="nav-label" data-t="overview">Overview</span></button>
-    <button type="button" class="nav" disabled data-t-title="soon"><span data-icon="findings"></span><span class="nav-label" data-t="findings">Findings</span><span class="badge" id="findings-badge" hidden></span></button>
+    <a class="nav" id="nav-overview" href="#/" aria-current="page"><span data-icon="overview"></span><span class="nav-label" data-t="overview">Overview</span></a>
+    <a class="nav" id="nav-findings" href="#/findings"><span data-icon="findings"></span><span class="nav-label" data-t="findings">Findings</span><span class="badge" id="findings-badge" hidden></span></a>
     <button type="button" class="nav" disabled data-t-title="soon"><span data-icon="wrench"></span><span class="nav-label" data-t="fixes">Fixes</span></button>
     <button type="button" class="nav" disabled data-t-title="soon"><span data-icon="scan"></span><span class="nav-label" data-t="scans">Scans</span></button>
   </nav>
@@ -39,10 +39,10 @@
 <div class="content">
   <header class="top">
     <div class="title-block">
-      <h1 data-t="overview">Overview</h1>
+      <h1 id="view-title" data-t="overview">Overview</h1>
       <span class="status-line" role="status"><span class="status-dot" id="status-dot"></span><span id="status-text" data-t="connecting">Connecting…</span></span>
     </div>
-    <label class="search">
+    <label class="search" id="search-box">
       <span data-icon="search"></span>
       <span class="sr-only" data-t="search">Search…</span>
       <input type="search" id="search" data-t-ph="search" placeholder="Search…" autocomplete="off">
@@ -54,6 +54,7 @@
   <main class="main">
     <p class="panel notice" id="notice" role="alert" hidden></p>
 
+    <div class="view" id="view-overview">
     <section class="panel live" id="live" data-t-aria="liveScan">
       <div class="radar-col">
         <div class="radar" dir="ltr" aria-hidden="true">
@@ -121,7 +122,9 @@
           </div>
           <p class="fix-title" id="fix-title"></p>
           <p class="fix-path" id="fix-path"></p>
-          <p class="fix-text" id="fix-text"></p>
+          <p class="fix-verb" id="fix-verb"></p>
+          <p class="fix-text free" id="fix-text" dir="ltr"></p>
+          <p class="fix-more" id="fix-more" hidden></p>
           <div class="facts">
             <div class="fact"><div class="fact-label" data-t="cost">Cost</div><div class="fact-value" id="fix-cost"></div></div>
             <div class="fact"><div class="fact-label" data-t="closes">Closes</div><div class="fact-value text" id="fix-closes"></div></div>
@@ -131,6 +134,9 @@
         </section>
       </div>
     </div>
+    </div>
+
+    <div class="view" id="view-findings" hidden></div>
   </main>
 </div>
 

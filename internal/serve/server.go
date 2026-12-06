@@ -58,9 +58,10 @@ type Server struct {
 	sessions *sessions
 	launch   *launchFile
 	handler  http.Handler
-	// rep is the report the read API serves: the snapshot's, then the last
-	// live scan's that succeeded.
-	rep     atomic.Pointer[schema.Report]
+	// cur is the report the read API serves (the snapshot's, then the last
+	// live scan's that succeeded) and when it was loaded; nil: none.
+	cur     atomic.Pointer[loaded]
+	now     func() time.Time
 	scanner Scanner
 	scans   scans
 	// base is the context of live scans: Run's, so stopping the server
@@ -69,12 +70,36 @@ type Server struct {
 	heartbeat time.Duration
 }
 
+// loaded is the report the read API serves, and when this server loaded
+// it: together, so that a reader never sees one without the other.
+type loaded struct {
+	rep *schema.Report
+	at  time.Time
+}
+
+// load makes rep the report the read API serves (nil: none).
+func (s *Server) load(rep *schema.Report) {
+	if rep == nil {
+		s.cur.Store(nil)
+		return
+	}
+	s.cur.Store(&loaded{rep: rep, at: s.now().UTC()})
+}
+
+// loadedReport: the report served, or nil.
+func (s *Server) loadedReport() *schema.Report {
+	if l := s.cur.Load(); l != nil {
+		return l.rep
+	}
+	return nil
+}
+
 // Addr is the address the server listens on.
 func (s *Server) Addr() string { return net.JoinHostPort(loopback, strconv.Itoa(s.port)) }
 
 func newServer(port int, log *slog.Logger, now func() time.Time, rep *schema.Report) (*Server, error) {
-	s := &Server{port: port, log: log, launch: &launchFile{}, base: context.Background(), heartbeat: heartbeat}
-	s.rep.Store(rep)
+	s := &Server{port: port, log: log, launch: &launchFile{}, base: context.Background(), heartbeat: heartbeat, now: now}
+	s.load(rep)
 	s.sessions = newSessions(now, s.launch.remove)
 	h, err := s.routes()
 	if err != nil {

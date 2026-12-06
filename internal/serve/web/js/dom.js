@@ -125,6 +125,14 @@ export function placeIcons(root = document) {
   }
 }
 
+// free: free text from the engine or AWS (an SDK error, a suggestion, a
+// detail) as a block of its own, left to right and aligned to the line's
+// start; it never shares a line with the page's own words. IDs in it
+// (ARNs, addresses) are code.
+export function free(text, cls = "") {
+  return el("span", { cls: ("free " + cls).trim(), attrs: { dir: "ltr" } }, ...withIDs(String(text)));
+}
+
 // ltr: a name (a service, a resource, an ARN, a region) kept left to right
 // in an isolated element, in Arabic too: its letters never mix with the
 // sentence around it, and a name too long is cut at its end ("Secrets Ma…").

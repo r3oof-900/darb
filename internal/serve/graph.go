@@ -19,7 +19,8 @@ type graphNode struct {
 
 // graphEdge is one edge of a drawn path: a hop of the finding (Part: one
 // of the edges a derived read stands for: the read, the decrypt, the key
-// protecting the data).
+// protecting the data; an edge that is a hop of any drawn path is not a
+// part, so the page draws only true parts thinner).
 type graphEdge struct {
 	From string `json:"from"`
 	To   string `json:"to"`
@@ -120,6 +121,7 @@ func (g *drawing) edge(h *schema.Hop, part bool, intended, path string) {
 	k := [3]string{h.From, h.To, h.Kind}
 	if i, ok := g.edges[k]; ok {
 		e := &g.body.Edges[i]
+		e.Part = e.Part && part
 		if !slices.Contains(e.Paths, path) {
 			e.Paths = append(e.Paths, path)
 		}

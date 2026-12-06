@@ -33,12 +33,15 @@ server's `Origin` and `Content-Type: application/json`.
 
 ```json
 {"version": "0.2.0", "commit": "…", "rule_catalog": "2.3.0", "scan": {…},
- "coverage_gaps": 0, "live_scans": true, "live_scan": {"id": "…", "state": "running"} }
+ "coverage_gaps": 0, "loaded_at": "2026-12-06T10:00:00Z",
+ "live_scans": true, "live_scan": {"id": "…", "state": "running"} }
 ```
 
 `scan` is the loaded report's `summary` (findings, by severity, …), or
 `null` when no scan is loaded; `coverage_gaps` is the number of its
-`coverage.gaps` (what the scan could not read), or `null`. `live_scan` is the last live scan
+`coverage.gaps` (what the scan could not read), or `null`. `loaded_at`
+is when this server loaded the report (UTC, RFC 3339: the end of the
+`--snapshot` scan or of the live scan), or `null`. `live_scan` is the last live scan
 (`running`, `done`, `failed` or `cancelled`), or `null`: a page that
 reloads finds a running scan again.
 
@@ -51,6 +54,18 @@ reloads finds a running scan again.
 Every finding (path and posture), in the report's order: score, then rule,
 entry, jewel and resource. The same findings, order, scores and severities
 as `darb scan --format json` on the same input.
+
+### `GET /api/v1/coverage`
+
+```json
+{"collected": 33, "gaps": [{"kind": "…", "source": "…", "file": "…", "line": 0,
+  "address": "…", "detail": "…"}, …], "notes": [{"kind": "…", "subject": "…", "detail": "…"}, …]}
+```
+
+The loaded report's `coverage`, as the JSON report has it: what was
+collected, the gaps (what the scan could not read: a finding that depends
+on it may be missing) and the notes (what darb does not model). `gaps`
+and `notes` are always lists.
 
 ### `GET /api/v1/paths?limit=N&cursor=C`
 
@@ -87,7 +102,8 @@ order of `/paths`). Never the whole graph.
   most telling lane: jewel, entry, identity, access.
 - An edge is a hop of the finding (`hops`); `part` marks the edges a
   derived read stands for (the read, the decrypt, the key protecting the
-  data). `cut` is the hop's mark: `cut` (the fix changes it) or `resolve`.
+  data), unless the edge is also a hop of a drawn path (the page draws a
+  part thinner). `cut` is the hop's mark: `cut` (the fix changes it) or `resolve`.
 - `intended`: `declared` when `darb.yaml` declares the access
   (`intended_access`), `likely` when the finding names it likely intended
   (`likely_intended`).

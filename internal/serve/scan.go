@@ -217,7 +217,7 @@ func (s *Server) run(ctx context.Context, ls *liveScan, req *ScanRequest) {
 	case err != nil || rep == nil:
 		state = stateFailed
 	default:
-		s.rep.Store(rep)
+		s.load(rep)
 	}
 	s.scans.mu.Lock()
 	ls.state = state
