@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -43,6 +44,10 @@ type Options struct {
 	Report *schema.Report
 	// Scanner runs live scans (POST /api/v1/scans); nil: none.
 	Scanner Scanner
+	// NewLinks, when set, is read line by line: each line (Enter) makes a
+	// new launch token and prints its link, for a new tab or browser. The
+	// caller sets it only when standard input is an interactive terminal.
+	NewLinks io.Reader
 }
 
 // Server is one darb serve process: its port, its launch token and its
@@ -116,6 +121,10 @@ func Run(ctx context.Context, o *Options) error {
 		ErrorLog:          slog.NewLogLogger(o.Log.Handler(), slog.LevelWarn),
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
+	if o.NewLinks != nil {
+		_, _ = fmt.Fprintln(o.Out, "darb serve: press Enter for a new link (a new tab or browser needs one)")
+		go s.newLinks(ctx, o)
+	}
 	if o.Ready != nil {
 		o.Ready(s)
 	}
@@ -179,6 +188,25 @@ func (s *Server) announce(o *Options, link string) {
 		o.Log.Warn("serve: no browser opened; open the link printed below", "error", err)
 	}
 	_, _ = fmt.Fprintf(o.Out, "darb serve: open %s\n(the link works once; Ctrl+C stops the server)\n", link)
+}
+
+// newLinks prints a new link for each line read from o.NewLinks, until
+// ctx is done or the input ends. A new token replaces the one before: an
+// unused earlier link stops working.
+func (s *Server) newLinks(ctx context.Context, o *Options) {
+	sc := bufio.NewScanner(o.NewLinks)
+	for sc.Scan() {
+		if ctx.Err() != nil {
+			return
+		}
+		token, err := s.sessions.newLaunch()
+		if err != nil {
+			o.Log.Warn("serve: no new link", "error", err)
+			continue
+		}
+		s.launch.remove() // the launch file's token is replaced
+		_, _ = fmt.Fprintf(o.Out, "darb serve: open http://%s:%d/#token=%s\n(the link works once)\n", loopback, s.port, token)
+	}
 }
 
 func (s *Server) openLaunch(o *Options, link string) error {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,14 +8,131 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<main>
-<h1>darb</h1>
-<p id="state" role="status">Connecting…</p>
-<dl id="status" hidden>
-<dt>Version</dt><dd id="version"></dd>
-<dt>Commit</dt><dd id="commit"></dd>
-<dt>Rule catalog</dt><dd id="catalog"></dd>
-</dl>
-</main>
+<div class="app">
+
+<aside class="side">
+  <div class="brand"><span class="brand-mark" data-icon="route"></span>darb</div>
+  <nav class="navs">
+    <button type="button" class="nav" aria-current="page"><span data-icon="overview"></span><span class="nav-label" data-t="overview">Overview</span></button>
+    <button type="button" class="nav" disabled data-t-title="soon"><span data-icon="findings"></span><span class="nav-label" data-t="findings">Findings</span><span class="badge" id="findings-badge" hidden></span></button>
+    <button type="button" class="nav" disabled data-t-title="soon"><span data-icon="wrench"></span><span class="nav-label" data-t="fixes">Fixes</span></button>
+    <button type="button" class="nav" disabled data-t-title="soon"><span data-icon="scan"></span><span class="nav-label" data-t="scans">Scans</span></button>
+  </nav>
+
+  <div class="side-heading" data-t="sources">CONNECTED SOURCES</div>
+  <div id="sources"></div>
+
+  <div class="side-foot">
+    <div class="segmented" role="group" data-t-aria="language">
+      <button type="button" id="lang-en" lang="en">English</button>
+      <button type="button" id="lang-ar" lang="ar">العربية</button>
+    </div>
+    <div class="segmented" role="group" data-t-aria="themeLabel">
+      <button type="button" id="theme-dark"><span data-icon="moon" data-size="14"></span><span data-t="dark">Dark</span></button>
+      <button type="button" id="theme-light"><span data-icon="sun" data-size="14"></span><span data-t="light">Light</span></button>
+    </div>
+    <div class="local-note"><span data-icon="shield" data-size="14"></span><span data-t="local">Runs locally · nothing leaves this machine</span></div>
+    <div class="version mono" id="version"></div>
+  </div>
+</aside>
+
+<div class="content">
+  <header class="top">
+    <div class="title-block">
+      <h1 data-t="overview">Overview</h1>
+      <span class="status-line" role="status"><span class="status-dot" id="status-dot"></span><span id="status-text" data-t="connecting">Connecting…</span></span>
+    </div>
+    <label class="search">
+      <span data-icon="search"></span>
+      <span class="sr-only" data-t="search">Search resources or paths…</span>
+      <input type="search" id="search" data-t-ph="search" placeholder="Search resources or paths…" autocomplete="off">
+    </label>
+    <button type="button" class="icon-button" id="alerts" data-t-aria="alerts"><span data-icon="bell" data-size="18"></span><span class="alert-dot" id="alert-dot" hidden></span></button>
+    <button type="button" class="primary pressable" id="new-scan" disabled><span id="new-scan-icon" data-icon="scan" data-size="15"></span><span data-t="run">New scan</span></button>
+  </header>
+
+  <main class="main">
+    <p class="panel notice" id="notice" role="alert" hidden></p>
+
+    <section class="panel live" id="live" data-t-aria="liveScan">
+      <div class="radar-col">
+        <div class="radar" dir="ltr" aria-hidden="true">
+          <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+          <span class="h"></span><span class="v"></span>
+          <span class="sweep"></span>
+          <span id="blips"></span>
+          <span class="radar-core" data-icon="shield" data-size="18"></span>
+        </div>
+        <div class="radar-buttons">
+          <button type="button" class="ghost pressable" id="pause" hidden><span id="pause-icon" data-icon="pause" data-size="13"></span><span id="pause-label" data-t="pause">Pause</span></button>
+          <button type="button" class="ghost pressable" id="cancel" hidden><span data-icon="stop" data-size="13"></span><span data-t="cancel">Cancel</span></button>
+        </div>
+      </div>
+
+      <div class="scan-col">
+        <div class="scan-head">
+          <span class="tag" id="scan-tag"><span class="dot"></span><span id="scan-tag-text"></span></span>
+          <h2 id="scan-headline"></h2>
+          <span class="elapsed" id="elapsed"></span>
+        </div>
+        <p class="scan-hint" id="scan-hint" hidden></p>
+        <div class="progress" id="progress" hidden>
+          <div class="progress-text"><span id="progress-text"></span><span class="progress-pct" id="progress-pct"></span></div>
+          <div class="bar"><div class="bar-fill" id="bar-fill"></div><div class="bar-shine"></div></div>
+        </div>
+        <div class="services" id="services"></div>
+      </div>
+
+      <div class="activity">
+        <div class="activity-head"><span data-icon="pulse"></span><h2 data-t="activity">Live activity</h2></div>
+        <ol class="log" id="log" aria-live="polite"></ol>
+        <p class="log-empty" id="log-empty" data-t="logEmpty">Events appear here while a scan runs.</p>
+      </div>
+    </section>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid2">
+      <section class="panel map-panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="square-icon" data-icon="graph" data-size="17"></span>
+            <div class="title-text"><h2 data-t="map">Path map</h2><span class="sub" data-t="mapHint">Click any node or path to trace it</span></div>
+          </div>
+          <div class="legend">
+            <span><span class="vuln"></span><span data-t="legendVuln">Exploitable</span></span>
+            <span><span class="ok"></span><span data-t="legendOk">Intended access</span></span>
+            <button type="button" class="link-button" id="show-top" hidden data-t="showTop">All top paths</button>
+          </div>
+        </div>
+        <div class="map-scroll"><div class="map" id="map" dir="ltr"></div></div>
+      </section>
+
+      <div class="right-col">
+        <section class="panel top-paths">
+          <div class="panel-title"><span data-icon="warn" data-size="17"></span><h2 data-t="top">Most dangerous paths</h2></div>
+          <div id="paths"></div>
+        </section>
+
+        <section class="panel fix lift" id="fix">
+          <div class="panel-head">
+            <div class="panel-title"><span class="square-icon" data-icon="wrench" data-size="17"></span><h2 data-t="fixThis">Fix this path</h2></div>
+            <span class="verified" id="fix-verified" hidden><span data-icon="check" data-size="14"></span><span data-t="verified">Verified</span></span>
+          </div>
+          <p class="fix-path" id="fix-path"></p>
+          <p class="fix-text" id="fix-text"></p>
+          <div class="facts">
+            <div class="fact"><div class="fact-label" data-t="cost">Cost</div><div class="fact-value" id="fix-cost"></div></div>
+            <div class="fact"><div class="fact-label" data-t="closes">Closes</div><div class="fact-value text" id="fix-closes"></div></div>
+          </div>
+          <button type="button" class="primary pressable" id="apply" disabled data-t-title="soon"><span data-icon="eye" data-size="15"></span><span data-t="apply">Preview &amp; apply fix</span></button>
+          <span class="safety"><span data-icon="lock" data-size="14"></span><span data-t="safety">No file is written until you confirm. AWS commands are only shown.</span></span>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+</div>
 </body>
 </html>

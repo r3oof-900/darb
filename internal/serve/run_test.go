@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -158,5 +160,93 @@ func TestStopWithAnIdleConnection(t *testing.T) {
 	}
 	if d := time.Since(start); d > shutdownGrace+time.Second {
 		t.Errorf("stopping took %v", d)
+	}
+}
+
+// lockedBuffer is an Out written by the server's goroutines and read by
+// the test; each write is signalled.
+type lockedBuffer struct {
+	mu    sync.Mutex
+	b     bytes.Buffer
+	wrote chan struct{}
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n, err := l.b.Write(p)
+	select {
+	case l.wrote <- struct{}{}:
+	default:
+	}
+	return n, err
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// links: the tokens of the links printed so far.
+func (l *lockedBuffer) links() []string {
+	var out []string
+	for _, m := range regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindAllStringSubmatch(l.String(), -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// With a terminal (NewLinks), Enter prints a new link; the earlier link,
+// unused, stops working, and the new one works once. Without one, no new
+// link is offered.
+func TestEnterPrintsANewLink(t *testing.T) {
+	in, typed := io.Pipe()
+	defer func() { _ = typed.Close() }()
+	out := &lockedBuffer{wrote: make(chan struct{}, 1)}
+	ctx, cancel := context.WithCancel(t.Context())
+	ready := make(chan *Server, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- Run(ctx, &Options{NoBrowser: true, Out: out, NewLinks: in, Ready: func(s *Server) { ready <- s }})
+	}()
+	s := <-ready
+	if !strings.Contains(out.String(), "press Enter for a new link") || len(out.links()) != 1 {
+		t.Fatalf("at start: %q", out)
+	}
+	if _, err := typed.Write([]byte("\n")); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.After(5 * time.Second)
+	for len(out.links()) < 2 {
+		select {
+		case <-out.wrote:
+		case <-deadline:
+			t.Fatalf("no new link: %q", out)
+		}
+	}
+	links := out.links()
+	if links[0] == links[1] {
+		t.Fatal("the new link is the old one")
+	}
+	if code := realPost(t, s, `{"token":"`+links[0]+`"}`); code != http.StatusUnauthorized {
+		t.Errorf("the earlier link: %d", code)
+	}
+	if code := realPost(t, s, `{"token":"`+links[1]+`"}`); code != http.StatusOK {
+		t.Errorf("the new link: %d", code)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+
+	quiet := &lockedBuffer{wrote: make(chan struct{}, 1)}
+	ctx, cancel = context.WithCancel(t.Context())
+	go func() { done <- Run(ctx, &Options{NoBrowser: true, Out: quiet, Ready: func(*Server) { cancel() }}) }()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(quiet.String(), "Enter") {
+		t.Errorf("without a terminal: %q", quiet)
 	}
 }

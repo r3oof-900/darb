@@ -33,11 +33,12 @@ server's `Origin` and `Content-Type: application/json`.
 
 ```json
 {"version": "0.2.0", "commit": "…", "rule_catalog": "2.3.0", "scan": {…},
- "live_scans": true, "live_scan": {"id": "…", "state": "running"} }
+ "coverage_gaps": 0, "live_scans": true, "live_scan": {"id": "…", "state": "running"} }
 ```
 
 `scan` is the loaded report's `summary` (findings, by severity, …), or
-`null` when no scan is loaded. `live_scan` is the last live scan
+`null` when no scan is loaded; `coverage_gaps` is the number of its
+`coverage.gaps` (what the scan could not read), or `null`. `live_scan` is the last live scan
 (`running`, `done`, `failed` or `cancelled`), or `null`: a page that
 reloads finds a running scan again.
 
@@ -181,21 +182,35 @@ data: {"phase":"collect"}
 |---|---|
 | `phase` | `{"phase"}`: `connect`, `collect`, `analyze`, `report`, in that order |
 | `service_started` | `{"source", "service", "region"}`: `aws-live` or `k8s-live`; `iam`, `s3`, `kms`, `eks`, `secretsmanager`, `ssm`, `kubernetes`; the region, or the context's cluster |
+| `service_done` | `{"source", "service", "region", "failed"}`: the service ended; `failed`: some of its calls failed (coverage gaps in the report) |
 | `progress` | `{"calls", "failed", "services", "services_done"}`: counts so far |
-| `log` | `{"level", "message"}`: `ok` (a service done), `warn` (a failed call: a coverage gap; a service done with failures; cancelled), `crit` (the scan failed) |
+| `log` | `{"level", "code", …}`: `ok`, `warn` or `crit`, and a code with its values (below) |
 | `path_found` | `{"id", "severity", "score", "title", "entry", "jewel"}`: each path finding, most severe first; `id` is the fingerprint `/paths` and `/graph?path=` use |
 | `done` | `{"id", "summary", "paths"}`: the report is loaded |
-| `error` | `{"id", "message", "cancelled"}`: the scan ended without a report; the one loaded before stays |
+| `error` | `{"id", "code", "detail", "cancelled"}`: the scan ended without a report (`scan_cancelled`, or `scan_failed` and its error in `detail`); the one loaded before stays |
+
+A log line is a code and its values, never a sentence: the page says it in
+the reader's language. Only text no code can say, an AWS SDK error, is sent,
+in `detail`.
+
+| `code` | Level | Values |
+|---|---|---|
+| `service_done` | `ok` | `service`, `region` |
+| `service_failed_calls` | `warn` | `service`, `region`: done, with failed calls (coverage gaps) |
+| `call_failed` | `warn` | `service`, `region`, `api`, `detail` (the error) |
+| `scan_cancelled` | `warn` | |
+| `scan_failed` | `crit` | `detail` (the error) |
+| `logs_dropped` | `warn` | `count` (lines not kept), `kept` |
 
 - A comment (`: heartbeat`) is sent after 15 s without an event. Each
   write has a 10 s deadline: a reader that does not take a message in that
   time is dropped (reconnecting replays).
 - **A slow reader:** the scan never waits for the browser. `progress` is
   one slot: a reader that falls behind gets the latest counts, not a
-  backlog. `phase`, `service_started`, `path_found`, `done` and `error` are
-  all kept and none is ever dropped. `log` lines are kept up to 1000; past
+  backlog. `phase`, `service_started`, `service_done`, `path_found`, `done`
+  and `error` are all kept and none is ever dropped. `log` lines are kept up to 1000; past
   that they are counted, and one last line says how many were not kept.
-- **Secrets:** a log line or an error message (an AWS SDK error included)
-  goes through `internal/redact`; when it holds a secret, the event says
+- **Secrets:** a `detail` (an AWS SDK error included) goes through
+  `internal/redact`; when it holds a secret, it says
   `this message was withheld: it held a secret (<formats>)` and nothing
   else of the text, not even the name the secret was assigned to.

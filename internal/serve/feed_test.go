@@ -1,7 +1,6 @@
 package serve
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -15,7 +14,7 @@ func TestFeedCoalescesProgressAndKeepsTheRest(t *testing.T) {
 		f.Progress(Progress{Calls: i})
 	}
 	for range maxLogs + 5 {
-		f.Log(LogWarn, "a call failed")
+		f.Log(&LogLine{Level: LogWarn, Code: CodeCallFailed, Service: "s3", API: "ListBuckets", Detail: "throttled"})
 	}
 	f.finish("id", testReport())
 	evs, progress, _, ended, _ := f.next(0, 0)
@@ -29,7 +28,7 @@ func TestFeedCoalescesProgressAndKeepsTheRest(t *testing.T) {
 	if count["phase"] != 1 || count["path_found"] != len(pathFindings(testReport())) || count["done"] != 1 || count["log"] != maxLogs+1 {
 		t.Fatalf("counts %v", count)
 	}
-	if last := evs[len(evs)-2]; last.typ != "log" || !strings.Contains(string(last.data), "5 more log lines were not kept") {
+	if last := evs[len(evs)-2]; last.typ != "log" || string(last.data) != `{"level":"warn","code":"logs_dropped","count":5,"kept":1000}` {
 		t.Fatalf("the count of dropped lines: %s %s", last.typ, last.data)
 	}
 	// Nothing follows the end.

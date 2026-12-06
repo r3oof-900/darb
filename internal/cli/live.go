@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/term"
+
 	"github.com/r3oof-900/darb/internal/app"
 )
 
@@ -28,6 +30,10 @@ type Env struct {
 	Explainer func(app.LLMOptions) (app.Explainer, error)
 	// Exists says whether a file exists (darb doctor); nil: os.Stat.
 	Exists func(string) bool
+	// NewLinks is what darb serve reads Enter from, to print a new link:
+	// standard input when it is an interactive terminal (DefaultEnv);
+	// nil: no new links.
+	NewLinks io.Reader
 
 	log *slog.Logger // set by RunWith from --log-format and --debug
 }
@@ -71,7 +77,11 @@ func (e *Env) now() time.Time {
 // DefaultEnv connects to AWS with the SDK's default configuration chain,
 // and to clusters through kubeconfig contexts or EKS tokens.
 func DefaultEnv() *Env {
-	return &Env{AWS: app.ConnectAWS, K8s: app.K8sConnector{Kubeconfig: app.ConnectKubeconfig, EKS: app.ConnectEKS}}
+	env := &Env{AWS: app.ConnectAWS, K8s: app.K8sConnector{Kubeconfig: app.ConnectKubeconfig, EKS: app.ConnectEKS}}
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		env.NewLinks = os.Stdin
+	}
+	return env
 }
 
 // awsFlags are the live AWS flags of scan and collect-snapshot.

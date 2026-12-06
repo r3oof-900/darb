@@ -84,13 +84,10 @@ func (o *scanObserver) collected() progress.Func {
 	return o.event
 }
 
-// event turns a collector's event into the feed's: a service that starts,
-// a failed call or a service that ends as a log line, and the counts.
+// event turns a collector's event into the feed's: a service that starts
+// or ends, a log line for a service that ends and for a failed call, and
+// the counts.
 func (o *scanObserver) event(e *progress.Event) {
-	where := e.Service
-	if e.Region != "" {
-		where += " (" + e.Region + ")"
-	}
 	o.mu.Lock()
 	switch e.Kind {
 	case progress.ServiceStarted:
@@ -105,15 +102,20 @@ func (o *scanObserver) event(e *progress.Event) {
 	}
 	counts := o.counts
 	o.mu.Unlock()
+	line := serve.LogLine{Service: e.Service, Region: e.Region}
 	switch {
 	case e.Kind == progress.ServiceStarted:
 		o.feed.ServiceStarted(e.Source, e.Service, e.Region)
-	case e.Kind == progress.ServiceDone && e.OK:
-		o.feed.Log(serve.LogOK, where+": done")
 	case e.Kind == progress.ServiceDone:
-		o.feed.Log(serve.LogWarn, where+": done, with failed calls (coverage gaps in the report)")
+		o.feed.ServiceDone(e.Source, e.Service, e.Region, !e.OK)
+		line.Level, line.Code = serve.LogOK, serve.CodeServiceDone
+		if !e.OK {
+			line.Level, line.Code = serve.LogWarn, serve.CodeServiceFailedCalls
+		}
+		o.feed.Log(&line)
 	case e.Kind == progress.Call && !e.OK:
-		o.feed.Log(serve.LogWarn, where+" "+e.API+": "+e.Detail)
+		line.Level, line.Code, line.API, line.Detail = serve.LogWarn, serve.CodeCallFailed, e.API, e.Detail
+		o.feed.Log(&line)
 	}
 	o.feed.Progress(counts)
 }

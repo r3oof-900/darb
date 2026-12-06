@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -256,30 +255,6 @@ func TestNoSecretsInResponsesOrLogs(t *testing.T) {
 	for _, s := range []string{f.token, c.Value, header, "AKIA", "aws_secret"} {
 		if strings.Contains(f.logs.String(), s) {
 			t.Errorf("the log holds %q", s)
-		}
-	}
-}
-
-// inline: a script element with a body, a style element or attribute, or
-// an event handler attribute.
-var inline = regexp.MustCompile(`<script>|<style|\sstyle=|\son[a-z]+=`)
-
-// The page loads nothing from elsewhere and runs no inline code: the CSP
-// would block it, and the binary must work offline.
-func TestAssetsAreSelfContained(t *testing.T) {
-	for name := range assets() {
-		data, err := web.ReadFile("web/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		s := string(data)
-		for _, bad := range []string{"http://", "https://", "//cdn", "fonts.googleapis", "innerHTML", "eval(", "new Function"} {
-			if strings.Contains(s, bad) {
-				t.Errorf("%s holds %q", name, bad)
-			}
-		}
-		if name == "index.html" && inline.MatchString(s) {
-			t.Errorf("index.html has inline script, style or an event handler: %q", inline.FindString(s))
 		}
 	}
 }

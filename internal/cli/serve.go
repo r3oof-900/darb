@@ -17,7 +17,8 @@ import (
 // With --snapshot, the snapshot is scanned once, at start, exactly as
 // darb scan --aws-snapshot DIR scans it, and the API serves that report.
 // The page can run live scans (POST /api/v1/scans, liveScanner): each
-// one that succeeds replaces the report served.
+// one that succeeds replaces the report served. When standard input is an
+// interactive terminal, Enter prints a new link (Env.NewLinks).
 func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env *Env) ExitCode {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -53,7 +54,7 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 	}
 	err := serve.Run(ctx, &serve.Options{
 		Port: *port, NoBrowser: *noBrowser, Out: stdout, Log: env.log, Report: rep,
-		Scanner: &liveScanner{env: env, regions: regions},
+		Scanner: &liveScanner{env: env, regions: regions}, NewLinks: env.NewLinks,
 	})
 	if err != nil {
 		// A server that cannot start or stops on an error (a port in use):

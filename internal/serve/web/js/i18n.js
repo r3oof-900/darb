@@ -1,0 +1,308 @@
+// The page's two languages and two themes. The choice is kept in
+// localStorage (this origin only); Arabic sets dir="rtl" on the whole page.
+
+const STRINGS = {
+  en: {
+    overview: "Overview",
+    findings: "Findings",
+    fixes: "Fixes",
+    scans: "Scans",
+    soon: "Coming soon",
+    run: "New scan",
+    dark: "Dark",
+    light: "Light",
+    themeLabel: "Theme",
+    language: "Language",
+    local: "Runs locally · nothing leaves this machine",
+    sources: "CONNECTED SOURCES",
+    noSource: "No live source yet: start a New scan.",
+    search: "Search resources or paths…",
+    alerts: "Alerts",
+    alertsN: "Alerts: {n} critical",
+    connecting: "Connecting…",
+    liveScan: "Live scan",
+    activity: "Live activity",
+    logEmpty: "Events appear here while a scan runs.",
+    scanning: "Scanning",
+    complete: "Scan complete · {n} paths",
+    viewPaused: "View paused · the scan goes on",
+    failed: "Scan failed",
+    cancelled: "Scan cancelled",
+    idle: "No live scan yet",
+    idleHint: "Choose an AWS profile, regions and Kubernetes contexts, and follow the scan here as it runs.",
+    idleHintOff: "Live scans are not available on this server.",
+    live: "LIVE",
+    done: "DONE",
+    pausedTag: "PAUSED",
+    failedTag: "FAILED",
+    cancelledTag: "CANCELLED",
+    readyTag: "READY",
+    pause: "Pause",
+    resume: "Resume",
+    cancel: "Cancel",
+    cancelling: "Cancelling…",
+    scanningNow: "Scanning…",
+    svcDone: "done",
+    svcGaps: "done · gaps",
+    calls: "{calls} calls · {failed} failed",
+    phase_connect: "Connecting",
+    phase_collect: "Collecting",
+    phase_analyze: "Finding paths",
+    phase_report: "Writing the report",
+    log_service_done: "{where}: done",
+    log_service_failed_calls: "{where}: done, with failed calls (coverage gaps in the report)",
+    log_call_failed: "{where}: {api} failed: {detail}",
+    log_scan_cancelled: "The scan was cancelled; the report loaded before stays.",
+    log_scan_failed: "The scan failed: {detail}",
+    log_logs_dropped: "{count} more log lines were not kept (the first {kept} are)",
+    logPath: "Path found: {entry} → {jewel}",
+    logComplete: "Scan complete · {n} paths",
+    statusRunning: "Live scan running · {sources}",
+    statusPaused: "View paused · the scan goes on",
+    statusLoaded: "Report loaded · {n} findings",
+    statusNone: "No scan loaded",
+    noReport: "No scan loaded: run a live scan, or start darb serve --snapshot DIR.",
+    openLink: "Open the link darb serve printed. Each link works once: for a new one, press Enter in the terminal where darb serve runs.",
+    map: "Path map",
+    mapHint: "Click any node or path to trace it",
+    legendVuln: "Exploitable",
+    legendOk: "Intended access",
+    showTop: "All top paths",
+    noPaths: "No attack paths in this scan.",
+    top: "Most dangerous paths",
+    fixThis: "Fix this path",
+    verified: "Verified",
+    cost: "Cost",
+    closes: "Closes",
+    closesN: "{n} paths",
+    closesOne: "1 path",
+    apply: "Preview & apply fix",
+    safety: "No file is written until you confirm. AWS commands are only shown.",
+    noFix: "No fix within the constraints: see the alternatives with darb explain.",
+    fixNarrow: "Narrow {policy}",
+    fixRevoke: "Revoke {policy}",
+    fixResolve: "Decide: {resolve}",
+    fixMore: " (+{n} more changes)",
+    lanes: ["ENTRY POINTS", "IDENTITIES", "ACCESS", "CROWN JEWELS"],
+    kinds: { entry: "Entry point", identity: "Identity", access: "Access", jewel: "Crown jewel" },
+    inPaths: "on {n} paths",
+    inPath: "on 1 path",
+    kpiPaths: "Attack paths",
+    kpiPathsAll: "All confirmed",
+    kpiPathsSome: "{n} unconfirmed",
+    kpiCrit: "Critical",
+    kpiCritSome: "Fix today",
+    kpiCritNone: "None critical",
+    kpiChanges: "Changes close all",
+    kpiChangesNote: "Out of {n} findings",
+    kpiGaps: "Coverage gaps",
+    kpiGapsNone: "No gaps",
+    kpiGapsSome: "What the scan could not read",
+    details: "Details",
+    sev: { critical: "CRIT", high: "HIGH", medium: "MED", low: "LOW", info: "INFO" },
+    pickerTitle: "New scan",
+    pickerProfile: "AWS profile",
+    pickerNone: "No AWS (Kubernetes only)",
+    pickerRegions: "Regions",
+    pickerNoRegions: "No region found. Add one: region in your AWS config file, AWS_REGION, or darb serve --aws-region R. Without one, the profile's own region is scanned.",
+    pickerRegionsHint: "None ticked: the profile's own region.",
+    pickerContexts: "Kubernetes contexts",
+    pickerNoContexts: "No kubeconfig context found.",
+    pickerReadOnly: "Read only. Credentials stay with the AWS SDK and kubectl's config; only names are sent.",
+    pickerStart: "Start scan",
+    pickerCancel: "Close",
+    pickerEmpty: "Choose an AWS profile or a Kubernetes context.",
+  },
+  ar: {
+    overview: "نظرة عامة",
+    findings: "النتائج",
+    fixes: "الإصلاحات",
+    scans: "الفحوص",
+    soon: "قريباً",
+    run: "فحص جديد",
+    dark: "داكن",
+    light: "فاتح",
+    themeLabel: "الثيم",
+    language: "اللغة",
+    local: "يعمل محلياً · لا شيء يغادر جهازك",
+    sources: "المصادر المتصلة",
+    noSource: "لا مصدر مباشر بعد: ابدأ فحصاً جديداً.",
+    search: "ابحث عن مورد أو مسار…",
+    alerts: "التنبيهات",
+    alertsN: "التنبيهات: {n} حرجة",
+    connecting: "جارٍ الاتصال…",
+    liveScan: "الفحص المباشر",
+    activity: "النشاط المباشر",
+    logEmpty: "تظهر الأحداث هنا أثناء الفحص.",
+    scanning: "يفحص",
+    complete: "اكتمل الفحص · {n} مسار",
+    viewPaused: "العرض متوقف مؤقتاً · الفحص مستمر",
+    failed: "فشل الفحص",
+    cancelled: "أُلغي الفحص",
+    idle: "لا يوجد فحص مباشر بعد",
+    idleHint: "اختر ملف AWS والمناطق وسياقات Kubernetes، وتابع الفحص هنا أثناء عمله.",
+    idleHintOff: "الفحص المباشر غير متاح على هذا الخادم.",
+    live: "مباشر",
+    done: "تم",
+    pausedTag: "متوقف",
+    failedTag: "فشل",
+    cancelledTag: "أُلغي",
+    readyTag: "جاهز",
+    pause: "إيقاف مؤقت",
+    resume: "استئناف",
+    cancel: "إلغاء",
+    cancelling: "جارٍ الإلغاء…",
+    scanningNow: "جارٍ الفحص…",
+    svcDone: "تم",
+    svcGaps: "تم · مع فجوات",
+    calls: "{calls} طلب · {failed} فشل",
+    phase_connect: "الاتصال",
+    phase_collect: "جمع البيانات",
+    phase_analyze: "البحث عن المسارات",
+    phase_report: "كتابة التقرير",
+    log_service_done: "{where}: تم",
+    log_service_failed_calls: "{where}: تم، مع طلبات فاشلة (فجوات تغطية في التقرير)",
+    log_call_failed: "{where}: فشل {api}: {detail}",
+    log_scan_cancelled: "أُلغي الفحص، ويبقى التقرير المحمّل قبله.",
+    log_scan_failed: "فشل الفحص: {detail}",
+    log_logs_dropped: "لم يُحفظ {count} سطراً آخر (حُفظ أول {kept})",
+    logPath: "مسار مكتشف: {entry} ← {jewel}",
+    logComplete: "اكتمل الفحص · {n} مسار",
+    statusRunning: "فحص مباشر يعمل · {sources}",
+    statusPaused: "العرض متوقف مؤقتاً · الفحص مستمر",
+    statusLoaded: "التقرير محمّل · {n} نتيجة",
+    statusNone: "لا يوجد فحص محمّل",
+    noReport: "لا يوجد فحص محمّل: شغّل فحصاً مباشراً، أو ابدأ darb serve --snapshot DIR.",
+    openLink: "افتح الرابط الذي طبعه darb serve. كل رابط يعمل مرة واحدة: لرابط جديد اضغط Enter في الطرفية التي يعمل فيها darb serve.",
+    map: "خريطة المسارات",
+    mapHint: "اضغط على أي عقدة أو مسار لتتبّعه",
+    legendVuln: "قابل للاستغلال",
+    legendOk: "وصول مقصود",
+    showTop: "كل المسارات الأخطر",
+    noPaths: "لا مسارات هجوم في هذا الفحص.",
+    top: "أخطر المسارات",
+    fixThis: "أصلح هذا المسار",
+    verified: "مُتحقَّق منه",
+    cost: "التكلفة",
+    closes: "يغلق",
+    closesN: "{n} مسار",
+    closesOne: "مساراً واحداً",
+    apply: "معاينة وتطبيق الإصلاح",
+    safety: "لا يُكتب أي ملف قبل تأكيدك، وأوامر AWS تُعرض فقط.",
+    noFix: "لا إصلاح ضمن القيود: اطّلع على البدائل عبر darb explain.",
+    fixNarrow: "ضيّق {policy}",
+    fixRevoke: "ألغِ {policy}",
+    fixResolve: "احسم: {resolve}",
+    fixMore: " (+{n} تغييرات أخرى)",
+    lanes: ["نقاط الدخول", "الهويات", "الوصول", "الأصول الحساسة"],
+    kinds: { entry: "نقطة دخول", identity: "هوية", access: "وصول", jewel: "أصل حساس" },
+    inPaths: "في {n} مسارات",
+    inPath: "في مسار واحد",
+    kpiPaths: "مسارات هجوم",
+    kpiPathsAll: "كلها مؤكدة",
+    kpiPathsSome: "{n} غير مؤكدة",
+    kpiCrit: "حرجة",
+    kpiCritSome: "تحتاج إصلاحاً اليوم",
+    kpiCritNone: "لا شيء حرج",
+    kpiChanges: "تغييرات تغلق الكل",
+    kpiChangesNote: "من {n} نتيجة",
+    kpiGaps: "فجوات التغطية",
+    kpiGapsNone: "لا فجوات",
+    kpiGapsSome: "ما لم يستطع الفحص قراءته",
+    details: "التفاصيل",
+    sev: { critical: "حرج", high: "عالٍ", medium: "متوسط", low: "منخفض", info: "معلومة" },
+    pickerTitle: "فحص جديد",
+    pickerProfile: "ملف AWS",
+    pickerNone: "بدون AWS (Kubernetes فقط)",
+    pickerRegions: "المناطق",
+    pickerNoRegions: "لا توجد منطقة. أضف واحدة: region في ملف إعدادات AWS، أو AWS_REGION، أو darb serve --aws-region R. بدونها تُفحص منطقة الملف نفسه.",
+    pickerRegionsHint: "بلا اختيار: منطقة الملف نفسه.",
+    pickerContexts: "سياقات Kubernetes",
+    pickerNoContexts: "لا يوجد سياق في kubeconfig.",
+    pickerReadOnly: "قراءة فقط. تبقى بيانات الاعتماد مع AWS SDK وإعدادات kubectl، ولا تُرسل إلا الأسماء.",
+    pickerStart: "ابدأ الفحص",
+    pickerCancel: "إغلاق",
+    pickerEmpty: "اختر ملف AWS أو سياق Kubernetes.",
+  },
+};
+
+const LANG = "darb-lang";
+const THEME = "darb-theme";
+
+let lang = pick(localStorage.getItem(LANG), ["en", "ar"], "en");
+let theme = pick(localStorage.getItem(THEME), ["dark", "light"], "dark");
+const listeners = [];
+
+function pick(v, allowed, dflt) {
+  return allowed.includes(v) ? v : dflt;
+}
+
+// t is the text of key in the current language, {name} replaced by vars.
+export function t(key, vars = {}) {
+  const s = STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+  if (typeof s !== "string") {
+    return s;
+  }
+  return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
+
+export function currentLang() {
+  return lang;
+}
+
+// The numbers of the page are written in Latin digits in both languages, as
+// the design does (and as darb's other outputs do).
+export function num(n) {
+  return Number(n).toLocaleString("en");
+}
+
+// onChange registers a function to run after the language or theme changes.
+export function onChange(fn) {
+  listeners.push(fn);
+}
+
+export function setLang(v) {
+  lang = pick(v, ["en", "ar"], "en");
+  localStorage.setItem(LANG, lang);
+  apply();
+}
+
+export function setTheme(v) {
+  theme = pick(v, ["dark", "light"], "dark");
+  localStorage.setItem(THEME, theme);
+  apply();
+}
+
+// apply sets the page's language, direction and theme, translates every
+// static text ([data-t], [data-t-ph], [data-t-aria], [data-t-title]), and
+// tells the listeners.
+export function apply() {
+  const root = document.documentElement;
+  root.lang = lang;
+  root.dir = lang === "ar" ? "rtl" : "ltr";
+  root.dataset.theme = theme;
+  for (const n of document.querySelectorAll("[data-t]")) {
+    n.textContent = t(n.dataset.t);
+  }
+  for (const n of document.querySelectorAll("[data-t-ph]")) {
+    n.setAttribute("placeholder", t(n.dataset.tPh));
+  }
+  for (const n of document.querySelectorAll("[data-t-aria]")) {
+    n.setAttribute("aria-label", t(n.dataset.tAria));
+  }
+  for (const n of document.querySelectorAll("[data-t-title]")) {
+    n.setAttribute("title", t(n.dataset.tTitle));
+  }
+  document.getElementById("lang-en").setAttribute("aria-pressed", String(lang === "en"));
+  document.getElementById("lang-ar").setAttribute("aria-pressed", String(lang === "ar"));
+  document.getElementById("theme-dark").setAttribute("aria-pressed", String(theme === "dark"));
+  document.getElementById("theme-light").setAttribute("aria-pressed", String(theme === "light"));
+  for (const fn of listeners) {
+    fn();
+  }
+}
+
+// reducedMotion: the user asked for less motion.
+export function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}

@@ -34,6 +34,19 @@ these.
     a value that is not a region is a usage error. `/sources` always offers
     the `default` profile, even with no config file (credentials-only or
     environment users).
+  - **The overview screen**: the live scan (from its events), the attack
+    paths, critical findings, changes that close every path and coverage
+    gaps, the path map, the most dangerous paths and the chosen path's fix.
+    Arabic (right to left) and English, dark and light. The fonts (Inter,
+    IBM Plex Sans Arabic, JetBrains Mono; SIL Open Font License 1.1) are
+    embedded unmodified; nothing is loaded from another server.
+  - A scan's events: `service_done` is new; a `log` line and an `error`
+    are a `code` with its values (the page translates them), and their
+    only free text, an SDK error, is in `detail`. `GET /api/v1/status`
+    gives the report's `coverage_gaps`.
+  - When standard input is an interactive terminal, Enter prints a new
+    link (for a new tab or browser); the unused link before it stops
+    working.
 
 ## v0.1.0 (2026-12-05)
 
