@@ -7,6 +7,7 @@ import (
 
 	"github.com/r3oof-900/darb/internal/rules/catalog"
 	"github.com/r3oof-900/darb/internal/version"
+	"github.com/r3oof-900/darb/pkg/schema"
 )
 
 // web holds every asset the page loads: nothing comes from another server
@@ -44,14 +45,28 @@ func (s *Server) routes() (http.Handler, error) {
 	}
 	mux.HandleFunc("POST /api/v1/session", s.exchangeToken)
 	mux.HandleFunc("GET /api/v1/status", s.authed(s.status))
+	mux.HandleFunc("GET /api/v1/findings", s.authed(s.findings))
+	mux.HandleFunc("GET /api/v1/paths", s.authed(s.paths))
+	mux.HandleFunc("GET /api/v1/graph", s.authed(s.graph))
+	mux.HandleFunc("GET /api/v1/fixes", s.authed(s.fixes))
 	return mux, nil
 }
 
-// status: GET /api/v1/status, what this build is (the sources come with
-// the scans, PR 8.2).
+// statusBody is GET /api/v1/status: what this build is, and whether a scan
+// is loaded (its findings by severity). The sources of a live scan come
+// with PR 8.3.
+type statusBody struct {
+	Version     string          `json:"version"`
+	Commit      string          `json:"commit"`
+	RuleCatalog string          `json:"rule_catalog"`
+	Scan        *schema.Summary `json:"scan"`
+}
+
 func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 	v := version.Get()
-	writeJSON(w, http.StatusOK, map[string]string{
-		"version": v.Version, "commit": v.Commit, "rule_catalog": catalog.Version,
-	})
+	body := statusBody{Version: v.Version, Commit: v.Commit, RuleCatalog: catalog.Version}
+	if s.rep != nil {
+		body.Scan = &s.rep.Summary
+	}
+	writeJSON(w, http.StatusOK, body)
 }

@@ -7,16 +7,20 @@ import (
 	"io"
 
 	"github.com/r3oof-900/darb/internal/serve"
+	"github.com/r3oof-900/darb/pkg/schema"
 )
 
-// serveCmd: darb serve [--port N] [--no-browser]. It listens on 127.0.0.1
-// only (no option changes that), prints or opens the link that opens a
-// session, and runs until interrupted (docs/SERVE.md).
+// serveCmd: darb serve [--snapshot DIR] [--port N] [--no-browser]. It
+// listens on 127.0.0.1 only (no option changes that), prints or opens the
+// link that opens a session, and runs until interrupted (docs/SERVE.md).
+// With --snapshot, the snapshot is scanned once, at start, exactly as
+// darb scan --aws-snapshot DIR scans it, and the API serves that report.
 func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env *Env) ExitCode {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	port := fs.Int("port", 0, "port on 127.0.0.1 (default: a free port the system chooses)")
 	noBrowser := fs.Bool("no-browser", false, "print the link instead of opening a browser")
+	snapshot := fs.String("snapshot", "", "scan this snapshot bundle (darb collect-snapshot) at start and serve its report")
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
 	}
@@ -28,10 +32,30 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 		_, _ = fmt.Fprintf(stderr, "darb: --port is 1-65535 (or 0, the default: a free port), not %d\n", *port)
 		return ExitUsage
 	}
-	err := serve.Run(ctx, &serve.Options{Port: *port, NoBrowser: *noBrowser, Out: stdout, Log: env.log})
+	var rep *schema.Report
+	if *snapshot != "" {
+		r, code := snapshotReport(ctx, *snapshot, stderr, env)
+		if r == nil {
+			return code
+		}
+		rep = r
+	}
+	err := serve.Run(ctx, &serve.Options{Port: *port, NoBrowser: *noBrowser, Out: stdout, Log: env.log, Report: rep})
 	if err != nil {
+		// A server that cannot start or stops on an error (a port in use):
+		// a failure at run time, not a usage error.
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
-		return ExitUsage
+		return ExitInternal
 	}
 	return ExitOK
+}
+
+// snapshotReport scans dir as darb scan --aws-snapshot DIR does (the same
+// flags, defaults and pipeline: buildReport) and returns the report.
+func snapshotReport(ctx context.Context, dir string, stderr io.Writer, env *Env) (*schema.Report, ExitCode) {
+	f, ok := parseScan([]string{"--aws-snapshot", dir, "--format", "json"}, stderr)
+	if !ok {
+		return nil, ExitUsage
+	}
+	return buildReport(ctx, f, stderr, env)
 }

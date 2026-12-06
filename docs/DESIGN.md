@@ -181,7 +181,7 @@ generates. Rules for reading the table:
 | `internal/rules/posture` | core | `internal/model`, `internal/arn`, `internal/eval`, `internal/eval/match`, `internal/graph`, `internal/paths`, `internal/rules`, `internal/scoring`, `internal/access` | — | tests: `internal/iampolicy` |
 | `internal/safeio` | io | — (leaf) | — | — |
 | `internal/scoring` | core | `internal/model`, `internal/eval`, `internal/graph`, `internal/paths` | — | — |
-| `internal/serve` | entry | `internal/serve/browser`, `internal/version`, `internal/rules/catalog` | — | — |
+| `internal/serve` | entry | `internal/serve/browser`, `internal/version`, `internal/rules/catalog`, `pkg/schema` | — | — |
 | `internal/serve/browser` | entry | — (leaf) | — | std: `os/exec` |
 | `internal/verify` | core | `internal/model`, `internal/eval`, `internal/graph`, `internal/access`, `internal/paths`, `internal/rules`, `internal/remediate`, `internal/findings` | — | — |
 | `internal/version` | pure | — (leaf) | — | std: `runtime/debug` |

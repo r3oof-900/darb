@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Run listens on 127.0.0.1 only, writes the launch file in the cache
@@ -129,5 +131,32 @@ func TestNoBrowserPrintsTheLink(t *testing.T) {
 		if err := <-done; err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// Stopping is a normal stop even when a connection was opened and never
+// used (a browser connects ahead): Run returns nil within the grace, not an
+// error after net/http's five seconds.
+func TestStopWithAnIdleConnection(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	ready := make(chan *Server, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- Run(ctx, &Options{NoBrowser: true, Ready: func(s *Server) { ready <- s }})
+	}()
+	s := <-ready
+	var d net.Dialer
+	conn, err := d.DialContext(t.Context(), "tcp", s.Addr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	start := time.Now()
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("stop with an idle connection: %v", err)
+	}
+	if d := time.Since(start); d > shutdownGrace+time.Second {
+		t.Errorf("stopping took %v", d)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/r3oof-900/darb/internal/serve/browser"
+	"github.com/r3oof-900/darb/pkg/schema"
 )
 
 // loopback is the only address darb serve listens on (no option changes
@@ -36,6 +37,9 @@ type Options struct {
 	Now      func() time.Time
 	// Ready, when set, is called once the server listens (tests).
 	Ready func(s *Server)
+	// Report is the report the API serves (darb serve --snapshot: scanned
+	// once at start); nil: no scan loaded.
+	Report *schema.Report
 }
 
 // Server is one darb serve process: its port, its launch token and its
@@ -46,13 +50,14 @@ type Server struct {
 	sessions *sessions
 	launch   *launchFile
 	handler  http.Handler
+	rep      *schema.Report
 }
 
 // Addr is the address the server listens on.
 func (s *Server) Addr() string { return net.JoinHostPort(loopback, strconv.Itoa(s.port)) }
 
-func newServer(port int, log *slog.Logger, now func() time.Time) (*Server, error) {
-	s := &Server{port: port, log: log, launch: &launchFile{}}
+func newServer(port int, log *slog.Logger, now func() time.Time, rep *schema.Report) (*Server, error) {
+	s := &Server{port: port, log: log, launch: &launchFile{}, rep: rep}
 	s.sessions = newSessions(now, s.launch.remove)
 	h, err := s.routes()
 	if err != nil {
@@ -76,7 +81,7 @@ func Run(ctx context.Context, o *Options) error {
 		_ = ln.Close()
 		return errors.New("serve: not a TCP listener")
 	}
-	s, err := newServer(addr.Port, o.Log, o.Now)
+	s, err := newServer(addr.Port, o.Log, o.Now, o.Report)
 	if err != nil {
 		_ = ln.Close()
 		return err
@@ -110,14 +115,22 @@ func Run(ctx context.Context, o *Options) error {
 			return fmt.Errorf("serve: %w", err)
 		}
 	}
-	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	// Requests in flight get a short grace; then whatever is still open is
+	// closed. A connection a browser opened ahead and never used counts as
+	// active for five seconds in net/http: stopping must not wait on it,
+	// nor fail because of it (Ctrl+C is a normal stop).
+	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownGrace)
 	defer cancel()
 	if err := srv.Shutdown(stop); err != nil {
-		return fmt.Errorf("serve: stop: %w", err)
+		_ = srv.Close()
 	}
 	_, _ = fmt.Fprintln(o.Out, "darb serve: stopped")
 	return nil
 }
+
+// shutdownGrace: how long requests in flight may finish when the server
+// stops.
+const shutdownGrace = 2 * time.Second
 
 func defaults(o *Options) {
 	if o.Out == nil {
