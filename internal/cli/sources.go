@@ -23,14 +23,22 @@ import (
 // maxConfig bounds the AWS config file read.
 const maxConfig = 1 << 20
 
-// readSources reads the names a live scan may use.
-func readSources(env *Env) (*serve.Sources, error) {
+// readSources reads the names a live scan may use; extra are the regions
+// of darb serve --aws-region (already checked).
+func readSources(env *Env, extra []string) (*serve.Sources, error) {
 	profiles, regions, err := awsConfigNames(env)
 	if err != nil {
 		return nil, err
 	}
-	for _, k := range []string{"AWS_REGION", "AWS_DEFAULT_REGION"} {
-		if r := env.getenv(k); regionName(r) && !slices.Contains(regions, r) {
+	// default is always offered: its credentials may be in the credentials
+	// file or the environment only, which are not read here; the AWS SDK
+	// resolves them as usual. The name alone is no secret.
+	if !slices.Contains(profiles, "default") {
+		profiles = append([]string{"default"}, profiles...)
+	}
+	more := append([]string{env.getenv("AWS_REGION"), env.getenv("AWS_DEFAULT_REGION")}, extra...)
+	for _, r := range more {
+		if regionName(r) && !slices.Contains(regions, r) {
 			regions = append(regions, r)
 		}
 	}

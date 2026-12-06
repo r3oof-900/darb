@@ -10,6 +10,7 @@ darb serve                       # a free port; opens the browser
 darb serve --snapshot DIR        # scans the bundle once, at start, and serves its report
 darb serve --port 8765           # a fixed port
 darb serve --no-browser          # prints the link instead
+darb serve --aws-region us-east-1 --aws-region ap-southeast-2   # regions live scans may choose
 ```
 
 The data comes from two places: `--snapshot DIR`, scanned at start exactly
