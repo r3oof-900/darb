@@ -148,12 +148,12 @@ current-context: kind-a
 	env := &Env{Getenv: func(k string) string {
 		return map[string]string{"AWS_CONFIG_FILE": config, "AWS_SHARED_CREDENTIALS_FILE": creds, "AWS_REGION": "eu-west-3", "AWS_DEFAULT_REGION": "not a region"}[k]
 	}}
-	src, err := readSources(env)
+	src, err := readSources(env, []string{"ca-central-1", "us-east-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(src.AWSProfiles, []string{"default", "audit"}) ||
-		!slices.Equal(src.Regions, []string{"ap-southeast-2", "eu-west-3", "us-east-1"}) ||
+		!slices.Equal(src.Regions, []string{"ap-southeast-2", "ca-central-1", "eu-west-3", "us-east-1"}) ||
 		!slices.Equal(src.K8sContexts, []string{"kind-a", "kind-b"}) {
 		t.Fatalf("sources %+v", src)
 	}
@@ -166,12 +166,21 @@ current-context: kind-a
 			t.Errorf("the sources hold %q: %s", bad, out)
 		}
 	}
-	// No config file, no kubeconfig: no names, no error.
+	// No config file, no kubeconfig: default only (its credentials may be
+	// in the credentials file or the environment), no region, no context.
 	t.Setenv("KUBECONFIG", filepath.Join(dir, "none"))
 	src, err = readSources(&Env{Getenv: func(k string) string {
 		return map[string]string{"AWS_CONFIG_FILE": filepath.Join(dir, "none")}[k]
-	}})
-	if err != nil || len(src.AWSProfiles)+len(src.Regions)+len(src.K8sContexts) != 0 {
+	}}, nil)
+	if err != nil || !slices.Equal(src.AWSProfiles, []string{"default"}) || len(src.Regions)+len(src.K8sContexts) != 0 {
 		t.Fatalf("no files: %+v %v", src, err)
+	}
+	// A config file without [default]: default comes first, then its own.
+	only := write("config-no-default", "[profile audit]\nregion = us-east-1\n")
+	src, err = readSources(&Env{Getenv: func(k string) string {
+		return map[string]string{"AWS_CONFIG_FILE": only}[k]
+	}}, []string{"ap-southeast-2"})
+	if err != nil || !slices.Equal(src.AWSProfiles, []string{"default", "audit"}) || !slices.Equal(src.Regions, []string{"ap-southeast-2", "us-east-1"}) {
+		t.Fatalf("no [default]: %+v %v", src, err)
 	}
 }

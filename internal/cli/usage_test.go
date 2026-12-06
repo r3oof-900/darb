@@ -43,6 +43,8 @@ func TestEveryUsageErrorSaysSomething(t *testing.T) {
 		{"serve", "extra"},
 		{"serve", "--port", "70000"},
 		{"serve", "--port", "-1"},
+		{"serve", "--aws-region", "us-east"},
+		{"serve", "--aws-region", "us-east-1", "--aws-region", "../../.aws/credentials"},
 		{"serve", "--listen", "0.0.0.0"}, // no option to listen elsewhere
 	} {
 		code, _, errOut := run(t, args...)

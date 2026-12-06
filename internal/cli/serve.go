@@ -10,7 +10,8 @@ import (
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
-// serveCmd: darb serve [--snapshot DIR] [--port N] [--no-browser]. It
+// serveCmd: darb serve [--snapshot DIR] [--port N] [--no-browser]
+// [--aws-region R]...  It
 // listens on 127.0.0.1 only (no option changes that), prints or opens the
 // link that opens a session, and runs until interrupted (docs/SERVE.md).
 // With --snapshot, the snapshot is scanned once, at start, exactly as
@@ -23,8 +24,16 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 	port := fs.Int("port", 0, "port on 127.0.0.1 (default: a free port the system chooses)")
 	noBrowser := fs.Bool("no-browser", false, "print the link instead of opening a browser")
 	snapshot := fs.String("snapshot", "", "scan this snapshot bundle (darb collect-snapshot) at start and serve its report")
+	var regions list
+	fs.Var(&regions, "aws-region", "a region live scans may choose, beside those of the AWS config file and AWS_REGION (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
+	}
+	for _, r := range regions {
+		if !regionName(r) {
+			_, _ = fmt.Fprintf(stderr, "darb: --aws-region %q is not a region (like us-east-1)\n", r)
+			return ExitUsage
+		}
 	}
 	if fs.NArg() > 0 {
 		_, _ = fmt.Fprintf(stderr, "darb: serve takes no arguments, not %q\n", fs.Args())
@@ -44,7 +53,7 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 	}
 	err := serve.Run(ctx, &serve.Options{
 		Port: *port, NoBrowser: *noBrowser, Out: stdout, Log: env.log, Report: rep,
-		Scanner: &liveScanner{env: env},
+		Scanner: &liveScanner{env: env, regions: regions},
 	})
 	if err != nil {
 		// A server that cannot start or stops on an error (a port in use):

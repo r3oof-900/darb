@@ -126,14 +126,19 @@ the browser. When it succeeds, its report is the one `/findings`, `/paths`,
 
 Names only, read when asked:
 
-- `aws_profiles`: the `[default]` and `[profile NAME]` sections of the AWS
-  config file (`AWS_CONFIG_FILE`, else `~/.aws/config`), in the file's
-  order. **The credentials file is not read**, so a profile defined only
-  there is not listed.
+- `aws_profiles`: `default`, always (its credentials may be in the
+  credentials file or the environment; the AWS SDK resolves them as usual),
+  then the `[profile NAME]` sections of the AWS config file
+  (`AWS_CONFIG_FILE`, else `~/.aws/config`), in the file's order. **The
+  credentials file is not read**, so another profile defined only there is
+  not listed.
 - `k8s_contexts`: the contexts of the kubeconfig (`$KUBECONFIG`, then
   `~/.kube/config`), sorted; nothing of their users or clusters.
-- `regions`: the `region` values of the config file's profiles, and
-  `AWS_REGION` and `AWS_DEFAULT_REGION`, sorted.
+- `regions`: the `region` values of the config file's profiles,
+  `AWS_REGION`, `AWS_DEFAULT_REGION`, and each `darb serve --aws-region R`
+  (repeatable; a value that is not a region is a usage error at start),
+  sorted. There is no built-in list of every region: when this list is
+  empty, add a region in one of these three places.
 - A name with a space, a control character or `=` is left out (it could
   not be passed to `--live-k8s CONTEXT[=CLUSTER]`).
 

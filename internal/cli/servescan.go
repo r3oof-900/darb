@@ -20,10 +20,13 @@ import (
 // client-go resolve the credentials, which never leave this process.
 type liveScanner struct {
 	env *Env
+	// regions: darb serve --aws-region, regions offered beside the config
+	// file's and the environment's.
+	regions []string
 }
 
 // Sources reads the names (internal/cli/sources.go).
-func (l *liveScanner) Sources() (*serve.Sources, error) { return readSources(l.env) }
+func (l *liveScanner) Sources() (*serve.Sources, error) { return readSources(l.env, l.regions) }
 
 // Scan runs one scan.
 func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *serve.Feed) (*schema.Report, error) {

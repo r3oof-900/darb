@@ -35,7 +35,7 @@ const usage = `usage:
   darb doctor [--probe-aws [--aws-profile P] [--aws-region R]] [--probe-k8s CONTEXT [--kubeconfig FILE]]
   darb rules list
   darb rules show RULE-ID
-  darb serve [--snapshot DIR] [--port N] [--no-browser]   (a local web interface on 127.0.0.1; docs/SERVE.md)
+  darb serve [--snapshot DIR] [--port N] [--no-browser] [--aws-region R]...   (a local web interface on 127.0.0.1; docs/SERVE.md)
   darb version
 Global flags, anywhere: --log-format text|json (logs on standard error, redacted), --debug.
 Paths are relative to --root (default "."). Exit codes: 0 clean, 1 findings at or

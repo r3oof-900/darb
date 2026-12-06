@@ -29,6 +29,11 @@ these.
     succeeds is the one the read API serves. Nothing is written to disk.
   - The live collectors take an optional progress callback; the report,
     its digests and its JSON are the same with and without it.
+  - `darb serve --aws-region R` (repeatable) adds regions live scans may
+    choose, beside the config file's and `AWS_REGION`/`AWS_DEFAULT_REGION`;
+    a value that is not a region is a usage error. `/sources` always offers
+    the `default` profile, even with no config file (credentials-only or
+    environment users).
 
 ## v0.1.0 (2026-12-05)
 
