@@ -46,8 +46,8 @@ func testReport() *schema.Report {
 	read := hop("CAN_READ", tRole, "aws:iam:role", tBucket, "aws:s3:bucket")
 	read.Cut = "cut"
 	critical := pathFinding("fp-critical", "critical", 729,
-		hop("RUNS_AS", tWorkload, "k8s:Deployment", tSA, "k8s:ServiceAccount"),
-		hop("ASSUMES", tSA, "k8s:ServiceAccount", tRole, "aws:iam:role"),
+		hop("RUNS_AS", tWorkload, "k8s:workload", tSA, "k8s:serviceaccount"),
+		hop("ASSUMES", tSA, "k8s:serviceaccount", tRole, "aws:iam:role"),
 		hop("CAN_READ_PLAINTEXT", tRole, "aws:iam:role", tBucket, "aws:s3:bucket",
 			read,
 			hop("CAN_DECRYPT", tRole, "aws:iam:role", tKey, "aws:kms:key"),

@@ -2149,15 +2149,42 @@ a.back {
 }
 
 .pill {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 200px;
   white-space: nowrap;
   font-size: 11px;
   padding: 3px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--node);
+}
+
+.pill-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The lane's icon, as on the map: the entry, an identity, the access it
+   uses, the crown jewel. */
+.pill-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--faint);
+}
+
+.pill-icon.entry {
+  color: var(--amber);
+}
+
+.pill-icon.identity {
+  color: var(--icon-ink);
+}
+
+.pill-icon.jewel {
+  color: var(--red-text);
 }
 
 .pill.jewel {
@@ -2293,6 +2320,9 @@ a.back {
 }
 
 .hop-lane {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   font: 700 10px var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2537,6 +2567,64 @@ a.back {
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--icon-ink);
+}
+
+/* ---------- Fixes ---------- */
+
+.fixes-section {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fixes-section.decide {
+  border-color: var(--amber);
+}
+
+.fixes-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fix-paths {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fix-path-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.fix-path-link:hover {
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.fix-path-note {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fix-path-note.alone {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.nofix-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 /* ---------- Narrow screens ---------- */

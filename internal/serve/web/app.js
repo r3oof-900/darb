@@ -7,6 +7,7 @@ import { APIError, exchange, get, hasSession } from "./js/api.js";
 import { $, el, free, icon, ltr, placeIcons, shown } from "./js/dom.js";
 import { apply, num, onChange, setLang, setTheme, t } from "./js/i18n.js";
 import * as findings from "./js/findings.js";
+import * as fixes from "./js/fixes.js";
 import * as overview from "./js/overview.js";
 import { draw, empty, fit } from "./js/pathmap.js";
 import { open as openPicker } from "./js/picker.js";
@@ -77,8 +78,8 @@ async function load() {
 }
 
 // route: the view the address asks for: the overview (#/, or none), the
-// findings (#/findings; ?gaps opens the coverage gaps) or one finding
-// (#/findings/<fingerprint>).
+// findings (#/findings; ?gaps opens the coverage gaps), one finding
+// (#/findings/<fingerprint>) or the fixes (#/fixes).
 function route() {
   const h = location.hash;
   const m = /^#\/findings\/([^?]+)$/.exec(h);
@@ -87,6 +88,9 @@ function route() {
   }
   if (/^#\/findings(\?|$)/.test(h)) {
     return { view: "findings", gaps: h.endsWith("?gaps") };
+  }
+  if (h === "#/fixes") {
+    return { view: "fixes" };
   }
   return { view: "overview" };
 }
@@ -101,7 +105,8 @@ async function drawView() {
   shown($("search-box"), over);
   for (const [id, on] of [
     ["nav-overview", over],
-    ["nav-findings", !over],
+    ["nav-findings", r.view === "findings" || r.view === "finding"],
+    ["nav-fixes", r.view === "fixes"],
   ]) {
     if (on) {
       $(id).setAttribute("aria-current", "page");
@@ -110,7 +115,7 @@ async function drawView() {
     }
   }
   const title = $("view-title");
-  title.dataset.t = over ? "overview" : "findings";
+  title.dataset.t = over ? "overview" : r.view === "fixes" ? "fixes" : "findings";
   title.textContent = t(title.dataset.t);
   if (over) {
     if (state.data) {
@@ -125,6 +130,8 @@ async function drawView() {
   try {
     if (r.view === "finding") {
       await findings.detail(r.fp);
+    } else if (r.view === "fixes") {
+      await fixes.draw(state.status.loaded_at);
     } else {
       await findings.list(state.status.loaded_at, r.gaps);
     }

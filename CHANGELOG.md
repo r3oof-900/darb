@@ -54,6 +54,10 @@ these.
     New `GET /api/v1/coverage`; `GET /api/v1/status` gives `loaded_at`. In
     `/graph`, `part` is set only on an edge that is no drawn path's own
     hop.
+  - **The fixes screen**: every distinct change once, the decisions first,
+    with the paths each closes. `GET /api/v1/findings` gives each path's
+    node `lanes`. A Kubernetes service account, user or group is now in
+    the identity lane of `/graph` (it was drawn as access).
 
 ## v0.1.0 (2026-12-05)
 

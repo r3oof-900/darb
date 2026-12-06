@@ -48,12 +48,16 @@ reloads finds a running scan again.
 ### `GET /api/v1/findings`
 
 ```json
-{"summary": {…}, "findings": [ <finding>, … ]}
+{"summary": {…}, "findings": [ <finding>, … ],
+ "lanes": {"<fingerprint>": ["entry", "identity", "access", "jewel"], …}}
 ```
 
 Every finding (path and posture), in the report's order: score, then rule,
 entry, jewel and resource. The same findings, order, scores and severities
-as `darb scan --format json` on the same input.
+as `darb scan --format json` on the same input. `lanes` gives each path
+finding's nodes their lanes, in path order (its entry, then each hop's
+target), as `/graph?path=` draws that path: the page marks each name with
+its lane's icon.
 
 ### `GET /api/v1/coverage`
 

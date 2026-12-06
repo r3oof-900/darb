@@ -4,7 +4,7 @@
 browser. The interface calls the same engine the command line runs; it has
 no analysis of its own. This page is its security design (PR 8.1, the
 server; PR 8.3, live scans; PR 8.4, the overview screen; PR 8.5, the
-findings; the other screens come in later PRs).
+findings and the fixes; the other screens come in later PRs).
 
 ```sh
 darb serve                       # a free port; opens the browser
@@ -127,8 +127,16 @@ finding's page (`#/findings/<fingerprint>`) shows its path node by node
 (lanes from `/graph`, the cut marked), the cheapest fix step by step
 (decisions first; a fix that only decides unknowns costs "Decision", not
 0), the alternative, what would decide an unconfirmed path, the evidence,
-the location and the explanation. Previewing and applying a fix come in a
-later PR; AWS commands are only ever shown.
+the location and the explanation. Each name of a path carries its lane's
+icon (entry, identity, access, crown jewel), its kind in the title.
+
+The fixes (`#/fixes`) list every distinct change of the paths' cheapest
+fixes once: the decisions first (an unknown to decide; no permission
+changes), then the changes, those in the most paths first, each with the
+paths whose fix includes it (and whether it closes each alone), then the
+paths with no fix within the constraints. Previewing and applying a fix
+come in a later PR; AWS commands are only ever shown. "Compare with
+earlier scan" and "Export report" are shown disabled ("Coming soon").
 
 Arabic and English (`dir="rtl"` for Arabic), dark and light: the choice is
 kept in the browser's `localStorage`. With `prefers-reduced-motion`, nothing
