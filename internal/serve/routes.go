@@ -49,24 +49,41 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("GET /api/v1/paths", s.authed(s.paths))
 	mux.HandleFunc("GET /api/v1/graph", s.authed(s.graph))
 	mux.HandleFunc("GET /api/v1/fixes", s.authed(s.fixes))
+	mux.HandleFunc("GET /api/v1/sources", s.authed(s.sources))
+	mux.HandleFunc("POST /api/v1/scans", s.authed(s.startScan))
+	mux.HandleFunc("POST /api/v1/scans/{id}/cancel", s.authed(s.cancelScan))
+	mux.HandleFunc("GET /api/v1/scans/{id}/events", s.authed(s.scanEvents))
 	return mux, nil
 }
 
-// statusBody is GET /api/v1/status: what this build is, and whether a scan
-// is loaded (its findings by severity). The sources of a live scan come
-// with PR 8.3.
+// statusBody is GET /api/v1/status: what this build is, whether a scan
+// is loaded (its findings by severity), whether live scans are available,
+// and the last live scan (its id and state), so a page that reloads
+// finds a running scan again.
 type statusBody struct {
 	Version     string          `json:"version"`
 	Commit      string          `json:"commit"`
 	RuleCatalog string          `json:"rule_catalog"`
 	Scan        *schema.Summary `json:"scan"`
+	LiveScans   bool            `json:"live_scans"`
+	LiveScan    *liveScanBody   `json:"live_scan"`
+}
+
+type liveScanBody struct {
+	ID    string `json:"id"`
+	State string `json:"state"`
 }
 
 func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 	v := version.Get()
-	body := statusBody{Version: v.Version, Commit: v.Commit, RuleCatalog: catalog.Version}
-	if s.rep != nil {
-		body.Scan = &s.rep.Summary
+	body := statusBody{Version: v.Version, Commit: v.Commit, RuleCatalog: catalog.Version, LiveScans: s.scanner != nil}
+	if rep := s.rep.Load(); rep != nil {
+		body.Scan = &rep.Summary
 	}
+	s.scans.mu.Lock()
+	if cur := s.scans.current; cur != nil {
+		body.LiveScan = &liveScanBody{ID: cur.id, State: cur.state}
+	}
+	s.scans.mu.Unlock()
 	writeJSON(w, http.StatusOK, body)
 }

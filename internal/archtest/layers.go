@@ -128,6 +128,7 @@ func coreRules() []*Rule {
 			"internal/rules", "internal/remediate", "internal/findings",
 		}},
 		{Package: "internal/coverage", Layer: LayerCore},
+		{Package: "internal/progress", Layer: LayerCore},
 	}
 }
 
@@ -212,7 +213,7 @@ func ioRules() []*Rule {
 		},
 		{
 			Package: "internal/collect/k8s/live", Layer: LayerIO,
-			Internal: []string{"internal/collect", "internal/coverage", "internal/collect/k8sraw"},
+			Internal: []string{"internal/collect", "internal/coverage", "internal/collect/k8sraw", "internal/progress"},
 			External: plus(k8sExt, extAWSSDK, extSmithy, extXSync),
 			TestInternal: []string{
 				"internal/collect/k8s/manifests", "internal/normalize", "internal/normalize/k8s", "internal/safeio", "internal/model",
@@ -231,7 +232,7 @@ func ioRules() []*Rule {
 		},
 		{
 			Package: "internal/collect/awslive", Layer: LayerIO,
-			Internal:     []string{"internal/collect", "internal/coverage", "internal/collect/awsraw"},
+			Internal:     []string{"internal/collect", "internal/coverage", "internal/collect/awsraw", "internal/progress"},
 			External:     []string{extAWSSDK, extSmithy, extXSync},
 			TestInternal: []string{"internal/collect/awslive/awsfake"},
 		},
@@ -255,7 +256,7 @@ func entryRules() []*Rule {
 				"internal/scoring", "internal/findings", "internal/remediate", "internal/verify",
 				"internal/patch", "internal/report/...", "internal/llm/...", "internal/coverage",
 				"internal/redact", "internal/safeio", "internal/version", "internal/managedpolicies",
-				"pkg/schema",
+				"internal/progress", "pkg/schema",
 			},
 			External:     []string{extXSync},
 			TestInternal: []string{"internal/eval/condition", "internal/eval/match", "internal/collect/awslive/awsfake"},
@@ -264,7 +265,7 @@ func entryRules() []*Rule {
 			Package: "internal/cli", Layer: LayerEntry,
 			Internal: []string{
 				"internal/app", "internal/config", "internal/rules", "internal/rules/catalog",
-				"internal/version", "internal/redact", "internal/serve", "pkg/schema",
+				"internal/version", "internal/redact", "internal/serve", "internal/progress", "pkg/schema",
 			},
 			External: []string{extCobra},
 			// os/exec only for `git status` before `remediate --write`.
@@ -273,9 +274,10 @@ func entryRules() []*Rule {
 		},
 		{
 			// darb serve: the local web interface (docs/SERVE.md); net/http,
-			// never a program (os/exec stays denied).
+			// never a program (os/exec stays denied). internal/redact: every
+			// error and log line of a live scan is redacted before it is sent.
 			Package: "internal/serve", Layer: LayerEntry,
-			Internal: []string{"internal/serve/browser", "internal/version", "internal/rules/catalog", "pkg/schema"},
+			Internal: []string{"internal/serve/browser", "internal/version", "internal/rules/catalog", "internal/redact", "pkg/schema"},
 		},
 		{
 			// os/exec only to open the launch file in the default browser:

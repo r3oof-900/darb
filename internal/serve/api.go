@@ -10,10 +10,10 @@ import (
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
-// The read API (PR 8.2, docs/API.md): the report of the scan darb serve
-// made once at start (--snapshot), held in memory, served in the
-// structures of darb scan --format json (pkg/schema). Nothing here takes a
-// path or starts a scan.
+// The read API (PR 8.2, docs/API.md): the loaded report (the snapshot
+// darb serve scanned at start, then the last live scan that succeeded),
+// held in memory, served in the structures of darb scan --format json
+// (pkg/schema). Nothing here takes a path or starts a scan.
 
 const (
 	// defaultLimit and maxLimit: the page size of /paths (a larger limit
@@ -26,10 +26,11 @@ const (
 
 // report: the loaded report, or a 404 that says how to load one.
 func (s *Server) report(w http.ResponseWriter) *schema.Report {
-	if s.rep == nil {
-		fail(w, http.StatusNotFound, "no scan loaded: start darb serve --snapshot DIR")
+	rep := s.rep.Load()
+	if rep == nil {
+		fail(w, http.StatusNotFound, "no scan loaded: run a live scan, or start darb serve --snapshot DIR")
 	}
-	return s.rep
+	return rep
 }
 
 // findingsBody is GET /api/v1/findings: every finding, in the report's

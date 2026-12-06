@@ -213,6 +213,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/safeio$"
             - "github.com/r3oof-900/darb/internal/version$"
             - "github.com/r3oof-900/darb/internal/managedpolicies$"
+            - "github.com/r3oof-900/darb/internal/progress$"
             - "github.com/r3oof-900/darb/pkg/schema$"
             - "golang.org/x/sync$"
             - "golang.org/x/sync/"
@@ -333,6 +334,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/version$"
             - "github.com/r3oof-900/darb/internal/redact$"
             - "github.com/r3oof-900/darb/internal/serve$"
+            - "github.com/r3oof-900/darb/internal/progress$"
             - "github.com/r3oof-900/darb/pkg/schema$"
             - "github.com/spf13/cobra$"
             - "github.com/spf13/cobra/"
@@ -381,6 +383,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/collect$"
             - "github.com/r3oof-900/darb/internal/coverage$"
             - "github.com/r3oof-900/darb/internal/collect/awsraw$"
+            - "github.com/r3oof-900/darb/internal/progress$"
             - "github.com/aws/aws-sdk-go-v2$"
             - "github.com/aws/aws-sdk-go-v2/"
             - "github.com/aws/smithy-go$"
@@ -498,6 +501,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/collect$"
             - "github.com/r3oof-900/darb/internal/coverage$"
             - "github.com/r3oof-900/darb/internal/collect/k8sraw$"
+            - "github.com/r3oof-900/darb/internal/progress$"
             - "k8s.io/api$"
             - "k8s.io/api/"
             - "k8s.io/apimachinery$"
@@ -1454,6 +1458,40 @@ linters:
               desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
             - pkg: "testing"
               desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+        internal-progress:
+          list-mode: strict
+          files:
+            - "**/internal/progress/*.go"
+            - "!$test"
+          allow:
+            - "$gostd"
+          deny:
+            - pkg: "os"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "net"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "io/fs"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "io/ioutil"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "log"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "syscall"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "math/rand"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "crypto/rand"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "runtime/debug"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "plugin"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "unsafe"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "text/template"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+            - pkg: "testing"
+              desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
         internal-redact:
           list-mode: strict
           files:
@@ -2069,6 +2107,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/serve/browser$"
             - "github.com/r3oof-900/darb/internal/version$"
             - "github.com/r3oof-900/darb/internal/rules/catalog$"
+            - "github.com/r3oof-900/darb/internal/redact$"
             - "github.com/r3oof-900/darb/pkg/schema$"
           deny:
             - pkg: "os/exec"
@@ -2324,10 +2363,10 @@ linters:
           - revive
         text: 'deep-exit'
       # BEGIN GENERATED: core-paths (task gen) — DO NOT EDIT
-      - path-except: '^(internal/access|internal/arn|internal/classify|internal/coverage|internal/eval|internal/eval/condition|internal/eval/match|internal/findings|internal/graph|internal/iampolicy|internal/model|internal/paths|internal/remediate|internal/rules|internal/rules/catalog|internal/rules/escalation|internal/rules/pathrules|internal/rules/posture|internal/scoring|internal/verify)/[^/]+\.go$'
+      - path-except: '^(internal/access|internal/arn|internal/classify|internal/coverage|internal/eval|internal/eval/condition|internal/eval/match|internal/findings|internal/graph|internal/iampolicy|internal/model|internal/paths|internal/progress|internal/remediate|internal/rules|internal/rules/catalog|internal/rules/escalation|internal/rules/pathrules|internal/rules/posture|internal/scoring|internal/verify)/[^/]+\.go$'
         linters:
           - gochecknoglobals
-      - path-except: '^(internal/access|internal/arn|internal/classify|internal/coverage|internal/eval|internal/eval/condition|internal/eval/match|internal/findings|internal/graph|internal/iampolicy|internal/model|internal/paths|internal/remediate|internal/rules|internal/rules/catalog|internal/rules/escalation|internal/rules/pathrules|internal/rules/posture|internal/scoring|internal/verify)/[^/]+\.go$'
+      - path-except: '^(internal/access|internal/arn|internal/classify|internal/coverage|internal/eval|internal/eval/condition|internal/eval/match|internal/findings|internal/graph|internal/iampolicy|internal/model|internal/paths|internal/progress|internal/remediate|internal/rules|internal/rules/catalog|internal/rules/escalation|internal/rules/pathrules|internal/rules/posture|internal/scoring|internal/verify)/[^/]+\.go$'
         linters:
           - forbidigo
         text: 'time\.Now'

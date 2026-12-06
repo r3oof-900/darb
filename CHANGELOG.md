@@ -18,6 +18,17 @@ these.
   - Exit codes: 2 for a bad argument, 4 when the server cannot start (a
     port in use); a snapshot that cannot be scanned gives `darb scan`'s
     code.
+  - **Live scans** from the page: `GET /api/v1/sources` lists AWS profiles
+    (from the config file; the credentials file is not read), regions and
+    kubeconfig contexts, names only; `POST /api/v1/scans` takes names from
+    that list only and runs `darb scan --live-aws`'s pipeline, read only,
+    one at a time (`409`), cancellable; `GET /api/v1/scans/{id}/events`
+    streams its phases, services, progress, log lines, paths found and
+    its end (server-sent events; progress coalesced for a slow page; any
+    text that holds a secret is withheld). The report of a scan that
+    succeeds is the one the read API serves. Nothing is written to disk.
+  - The live collectors take an optional progress callback; the report,
+    its digests and its JSON are the same with and without it.
 
 ## v0.1.0 (2026-12-05)
 
