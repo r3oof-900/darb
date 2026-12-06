@@ -1,0 +1,222 @@
+// The overview's cards: the KPIs (from the report's summary, /paths and
+// /fixes), the most dangerous paths, and the fix of the selected path.
+
+import { $, el, icon, setVars, shown } from "./dom.js";
+import { num, reducedMotion, t } from "./i18n.js";
+import { shortName } from "./pathmap.js";
+
+const SHOWN_PATHS = 6;
+
+// stepKey: one change, whichever paths it is in.
+function stepKey(s) {
+  return [s.edge, s.side, s.fix_kind, s.policy].join("\u0000");
+}
+
+// changes: the distinct changes of every path's fix (their costs).
+function changes(fixes) {
+  const m = new Map();
+  for (const f of fixes) {
+    for (const s of f.fix || []) {
+      m.set(stepKey(s), s.cost || 0);
+    }
+  }
+  return [...m.values()];
+}
+
+// kpis draws the four cards. data: {summary, gaps, total, paths, fixes}
+// (gaps: the report's coverage gaps, from /status).
+export function kpis(data, animate) {
+  const s = data.summary;
+  const sev = s.by_severity || {};
+  const crit = sev.critical || 0;
+  const gaps = data.gaps || 0;
+  const costs = changes(data.fixes).sort((a, b) => b - a);
+  const cards = [
+    {
+      cls: "red",
+      icon: "route",
+      label: t("kpiPaths"),
+      value: data.total,
+      note: s.unconfirmed ? t("kpiPathsSome", { n: num(s.unconfirmed) }) : t("kpiPathsAll"),
+      bars: data.paths.slice(0, 12).map((p) => p.score),
+    },
+    {
+      cls: "crit",
+      icon: "warn",
+      label: t("kpiCrit"),
+      value: crit,
+      note: crit ? t("kpiCritSome") : t("kpiCritNone"),
+      bars: ["critical", "high", "medium", "low", "info"].map((k) => sev[k] || 0),
+    },
+    {
+      cls: "",
+      icon: "wrench",
+      label: t("kpiChanges"),
+      value: costs.length,
+      note: t("kpiChangesNote", { n: num(s.findings) }),
+      bars: costs.slice(0, 12),
+    },
+    {
+      // 0: blue, no gaps; more: amber, and (with PR 8.5) their details.
+      cls: gaps ? "amber" : "",
+      icon: gaps ? "warn" : "shieldCheck",
+      label: t("kpiGaps"),
+      value: gaps,
+      note: gaps ? t("kpiGapsSome") : t("kpiGapsNone"),
+      bars: null,
+      action: gaps
+        ? el("button", {
+            cls: "link-button",
+            attrs: { type: "button", disabled: true, title: t("soon") },
+            text: t("details"),
+          })
+        : null,
+    },
+  ];
+  const box = $("kpis");
+  box.replaceChildren(...cards.map(card));
+  countUp(box, cards, animate && !reducedMotion());
+}
+
+function card(c) {
+  const bars = c.bars ? (c.bars.length ? c.bars : [0]).map((_, i) => el("span", { cls: i === 0 ? "on" : "" })) : [];
+  return el(
+    "div",
+    { cls: "panel kpi lift " + c.cls },
+    el(
+      "div",
+      { cls: "kpi-head" },
+      el("span", { cls: "kpi-label", text: c.label }),
+      el("span", { cls: "kpi-icon" }, icon(c.icon, 17)),
+    ),
+    el("span", { cls: "kpi-value", text: "0" }),
+    c.bars ? el("div", { cls: "kpi-bars", attrs: { "aria-hidden": "true" } }, bars) : el("div", { cls: "kpi-action" }, c.action),
+    el("span", { cls: "kpi-note", text: c.note }),
+  );
+}
+
+// countUp brings the values and bars up from zero (the design's opening
+// motion), or sets them at once.
+function countUp(box, cards, animate) {
+  const nodes = [...box.children];
+  const set = (k) => {
+    cards.forEach((c, i) => {
+      nodes[i].querySelector(".kpi-value").textContent = num(Math.round(c.value * k)) + (c.suffix || "");
+      if (!c.bars) {
+        return;
+      }
+      const max = Math.max(1, ...c.bars);
+      [...nodes[i].querySelectorAll(".kpi-bars span")].forEach((b, j) => {
+        setVars(b, { "--h": Math.max(3, Math.round(22 * ((c.bars[j] || 0) / max) * k)) + "px" });
+      });
+    });
+  };
+  if (!animate) {
+    set(1);
+    return;
+  }
+  const start = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / 800);
+    set(1 - Math.pow(1 - p, 3));
+    if (p < 1) {
+      requestAnimationFrame(step);
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+// matches: a path the search box finds (its title, entry, jewel or rule).
+function matches(p, q) {
+  if (!q) {
+    return true;
+  }
+  return [p.title, p.entry, p.jewel, p.rule].some((v) => String(v || "").toLowerCase().includes(q));
+}
+
+// paths draws the most dangerous paths (those the search finds).
+export function paths(list, selected, query, pick) {
+  const box = $("paths");
+  const q = query.trim().toLowerCase();
+  const rows = list.filter((p) => matches(p, q)).slice(0, SHOWN_PATHS);
+  if (!rows.length) {
+    box.replaceChildren(el("p", { cls: "empty", text: t("noPaths") }));
+    return;
+  }
+  box.replaceChildren(
+    ...rows.map((p) =>
+      el(
+        "button",
+        {
+          cls: "row",
+          attrs: { type: "button", "aria-pressed": String(p.fingerprint === selected) },
+          on: { click: () => pick(p.fingerprint === selected ? "" : p.fingerprint) },
+        },
+        el("span", { cls: "sev " + p.severity, text: (t("sev")[p.severity] || p.severity) + " " + p.score }),
+        el("span", { cls: "row-title", text: p.title }),
+        el("span", { cls: "chev flip" }, icon("chev", 14)),
+      ),
+    ),
+  );
+}
+
+// fix draws the fix card of path p (its /fixes entry f) among all fixes.
+export function fix(p, f, all) {
+  shown($("fix"), Boolean(p && f));
+  if (!p || !f) {
+    return;
+  }
+  $("fix-path").textContent = p.title;
+  const rem = f.remediation;
+  shown($("fix-verified"), Boolean(rem && (rem.fixes || []).some((x) => x.verified_in_memory)));
+  if (f.no_fix_within_constraints || !(f.fix || []).length) {
+    $("fix-text").textContent = t("noFix");
+    $("fix-cost").textContent = "—";
+    $("fix-closes").textContent = "—";
+    return;
+  }
+  const suggestion = rem && (rem.fixes || []).map((x) => x.suggestion).find(Boolean);
+  $("fix-text").textContent = suggestion || sentence(f.fix);
+  $("fix-cost").textContent = num(f.cut_cost || 0);
+  const n = closes(f, all);
+  $("fix-closes").textContent = n === 1 ? t("closesOne") : t("closesN", { n: num(n) });
+}
+
+// sentence says a fix in words: its first change, and how many more.
+function sentence(steps) {
+  const s = steps[0];
+  let text;
+  if (s.fix_kind === "resolve") {
+    text = t("fixResolve", { resolve: s.resolve || s.policy });
+  } else if (s.fix_kind === "revoke") {
+    text = t("fixRevoke", { policy: s.policy });
+  } else {
+    text = t("fixNarrow", { policy: s.policy });
+  }
+  return steps.length > 1 ? text + t("fixMore", { n: num(steps.length - 1) }) : text;
+}
+
+// closes: the paths whose whole fix is in this one (applying this fix
+// closes them too), this path included.
+function closes(f, all) {
+  const mine = new Set((f.fix || []).map(stepKey));
+  return all.filter((o) => (o.fix || []).length && o.fix.every((s) => mine.has(stepKey(s)))).length;
+}
+
+// badge: the findings count on the side's Findings tab.
+export function badge(n) {
+  const b = $("findings-badge");
+  shown(b, n > 0);
+  b.textContent = num(n);
+}
+
+// alerts: the bell's dot and label (the critical count).
+export function alerts(crit) {
+  shown($("alert-dot"), crit > 0);
+  $("alerts").setAttribute("aria-label", crit > 0 ? t("alertsN", { n: num(crit) }) : t("alerts"));
+}
+
+// pathName: a path for a log line (its entry and jewel, shortened).
+export function pathName(entry, jewel) {
+  return { entry: shortName(entry), jewel: shortName(jewel) };
+}

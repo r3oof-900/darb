@@ -1,66 +1,290 @@
-// darb serve (PR 8.1): trade the link's launch token for a session, then
-// show what this server is. Text only is written to the page
-// (textContent): nothing from the server is parsed as HTML.
+// darb serve's page: the overview. It trades the link's launch token for a
+// session, then shows the loaded report (GET /api/v1/status, /paths, /fixes,
+// /graph) and the live scan (its server-sent events). Everything is built
+// with the DOM: nothing from the server is parsed as HTML.
 
-const SESSION = "darb-session"; // sessionStorage: this tab, this origin only
+import { APIError, exchange, get, hasSession } from "./js/api.js";
+import { $, el, icon, placeIcons, shown } from "./js/dom.js";
+import { apply, num, onChange, setLang, setTheme, t } from "./js/i18n.js";
+import * as overview from "./js/overview.js";
+import { draw, empty, fit } from "./js/pathmap.js";
+import { open as openPicker } from "./js/picker.js";
+import * as scan from "./js/scan.js";
 
-function say(text) {
-  document.getElementById("state").textContent = text;
+const MAP_TOP = 6; // the map draws the most severe paths: as many as the list shows
+
+const state = {
+  status: null,
+  data: null, // {summary, total, paths, fixes}
+  graph: null,
+  selected: "",
+  query: "",
+  firstLoad: true,
+};
+
+function notice(text, isError = true) {
+  const n = $("notice");
+  n.classList.toggle("error", isError);
+  n.textContent = text;
+  shown(n, Boolean(text));
 }
 
-// exchange trades the launch token (once) for the session: the server sets
-// the HttpOnly cookie and returns the header secret.
-async function exchange(token) {
-  const r = await fetch("/api/v1/session", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ token }),
-  });
-  const body = await r.json();
-  if (!r.ok) {
-    throw new Error(body.error);
+// load reads the loaded report: its summary, its paths (up to 200, enough
+// for the cards and the search) and their fixes, then draws.
+async function load() {
+  state.status = await get("/api/v1/status");
+  $("version").textContent = "darb " + state.status.version;
+  scan.setAvailable(state.status.live_scans);
+  if (!state.status.scan) {
+    state.data = null;
+    state.graph = null;
+    draw0();
+    return;
   }
-  sessionStorage.setItem(SESSION, body.session);
+  const [paths, fixes] = await Promise.all([get("/api/v1/paths?limit=200"), get("/api/v1/fixes")]);
+  state.data = {
+    summary: state.status.scan,
+    gaps: state.status.coverage_gaps || 0,
+    total: paths.total,
+    paths: paths.paths,
+    fixes: fixes.fixes,
+  };
+  if (state.selected && !paths.paths.some((p) => p.fingerprint === state.selected)) {
+    state.selected = "";
+  }
+  await loadGraph();
+  drawAll();
+  state.firstLoad = false;
 }
 
-// api calls the API with the session's header secret (the cookie goes too).
-async function api(path) {
-  const r = await fetch(path, {
-    headers: { "X-Darb-Session": sessionStorage.getItem(SESSION) || "" },
-    credentials: "same-origin",
-  });
-  const body = await r.json();
-  if (!r.ok) {
-    throw new Error(body.error);
+async function loadGraph() {
+  if (!state.data || !state.data.total) {
+    state.graph = null;
+    return;
   }
-  return body;
+  const q = state.selected ? "path=" + encodeURIComponent(state.selected) : "top=" + MAP_TOP;
+  state.graph = await get("/api/v1/graph?" + q);
+}
+
+// draw0: no report loaded.
+function draw0() {
+  $("kpis").replaceChildren();
+  $("paths").replaceChildren(el("p", { cls: "empty", text: t("noReport") }));
+  empty($("map"), t("noReport"));
+  overview.fix(null, null, []);
+  overview.badge(0);
+  overview.alerts(0);
+  shown($("show-top"), false);
+  status();
+}
+
+function drawAll() {
+  if (!state.data) {
+    draw0();
+    return;
+  }
+  const d = state.data;
+  overview.kpis(d, state.firstLoad);
+  overview.badge(d.summary.findings);
+  overview.alerts((d.summary.by_severity || {}).critical || 0);
+  drawPaths();
+  drawMap();
+  drawFix();
+  status();
+}
+
+function drawPaths() {
+  overview.paths(state.data.paths, state.selected, state.query, select);
+}
+
+function drawMap() {
+  shown($("show-top"), Boolean(state.selected));
+  if (!state.graph) {
+    empty($("map"), t("noPaths"));
+    return;
+  }
+  const order = state.data.paths.map((p) => p.fingerprint);
+  draw($("map"), state.graph, state.selected, order, select);
+}
+
+function drawFix() {
+  const d = state.data;
+  const fp = state.selected || (d.paths[0] && d.paths[0].fingerprint);
+  const p = d.paths.find((x) => x.fingerprint === fp);
+  const f = d.fixes.find((x) => x.fingerprint === fp);
+  overview.fix(p, f, d.fixes);
+}
+
+// select picks a path (its fingerprint), or none: the map draws that path
+// alone, or the most severe ones.
+async function select(fp) {
+  state.selected = fp;
+  drawPaths();
+  drawFix();
+  try {
+    await loadGraph();
+    drawMap();
+  } catch (e) {
+    notice(e.message);
+  }
+}
+
+// status writes the header's status line and the side's sources.
+function status() {
+  const dot = $("status-dot");
+  const text = $("status-text");
+  const src = scanSources(scan.scanID());
+  const running = scan.running();
+  dot.className = "status-dot";
+  if (running && scan.paused()) {
+    dot.classList.add("paused");
+    text.textContent = t("statusPaused");
+  } else if (running) {
+    dot.classList.add("running");
+    text.textContent = t("statusRunning", { sources: summary(src) });
+  } else if (state.status && state.status.scan) {
+    dot.classList.add("loaded");
+    text.textContent = t("statusLoaded", { n: num(state.status.scan.findings) });
+  } else if (state.status) {
+    text.textContent = t("statusNone");
+  }
+  sources(src, running);
+  const btn = $("new-scan");
+  btn.disabled = !(state.status && state.status.live_scans) || running;
+  $("new-scan-icon").replaceChildren(icon("scan", 15, running ? "spinning" : ""));
+}
+
+// scanSources: the names this tab chose for scan id (kept when it started
+// it), or null.
+function scanSources(id) {
+  if (!id) {
+    return null;
+  }
+  try {
+    return JSON.parse(sessionStorage.getItem("darb-scan-sources-" + id) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function summary(src) {
+  if (!src) {
+    return "AWS · Kubernetes";
+  }
+  const parts = [];
+  if (src.aws_profile) {
+    parts.push("AWS");
+  }
+  if (src.k8s_contexts.length) {
+    parts.push("Kubernetes");
+  }
+  return parts.join(" · ");
+}
+
+function sources(src, running) {
+  const box = $("sources");
+  if (!src) {
+    box.replaceChildren(el("p", { cls: "source-none", text: t("noSource") }));
+    return;
+  }
+  const rows = [];
+  if (src.aws_profile) {
+    const sub = [src.aws_profile, ...src.regions].join(" · ");
+    rows.push(sourceRow("cloud", "AWS", sub, running));
+  }
+  for (const c of src.k8s_contexts) {
+    rows.push(sourceRow("cube", "Kubernetes", c, running));
+  }
+  box.replaceChildren(...rows);
+}
+
+function sourceRow(ic, name, sub, running) {
+  return el(
+    "div",
+    { cls: "source" },
+    el("span", { cls: "chip-icon" }, icon(ic, 16)),
+    el(
+      "span",
+      { cls: "source-text" },
+      el("span", { cls: "source-name", text: name }),
+      el("span", { cls: "source-sub", text: sub, attrs: { title: sub } }),
+    ),
+    el("span", { cls: "live-dot" + (running ? "" : " still") }, el("span", { cls: "ring" }), el("span")),
+  );
+}
+
+function wire() {
+  $("lang-en").addEventListener("click", () => setLang("en"));
+  $("lang-ar").addEventListener("click", () => setLang("ar"));
+  $("theme-dark").addEventListener("click", () => setTheme("dark"));
+  $("theme-light").addEventListener("click", () => setTheme("light"));
+  $("search").addEventListener("input", (e) => {
+    state.query = e.target.value;
+    if (state.data) {
+      drawPaths();
+    }
+  });
+  $("alerts").addEventListener("click", () => {
+    const p = state.data && state.data.paths.find((x) => x.severity === "critical");
+    if (p) {
+      select(p.fingerprint);
+      $("paths").scrollIntoView({ block: "nearest" });
+    }
+  });
+  $("show-top").addEventListener("click", () => select(""));
+  window.addEventListener("resize", () => fit($("map")));
+  $("new-scan").addEventListener("click", async () => {
+    try {
+      await openPicker((id) => scan.follow(id));
+    } catch (e) {
+      notice(e.message);
+    }
+  });
+  onChange(() => {
+    scan.render();
+    if (state.data) {
+      overview.kpis(state.data, false);
+      drawPaths();
+      drawMap();
+      drawFix();
+      status();
+    } else if (state.status) {
+      draw0();
+    }
+  });
+  scan.init({
+    changed: status,
+    done: () => load().catch((e) => notice(e.message)),
+  });
 }
 
 async function main() {
+  placeIcons();
+  wire();
+  apply();
   const m = /^#token=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (m) {
     history.replaceState(null, "", location.pathname); // the token leaves the address bar
     try {
       await exchange(m[1]);
     } catch (e) {
-      say(e.message);
+      notice(e.message);
       return;
     }
   }
-  if (!sessionStorage.getItem(SESSION)) {
-    say("Open the link darb serve printed. Each link works once, and a new tab needs a new link.");
+  if (!hasSession()) {
+    notice(t("openLink"), false);
+    $("status-text").textContent = t("statusNone");
     return;
   }
   try {
-    const s = await api("/api/v1/status");
-    document.getElementById("version").textContent = s.version;
-    document.getElementById("commit").textContent = s.commit;
-    document.getElementById("catalog").textContent = s.rule_catalog;
-    document.getElementById("status").hidden = false;
-    say("Connected.");
+    await load();
+    const ls = state.status.live_scan;
+    if (ls) {
+      scan.follow(ls.id);
+    }
   } catch (e) {
-    say(e.message);
+    notice(e instanceof APIError && e.status === 401 ? t("openLink") : e.message);
   }
 }
 

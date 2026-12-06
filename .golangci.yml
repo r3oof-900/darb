@@ -338,6 +338,8 @@ linters:
             - "github.com/r3oof-900/darb/pkg/schema$"
             - "github.com/spf13/cobra$"
             - "github.com/spf13/cobra/"
+            - "golang.org/x/term$"
+            - "golang.org/x/term/"
             - "os/exec$"
           deny:
             - pkg: "syscall"

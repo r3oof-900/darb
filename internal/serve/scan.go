@@ -226,14 +226,14 @@ func (s *Server) run(ctx context.Context, ls *liveScan, req *ScanRequest) {
 	case stateDone:
 		ls.feed.finish(ls.id, rep)
 	case stateCancelled:
-		ls.feed.Log(LogWarn, "the scan was cancelled")
-		ls.feed.fail(ls.id, "the scan was cancelled; the report loaded before stays loaded", true)
+		ls.feed.Log(&LogLine{Level: LogWarn, Code: CodeScanCancelled})
+		ls.feed.fail(ls.id, CodeScanCancelled, "", true)
 	default:
 		if err == nil {
 			err = errors.New("the scan returned no report")
 		}
-		ls.feed.Log(LogCrit, "the scan failed")
-		ls.feed.fail(ls.id, err.Error(), false)
+		ls.feed.Log(&LogLine{Level: LogCrit, Code: CodeScanFailed, Detail: err.Error()})
+		ls.feed.fail(ls.id, CodeScanFailed, err.Error(), false)
 	}
 }
 

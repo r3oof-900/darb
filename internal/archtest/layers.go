@@ -59,6 +59,7 @@ const (
 	extYAMLv3    = "go.yaml.in/yaml/v3"
 	extXMod      = "golang.org/x/mod"
 	extXNetHTML  = "golang.org/x/net/html" // tests of the HTML report parse its output
+	extXTerm     = "golang.org/x/term"     // darb serve: Enter for a new link, only on a terminal
 )
 
 // coreModel is the set of core packages most rule-layer packages build on.
@@ -267,7 +268,7 @@ func entryRules() []*Rule {
 				"internal/app", "internal/config", "internal/rules", "internal/rules/catalog",
 				"internal/version", "internal/redact", "internal/serve", "internal/progress", "pkg/schema",
 			},
-			External: []string{extCobra},
+			External: []string{extCobra, extXTerm},
 			// os/exec only for `git status` before `remediate --write`.
 			ExtraStd:     []string{"os/exec"},
 			TestInternal: []string{"internal/collect/awslive", "internal/collect/awslive/awsfake", "internal/collect/k8s/live/k8sfake", "internal/llm"},

@@ -3,7 +3,8 @@
 `darb serve` runs a web server on your machine and opens it in your
 browser. The interface calls the same engine the command line runs; it has
 no analysis of its own. This page is its security design (PR 8.1, the
-server; PR 8.3, live scans; the screens come in later PRs).
+server; PR 8.3, live scans; PR 8.4, the overview screen; the other screens
+come in later PRs).
 
 ```sh
 darb serve                       # a free port; opens the browser
@@ -39,14 +40,14 @@ fixes. Whoever talks to it must be you, from the page it served:
 | Another user of the machine reads the link from a process list | The browser opens a launch file, not the link: the token is never on a command line. |
 | A stolen link | The launch token works once and is dead after ten minutes (or after 20 wrong tokens). |
 | A local process sends 20 wrong tokens | The launch token is dropped: nobody can open a session with that link any more. This only denies access, it never grants any; restart `darb serve` for a new link. Accepted. |
-| Script injection into the page | A strict Content-Security-Policy (`default-src 'self'`, no `unsafe-inline`, no `unsafe-eval`, no `data:`, `frame-ancestors 'none'`); the page writes text only (`textContent`). |
+| Script injection into the page | A strict Content-Security-Policy (`default-src 'self'`, no `unsafe-inline`, no `unsafe-eval`, no `data:`, `frame-ancestors 'none'`). The page builds every element with the DOM (`createElement`, `createElementNS`) and writes text only (`textContent`): nothing is parsed as HTML, no `innerHTML`. No inline script or style: a value the script computes is a CSS custom property set through the CSSOM. Tests check each of these in the embedded files. |
 | Clickjacking, leaks through headers | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and `-Resource-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`. |
 | Secrets reaching the browser or a log | No AWS key, kubeconfig or other secret is ever sent to the page (it names a profile or context; the server resolves credentials through the standard chain). The token, cookie and header secret are never logged; logs go through the redacting handler. No `.env` file is read. |
-| Assets from elsewhere | Every file the page loads is embedded in the binary (`go:embed`): no CDN, no web font service; it works offline. |
+| Assets from elsewhere | Every file the page loads is embedded in the binary (`go:embed`): no CDN, no web font service; it works offline. The fonts are darb's own copies, unmodified, with their licences (`internal/serve/web/fonts/README.md`); a test checks each against its SHA-256. |
 | Slow or huge requests | Header, read, write and idle timeouts; a request body is at most 1 MiB. |
 | The page names a file, a profile it should not, or a flag (a live scan) | A scan request holds names only, each of which must be one the server listed from the AWS config file and the kubeconfig (`400` otherwise); no path and no free text. Each name is passed joined to its flag (`--aws-profile=NAME`), never read as a flag. |
 | Credentials of a live scan | Resolved in the server by the AWS SDK's standard chain and client-go, never sent to the page. `/sources` reads the AWS config file, **not the credentials file**, and returns only names. The scan is `darb scan`'s: read-only calls only (docs/PERMISSIONS.md); no `remediate --write`. |
-| A secret in a scan's events (an SDK error that quotes one) | Every log line and error message goes through `internal/redact`; one that holds a secret is withheld whole and says only which formats it held. |
+| A secret in a scan's events (an SDK error that quotes one) | A log line or an error is a code and its values; its only free text, `detail` (an SDK error), goes through `internal/redact`, and one that holds a secret is withheld whole and says only which formats it held. |
 | A slow or absent page during a scan | The scan never waits for the page: its events are kept in memory, `progress` coalesced to the latest counts, log lines capped at 1000; each write to the page has a 10 s deadline. One scan at a time (`409`); cancel stops its calls through its context, and so does stopping the server. |
 
 ## The session
@@ -69,9 +70,12 @@ The cookie has no `Secure` attribute: the server speaks plain HTTP on
 secret is what binds a session to the page.
 
 **A new link for a new tab.** `sessionStorage` belongs to one tab, so a
-new tab (or a browser restarted) needs a new link: restart `darb serve`.
-(PR 8.4: when standard input is a terminal, pressing Enter prints a new
-link; sessions already open stay valid.)
+new tab (or a browser restarted) needs a new link. When standard input is
+an interactive terminal, press Enter where `darb serve` runs: it prints a
+new link, whose new launch token replaces the one before (an unused earlier
+link stops working); sessions already open stay valid. When it is not a
+terminal (a pipe, a service), nothing is read from it: restart `darb serve`
+for a new link.
 
 **When the server stops** every session ends: they are in memory only.
 
@@ -98,6 +102,26 @@ server writes a small HTML file and opens that instead:
 **Nothing is stored on disk except the launch file described above** (and
 what you ask for: fixes written to the output directory you choose, in a
 later PR). A live scan's report and events stay in memory.
+
+## The page
+
+The overview (PR 8.4) shows the loaded report and the live scan:
+
+- the live scan, from its events only: the radar, a card per service, the
+  progress and the activity log. "Pause" pauses the view (the scan goes
+  on, and the events wait for "Resume"); "Cancel" cancels the scan. With
+  no scan running it shows the last one's result, and "New scan" opens the
+  choice of names from `GET /api/v1/sources`;
+- four cards: the attack paths, the critical findings, the changes that
+  close every path, and the coverage gaps;
+- the path map (`/graph?top=6`, or `?path=` for the path chosen): the path
+  chosen in red, with a flow along it; intended access dashed;
+- the most dangerous paths, and the fix of the one chosen (`/fixes`).
+
+Arabic and English (`dir="rtl"` for Arabic), dark and light: the choice is
+kept in the browser's `localStorage`. With `prefers-reduced-motion`, nothing
+moves. The fonts (Inter, IBM Plex Sans Arabic, JetBrains Mono) are served by
+darb (`/fonts/…`, their licences beside them).
 
 ## API
 

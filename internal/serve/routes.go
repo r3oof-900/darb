@@ -3,7 +3,10 @@ package serve
 import (
 	"embed"
 	"fmt"
+	"io/fs"
 	"net/http"
+	"path"
+	"strings"
 
 	"github.com/r3oof-900/darb/internal/rules/catalog"
 	"github.com/r3oof-900/darb/internal/version"
@@ -11,25 +14,52 @@ import (
 )
 
 // web holds every asset the page loads: nothing comes from another server
-// (no CDN, no web fonts).
+// (no CDN; the fonts are darb's own copies, web/fonts/README.md). The
+// fonts' README is documentation and stays out of the binary; their
+// licences are served beside them.
 //
-//go:embed web
+//go:embed web/*.html web/*.js web/*.css web/js/*.js web/fonts/*/*.woff2 web/fonts/*/OFL.txt
 var web embed.FS
 
-// assets: the files the page is made of, and their types.
-func assets() map[string]string {
+// assetTypes: the content type of each kind of asset.
+func assetTypes() map[string]string {
 	return map[string]string{
-		"index.html": "text/html; charset=utf-8",
-		"app.js":     "text/javascript; charset=utf-8",
-		"app.css":    "text/css; charset=utf-8",
+		".html":  "text/html; charset=utf-8",
+		".js":    "text/javascript; charset=utf-8",
+		".css":   "text/css; charset=utf-8",
+		".woff2": "font/woff2",
+		".txt":   "text/plain; charset=utf-8",
 	}
+}
+
+// assets: every embedded file, by its path under web/.
+func assets() ([]string, error) {
+	var names []string
+	err := fs.WalkDir(web, "web", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			names = append(names, strings.TrimPrefix(p, "web/"))
+		}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("serve: assets: %w", err)
+	}
+	return names, nil
 }
 
 // routes: the page, the session exchange, and the API (every API route but
 // the exchange behind a session).
 func (s *Server) routes() (http.Handler, error) {
 	mux := http.NewServeMux()
-	for name, typ := range assets() {
+	names, err := assets()
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range names {
+		typ, ok := assetTypes()[path.Ext(name)]
+		if !ok {
+			return nil, fmt.Errorf("serve: asset %s: no content type", name)
+		}
 		data, err := web.ReadFile("web/" + name)
 		if err != nil {
 			return nil, fmt.Errorf("serve: asset %s: %w", name, err)
@@ -57,16 +87,19 @@ func (s *Server) routes() (http.Handler, error) {
 }
 
 // statusBody is GET /api/v1/status: what this build is, whether a scan
-// is loaded (its findings by severity), whether live scans are available,
-// and the last live scan (its id and state), so a page that reloads
-// finds a running scan again.
+// is loaded (its findings by severity, its coverage gaps), whether live
+// scans are available, and the last live scan (its id and state), so a
+// page that reloads finds a running scan again.
 type statusBody struct {
 	Version     string          `json:"version"`
 	Commit      string          `json:"commit"`
 	RuleCatalog string          `json:"rule_catalog"`
 	Scan        *schema.Summary `json:"scan"`
-	LiveScans   bool            `json:"live_scans"`
-	LiveScan    *liveScanBody   `json:"live_scan"`
+	// CoverageGaps: the loaded report's coverage gaps (coverage.gaps: what
+	// the scan could not read), or null when no scan is loaded.
+	CoverageGaps *int          `json:"coverage_gaps"`
+	LiveScans    bool          `json:"live_scans"`
+	LiveScan     *liveScanBody `json:"live_scan"`
 }
 
 type liveScanBody struct {
@@ -79,6 +112,8 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 	body := statusBody{Version: v.Version, Commit: v.Commit, RuleCatalog: catalog.Version, LiveScans: s.scanner != nil}
 	if rep := s.rep.Load(); rep != nil {
 		body.Scan = &rep.Summary
+		gaps := len(rep.Coverage.Gaps)
+		body.CoverageGaps = &gaps
 	}
 	s.scans.mu.Lock()
 	if cur := s.scans.current; cur != nil {

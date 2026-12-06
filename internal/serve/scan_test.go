@@ -58,9 +58,10 @@ func (f *fakeScanner) Scan(ctx context.Context, req *ScanRequest, feed *Feed) (*
 	for i := 1; i <= 500; i++ {
 		feed.Progress(Progress{Calls: i, Services: 1})
 	}
-	feed.Log(LogWarn, "kms (us-east-1) ListKeys: "+secretText())
+	feed.Log(&LogLine{Level: LogWarn, Code: CodeCallFailed, Service: "kms", Region: "us-east-1", API: "ListKeys", Detail: secretText()})
 	feed.ServiceStarted("k8s-live", "kubernetes", "kind-a")
-	feed.Log(LogOK, "iam: done")
+	feed.ServiceDone("aws-live", "iam", "", false)
+	feed.Log(&LogLine{Level: LogOK, Code: CodeServiceDone, Service: "iam"})
 	if f.started != nil {
 		close(f.started)
 	}
@@ -209,7 +210,7 @@ func TestLiveScanEvents(t *testing.T) {
 	for _, typ := range got {
 		count[typ]++
 	}
-	if count["path_found"] != paths || count["service_started"] != 2 || count["log"] != 2 || count["progress"] < 1 || count["done"] != 1 || count["error"] != 0 {
+	if count["path_found"] != paths || count["service_started"] != 2 || count["service_done"] != 1 || count["log"] != 2 || count["progress"] < 1 || count["done"] != 1 || count["error"] != 0 {
 		t.Fatalf("counts %v (paths %d)", count, paths)
 	}
 	var first pathFound
@@ -351,10 +352,10 @@ func TestLiveScanOneAtATimeAndCancel(t *testing.T) {
 	evs, _ := lf.stream(first["id"])
 	last := evs[len(evs)-1]
 	var e struct {
-		Message   string
+		Code      string
 		Cancelled bool
 	}
-	if err := json.Unmarshal([]byte(last.data), &e); last.typ != "error" || err != nil || !e.Cancelled || slices.Contains(types(evs), "path_found") {
+	if err := json.Unmarshal([]byte(last.data), &e); last.typ != "error" || err != nil || !e.Cancelled || e.Code != CodeScanCancelled || slices.Contains(types(evs), "path_found") {
 		t.Fatalf("after cancel: %v %+v", types(evs), e)
 	}
 	if code, _ := lf.post("/api/v1/scans/"+first["id"]+"/cancel", `{}`); code != http.StatusConflict {

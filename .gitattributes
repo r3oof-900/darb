@@ -3,3 +3,4 @@
 * text=auto eol=lf
 *.png binary
 *.gz binary
+*.woff2 binary

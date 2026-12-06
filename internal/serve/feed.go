@@ -2,7 +2,6 @@ package serve
 
 import (
 	"encoding/json"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -18,14 +17,19 @@ import (
 // its start, so a page that reconnects misses nothing that is kept.
 //
 // What is kept, and what a slow reader sees:
-//   - phase, service_started, path_found, done and error are all kept, in
-//     order, and none is ever dropped (their number is bounded by the
-//     scan: a few phases, one event per service and per path finding);
+//   - phase, service_started, service_done, path_found, done and error are
+//     all kept, in order, and none is ever dropped (their number is
+//     bounded by the scan: a few phases, two events per service, one per
+//     path finding);
 //   - progress is one slot: a reader gets the latest counts when it
 //     catches up, never a backlog (counts that were overtaken are
 //     coalesced);
 //   - log lines are kept up to maxLogs; past that they are counted, and one
 //     last log line says how many were not kept.
+//
+// A log line and an error carry a code and its values, never a sentence:
+// the page says them in the reader's language. Only text no code can say
+// (an AWS SDK error) is sent, as detail, and it goes through clean.
 
 // Log levels.
 const (
@@ -33,6 +37,30 @@ const (
 	LogWarn = "warn"
 	LogCrit = "crit"
 )
+
+// Log codes: what a log line says.
+const (
+	CodeServiceDone        = "service_done"         // ok: service, region
+	CodeServiceFailedCalls = "service_failed_calls" // warn: service, region
+	CodeCallFailed         = "call_failed"          // warn: service, region, api, detail
+	CodeScanCancelled      = "scan_cancelled"       // warn
+	CodeScanFailed         = "scan_failed"          // crit: detail (the error)
+	CodeLogsDropped        = "logs_dropped"         // warn: count (not kept), kept
+)
+
+// LogLine is one log line: its level, its code and the code's values.
+// Detail is free text (an AWS SDK error), withheld whole when it holds a
+// secret.
+type LogLine struct {
+	Level   string `json:"level"`
+	Code    string `json:"code"`
+	Service string `json:"service,omitempty"`
+	Region  string `json:"region,omitempty"`
+	API     string `json:"api,omitempty"`
+	Count   int    `json:"count,omitempty"`
+	Kept    int    `json:"kept,omitempty"`
+	Detail  string `json:"detail,omitempty"`
+}
 
 // maxLogs bounds the log lines a scan keeps.
 const maxLogs = 1000
@@ -85,6 +113,17 @@ func (f *Feed) ServiceStarted(source, service, region string) {
 	}{source, service, region})
 }
 
+// ServiceDone says a collector finished a service; failed: some of its
+// calls failed (coverage gaps in the report).
+func (f *Feed) ServiceDone(source, service, region string, failed bool) {
+	f.add("service_done", struct {
+		Source  string `json:"source"`
+		Service string `json:"service"`
+		Region  string `json:"region,omitempty"`
+		Failed  bool   `json:"failed"`
+	}{source, service, region, failed})
+}
+
 // Progress replaces the counts; a reader that has not sent the previous
 // counts yet sends only these.
 func (f *Feed) Progress(p Progress) {
@@ -101,8 +140,8 @@ func (f *Feed) Progress(p Progress) {
 	f.wake()
 }
 
-// Log adds a log line (level LogOK, LogWarn or LogCrit), redacted.
-func (f *Feed) Log(level, message string) {
+// Log adds a log line; its detail is cleaned.
+func (f *Feed) Log(l *LogLine) {
 	f.mu.Lock()
 	if f.logs >= maxLogs {
 		f.dropped++
@@ -111,7 +150,9 @@ func (f *Feed) Log(level, message string) {
 	}
 	f.logs++
 	f.mu.Unlock()
-	f.add("log", logLine{level, clean(message)})
+	line := *l
+	line.Detail = clean(line.Detail)
+	f.add("log", line)
 }
 
 // clean is what is sent of a text that may hold a secret (a log line, an
@@ -133,11 +174,6 @@ func clean(s string) string {
 }
 
 func redactedMark() *regexp.Regexp { return regexp.MustCompile(`\[REDACTED:([a-z0-9-]+)\]`) }
-
-type logLine struct {
-	Level   string `json:"level"`
-	Message string `json:"message"`
-}
 
 // pathFound: a path finding of the finished scan.
 type pathFound struct {
@@ -166,12 +202,13 @@ func (f *Feed) finish(id string, rep *schema.Report) {
 
 // fail sends error, redacted: the scan ended without a report (the one
 // loaded before stays loaded).
-func (f *Feed) fail(id, message string, cancelled bool) {
+func (f *Feed) fail(id, code, detail string, cancelled bool) {
 	f.end("error", struct {
 		ID        string `json:"id"`
-		Message   string `json:"message"`
+		Code      string `json:"code"`
+		Detail    string `json:"detail,omitempty"`
 		Cancelled bool   `json:"cancelled"`
-	}{id, clean(message), cancelled})
+	}{id, code, clean(detail), cancelled})
 }
 
 // end sends the last event: first the last counts and the count of log
@@ -181,7 +218,7 @@ func (f *Feed) end(typ string, v any) {
 	dropped := f.dropped
 	f.mu.Unlock()
 	if dropped > 0 {
-		f.add("log", logLine{LogWarn, fmt.Sprintf("%d more log lines were not kept (the first %d are)", dropped, maxLogs)})
+		f.add("log", LogLine{Level: LogWarn, Code: CodeLogsDropped, Count: dropped, Kept: maxLogs})
 	}
 	f.add(typ, v)
 	f.mu.Lock()
