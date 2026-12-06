@@ -58,6 +58,10 @@ these.
     with the paths each closes. `GET /api/v1/findings` gives each path's
     node `lanes`. A Kubernetes service account, user or group is now in
     the identity lane of `/graph` (it was drawn as access).
+  - A decision (a `resolve` step) no longer counts as closing a path: it
+    decides it. `GET /api/v1/fixes` gives a `summary` that counts the
+    changes and the paths they close apart from the decisions and the
+    paths they decide.
 
 ## v0.1.0 (2026-12-05)
 

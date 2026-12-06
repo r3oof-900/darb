@@ -123,8 +123,19 @@ order of `/paths`). Never the whole graph.
             "entry": "…", "jewel": "…", "chokepoints": […], "cut_cost": 0,
             "fix": […], "other_side_fix": […], "alternative_fix": […],
             "alternative_fix_detail": […], "alternative_cost": 0,
-            "remediation_status": "…"}, …]}
+            "remediation_status": "…"}, …],
+ "summary": {"paths": 8, "changes": 3, "cost": 12, "closed": 4,
+             "decisions": 2, "decided": 4, "no_fix": 0}}
 ```
+
+`summary` is what the fixes do together. A change (narrow, revoke) is
+counted once however many fixes hold it (`changes`, and its cost in
+`cost`); `closed` counts the paths whose fix is changes only. A decision
+(a `resolve` step) closes nothing: decided intended, the path goes;
+decided not, it is confirmed and needs a change. So `decisions` counts the
+distinct decisions and `decided` the paths whose fix holds one, never
+among `closed`; `no_fix` counts the paths with no fix within the
+constraints.
 
 The fix of every path finding, in the order of `/paths`, in its finding's
 field names. Read only: previewing a patch and applying it come with a

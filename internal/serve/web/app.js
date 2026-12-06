@@ -67,6 +67,7 @@ async function load() {
     total: paths.total,
     paths: paths.paths,
     fixes: fixes.fixes,
+    fixSummary: fixes.summary,
   };
   if (state.selected && !paths.paths.some((p) => p.fingerprint === state.selected)) {
     state.selected = "";
