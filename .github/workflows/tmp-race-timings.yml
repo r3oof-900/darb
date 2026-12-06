@@ -1,0 +1,51 @@
+# Temporary, DO NOT MERGE: measures internal/app under -race on macOS for one
+# issue, then the pull request is closed and the branch deleted.
+name: tmp-race-timings
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  race-timings:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+      - name: go test -race -json
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly
+          GOTOOLCHAIN: local
+        run: go test -race -json -timeout 40m ./internal/app > race.json
+      - name: Slowest 20 tests
+        if: always()
+        run: |
+          {
+            echo "## internal/app under -race on macOS: slowest 20 tests"
+            echo
+            echo "| # | Test | Result | Elapsed (s) |"
+            echo "|---|---|---|---|"
+            jq -rs '[.[] | select((.Action == "pass" or .Action == "fail") and .Test != null and .Elapsed != null)]
+                    | sort_by(-.Elapsed) | .[:20] | to_entries[]
+                    | "| \(.key + 1) | `\(.value.Test)` | \(.value.Action) | \(.value.Elapsed) |"' race.json
+            echo
+            echo "Package total:"
+            jq -rs '.[] | select((.Action == "pass" or .Action == "fail") and .Test == null) | "\(.Package) \(.Action) \(.Elapsed) s"' race.json
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: race-json
+          path: race.json
+          retention-days: 1
