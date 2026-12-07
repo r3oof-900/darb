@@ -213,6 +213,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/safeio$"
             - "github.com/r3oof-900/darb/internal/version$"
             - "github.com/r3oof-900/darb/internal/managedpolicies$"
+            - "github.com/r3oof-900/darb/internal/export$"
             - "github.com/r3oof-900/darb/internal/progress$"
             - "github.com/r3oof-900/darb/pkg/schema$"
             - "golang.org/x/sync$"
@@ -921,6 +922,60 @@ linters:
               desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
             - pkg: "testing"
               desc: "forbidden in the core layer (docs/DESIGN.md section 3)"
+        internal-export:
+          list-mode: strict
+          files:
+            - "**/internal/export/*.go"
+            - "!$test"
+          allow:
+            - "$gostd"
+          deny:
+            - pkg: "os"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "net"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "io/fs"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "io/ioutil"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "log"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "syscall"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "math/rand"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "crypto/rand"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "runtime/debug"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "plugin"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "unsafe"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "text/template"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+            - pkg: "testing"
+              desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+        internal-exportrun:
+          list-mode: strict
+          files:
+            - "**/internal/exportrun/*.go"
+            - "!$test"
+          allow:
+            - "$gostd"
+            - "github.com/r3oof-900/darb/internal/export$"
+            - "os/exec$"
+          deny:
+            - pkg: "syscall"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "plugin"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "unsafe"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "text/template"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "testing"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
         internal-findings:
           list-mode: strict
           files:

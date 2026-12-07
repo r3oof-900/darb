@@ -120,8 +120,9 @@ generates. Rules for reading the table:
   `archtest`.
 - Test files (`_test.go`) may additionally import: the package under test, the
   row's "test-only" packages, `pgregory.net/rapid`, `github.com/stretchr/testify`,
-  `sigs.k8s.io/yaml`, `github.com/santhosh-tekuri/jsonschema`, and any std package
-  except `unsafe`, `os/exec`, `plugin`, `text/template` and cgo.
+  `sigs.k8s.io/yaml`, `github.com/santhosh-tekuri/jsonschema`, `mvdan.cc/sh` (a
+  shell parser: `internal/export`'s tests parse the `aws.sh` it writes), and any
+  std package except `unsafe`, `os/exec`, `plugin`, `text/template` and cgo.
 - `internal/arn` is a **leaf**: it imports nothing from the module.
 
 <!-- BEGIN GENERATED: layer-table (task gen) — DO NOT EDIT -->
@@ -129,7 +130,7 @@ generates. Rules for reading the table:
 |---|---|---|---|---|
 | `cmd/darb` | entry | `internal/cli` | — | — |
 | `internal/access` | core | `internal/model`, `internal/arn`, `internal/eval`, `internal/eval/match`, `internal/eval/condition`, `internal/graph`, `internal/scoring` | — | std: `net/netip`; tests: `internal/iampolicy` |
-| `internal/app` | entry | `internal/config`, `internal/collect/...`, `internal/normalize/...`, `internal/model`, `internal/classify`, `internal/iampolicy`, `internal/eval`, `internal/access`, `internal/graph`, `internal/paths`, `internal/rules`, `internal/rules/catalog`, `internal/scoring`, `internal/findings`, `internal/remediate`, `internal/verify`, `internal/patch`, `internal/report/...`, `internal/llm/...`, `internal/coverage`, `internal/redact`, `internal/safeio`, `internal/version`, `internal/managedpolicies`, `internal/progress`, `pkg/schema` | `golang.org/x/sync` | tests: `internal/eval/condition`, `internal/eval/match`, `internal/collect/awslive/awsfake` |
+| `internal/app` | entry | `internal/config`, `internal/collect/...`, `internal/normalize/...`, `internal/model`, `internal/classify`, `internal/iampolicy`, `internal/eval`, `internal/access`, `internal/graph`, `internal/paths`, `internal/rules`, `internal/rules/catalog`, `internal/scoring`, `internal/findings`, `internal/remediate`, `internal/verify`, `internal/patch`, `internal/report/...`, `internal/llm/...`, `internal/coverage`, `internal/redact`, `internal/safeio`, `internal/version`, `internal/managedpolicies`, `internal/export`, `internal/progress`, `pkg/schema` | `golang.org/x/sync` | tests: `internal/eval/condition`, `internal/eval/match`, `internal/collect/awslive/awsfake` |
 | `internal/archtest` | tooling | — (leaf) | — | — |
 | `internal/arn` | core | — (leaf) | — | — |
 | `internal/classify` | core | `internal/model`, `internal/arn` | — | — |
@@ -151,6 +152,8 @@ generates. Rules for reading the table:
 | `internal/eval` | core | `internal/model`, `internal/arn`, `internal/eval/match`, `internal/eval/condition` | — | tests: `internal/iampolicy` |
 | `internal/eval/condition` | core | `internal/model`, `internal/arn` | — | std: `net/netip` |
 | `internal/eval/match` | core | `internal/model`, `internal/arn` | — | — |
+| `internal/export` | pure | — (leaf) | — | — |
+| `internal/exportrun` | tooling | `internal/export` | — | std: `os/exec` |
 | `internal/findings` | core | `internal/model`, `internal/graph`, `internal/paths`, `internal/rules`, `internal/scoring` | — | — |
 | `internal/graph` | core | `internal/model`, `internal/eval` | — | — |
 | `internal/iampolicy` | core | `internal/model`, `internal/arn` | — | — |

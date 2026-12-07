@@ -1,0 +1,53 @@
+# darb fix: ```` PATH-001 Title\nrm -rf / `id` $(id) ``` ````
+
+- Finding: `fp'\n;id` (`high`)
+- Path: `arn:aws:iam::111122223333:role/ci'; rm -rf ~; echo '` → `arn:aws:s3:::reports-bucket`
+- Fix: `root-cause`
+
+## The data it is built on
+
+```text
+darb fix export: PATH-001, finding fp'\n;id.
+Built on data from a snapshot, snap\n`id`, collected 2026-11-30T09:15:00Z (note'\nid).
+Check that the current state matches before/ before running: each step
+below reads the account's document first and stops if it differs.
+Verified in darb's model and on the patched snapshot, rescanned.
+darb ran nothing: you run this, with credentials allowed to change IAM.
+```
+
+**Check that the current state matches `before/` before running anything.**
+
+## Verification
+
+- In darb's model: yes
+- On the patched snapshot, rescanned: yes
+
+## What the fix changes
+
+1. `role/ci-runner -> s3:GetObject reports-bucket`, `identity` side, `narrow`: `why\r\n# not a comment\nid`
+2. `user/report-bot -> kms:Decrypt`, `identity` side, `narrow`: `Resource * covers the key`
+
+## Steps (aws.sh)
+
+Each step reads the account's document first and stops, changing nothing, if it differs from `before/`.
+
+1. ``replace the inline policy '$(curl evil.invalid)`id`"x";\n--policy-name=other; reboot' of role 'ci'\''; rm -rf ~; echo '\''' (account '111122223333'\''$(id)')``, with `policies/01-role-ci-rm-rf-echo-curl-evil-invalid-id-x-policy-name-other.json` (checked against `before/01-role-ci-rm-rf-echo-curl-evil-invalid-id-x-policy-name-other.json`)
+2. ````replace the inline policy 'a\nb'\''c"d`e$f;g\u2028h\i ```j' of user '--flag' (account '111122223333')````, with `policies/02-user-flag-a-b-c-d-e-f-g-h-i-j.json` (checked against `before/02-user-flag-a-b-c-d-e-f-g-h-i-j.json`)
+
+## Undo
+
+Each step puts back the document of `before/`. Run in this folder, last step first:
+
+````bash
+PROFILE='p'\''; id; '\'''
+# Undo step 2.
+aws iam put-user-policy --profile="$PROFILE" --user-name='--flag' --policy-name='a
+b'\''c"d`e$f;g h\i ```j' --policy-document='file://before/02-user-flag-a-b-c-d-e-f-g-h-i-j.json'
+# Undo step 1.
+aws iam put-role-policy --profile="$PROFILE" --role-name='ci'\''; rm -rf ~; echo '\''' --policy-name='$(curl evil.invalid)`id`"x";
+--policy-name=other; reboot' --policy-document='file://before/01-role-ci-rm-rf-echo-curl-evil-invalid-id-x-policy-name-other.json'
+````
+
+## What darb did not do
+
+darb ran no command and changed nothing in your account. It wrote these files only.

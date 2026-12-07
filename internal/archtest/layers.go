@@ -143,6 +143,9 @@ func pureRules() []*Rule {
 		// ldflags (item 38); no I/O.
 		{Package: "internal/version", Layer: LayerPure, ExtraStd: []string{"runtime/debug"}},
 		{Package: "internal/managedpolicies", Layer: LayerPure},
+		// The files of an exported fix, built in memory (docs/SERVE.md): no
+		// I/O and no program (LayerPure denies both).
+		{Package: "internal/export", Layer: LayerPure},
 		{Package: "internal/config", Layer: LayerPure, Internal: coreModel("internal/classify"), External: []string{extSigsYAML, extYAMLv3}},
 		{Package: "internal/collect/tfraw", Layer: LayerPure, External: []string{extHCL, extTFJSON, extCty}},
 		{Package: "internal/collect/k8sraw", Layer: LayerPure, External: []string{extK8sAPI, extK8sMach}},
@@ -256,7 +259,7 @@ func entryRules() []*Rule {
 				"internal/graph", "internal/paths", "internal/rules", "internal/rules/catalog",
 				"internal/scoring", "internal/findings", "internal/remediate", "internal/verify",
 				"internal/patch", "internal/report/...", "internal/llm/...", "internal/coverage",
-				"internal/redact", "internal/safeio", "internal/version", "internal/managedpolicies",
+				"internal/redact", "internal/safeio", "internal/version", "internal/managedpolicies", "internal/export",
 				"internal/progress", "pkg/schema",
 			},
 			External:     []string{extXSync},
@@ -293,6 +296,9 @@ func entryRules() []*Rule {
 func toolingRules() []*Rule {
 	return []*Rule{
 		{Package: "internal/archtest", Layer: LayerTooling},
+		// Its test runs the aws.sh internal/export writes (bash, jq, a fake
+		// aws): os/exec here, never in internal/export.
+		{Package: "internal/exportrun", Layer: LayerTooling, Internal: []string{"internal/export"}, ExtraStd: []string{"os/exec"}},
 		{Package: "tools/archgen", Layer: LayerTooling, Internal: []string{"internal/archtest"}},
 		{Package: "tools/refresh-managed-policies", Layer: LayerTooling, External: []string{extAWSSDK}},
 		{Package: "tools/benchgate", Layer: LayerTooling},

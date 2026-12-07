@@ -89,7 +89,10 @@ func (p *patcher) snapshotPolicy(pe *policyEdits) error {
 		return err
 	}
 	doc := changed.Policies[0].Doc
-	pol := Policy{ID: pe.doc.ID()}
+	pol := Policy{ID: pe.doc.ID(), OwnerKind: o.kind, OwnerName: o.name, Account: o.account, Name: name}
+	if pol.Before, err = docJSON(pe.doc); err != nil {
+		return err
+	}
 	if len(doc.Statements()) == 0 {
 		pol.Note = fmt.Sprintf("no statement remains: delete the inline policy (aws iam delete-%s-policy --%s-name %s --policy-name %s)", o.kind, o.kind, o.name, name)
 	} else {

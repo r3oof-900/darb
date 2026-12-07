@@ -75,7 +75,8 @@ func noInventedNames(t *testing.T, inv *model.Inventory, r *Remediation) {
 			added = append(added, line)
 		}
 	}
-	for _, p := range r.Patch.Policies {
+	for i := range r.Patch.Policies {
+		p := &r.Patch.Policies[i]
 		added = append(added, p.Document)
 	}
 	for _, text := range added {
