@@ -134,7 +134,10 @@ The fixes (`#/fixes`) list every distinct change of the paths' cheapest
 fixes once: the decisions first (an unknown to decide; no permission
 changes), then the changes, those in the most paths first, each with the
 paths whose fix includes it (and whether it closes each alone), then the
-paths with no fix within the constraints. Previewing and applying a fix
+paths with no fix within the constraints. A decision closes nothing: it
+decides a path (intended, the path goes; not, it is confirmed and needs a
+change), so the summary, the overview's changes card and a finding's
+page count decided paths apart from closed ones. Previewing and applying a fix
 come in a later PR; AWS commands are only ever shown. "Compare with
 earlier scan" and "Export report" are shown disabled ("Coming soon").
 

@@ -12,25 +12,55 @@ export function stepKey(s) {
   return [s.edge, s.side, s.fix_kind, s.policy].join("\u0000");
 }
 
-// changes: the distinct changes of every path's fix (their costs).
+// changes: the distinct changes of every path's fix (their costs). A
+// decision is no change: it closes nothing.
 function changes(fixes) {
   const m = new Map();
   for (const f of fixes) {
     for (const s of f.fix || []) {
-      m.set(stepKey(s), s.cost || 0);
+      if (!isDecision(s)) {
+        m.set(stepKey(s), s.cost || 0);
+      }
     }
   }
   return [...m.values()];
 }
 
-// kpis draws the four cards. data: {summary, gaps, total, paths, fixes}
-// (gaps: the report's coverage gaps, from /status).
+// isDecision: a resolve step: it decides an unknown and changes nothing.
+// Decided intended, the path goes; decided not, it is confirmed and needs
+// a change. So it never closes a path.
+export function isDecision(s) {
+  return s.fix_kind === "resolve";
+}
+
+// pathsText: "1 path", "N paths", in the page language's grammar (Arabic:
+// one, two, 3 to 10, 11 and more).
+export function pathsText(n) {
+  if (n === 1) {
+    return t("closesOne");
+  }
+  if (n === 2) {
+    return t("closesTwo");
+  }
+  return t(n % 100 >= 3 && n % 100 <= 10 ? "closesFew" : "closesN", { n: num(n) });
+}
+
+// kpis draws the four cards. data: {summary, gaps, total, paths, fixes,
+// fixSummary} (gaps: the report's coverage gaps, from /status; fixSummary:
+// /fixes's summary, decisions apart from changes).
 export function kpis(data, animate) {
   const s = data.summary;
   const sev = s.by_severity || {};
   const crit = sev.critical || 0;
   const gaps = data.gaps || 0;
   const costs = changes(data.fixes).sort((a, b) => b - a);
+  const fs = data.fixSummary || { closed: 0, decisions: 0 };
+  const changesNote = fs.decisions
+    ? t(fs.decisions === 1 ? "kpiChangesDecideOne" : fs.decisions === 2 ? "kpiChangesDecideTwo" : "kpiChangesDecideN", {
+        paths: pathsText(fs.closed),
+        d: num(fs.decisions),
+      })
+    : t("kpiChangesNote", { n: num(s.findings) });
   const cards = [
     {
       cls: "red",
@@ -53,7 +83,7 @@ export function kpis(data, animate) {
       icon: "wrench",
       label: t("kpiChanges"),
       value: costs.length,
-      note: t("kpiChangesNote", { n: num(s.findings) }),
+      note: changesNote,
       bars: costs.slice(0, 12),
     },
     {
@@ -184,7 +214,11 @@ export function fix(p, f, all) {
     shown($("fix-more"), false);
     cost.textContent = "—";
     cost.removeAttribute("title");
+    cost.classList.remove("decision");
+    $("fix-closes-label").dataset.t = "closes";
+    $("fix-closes-label").textContent = t("closes");
     $("fix-closes").textContent = "—";
+    $("fix-closes").removeAttribute("title");
     return;
   }
   $("fix-verb").textContent = verb(steps[0].fix_kind);
@@ -194,8 +228,18 @@ export function fix(p, f, all) {
   shown($("fix-more"), steps.length > 1);
   $("fix-more").textContent = t("fixMore", { n: num(steps.length - 1) });
   costText(cost, f);
-  const n = closes(f, all);
-  $("fix-closes").textContent = n === 1 ? t("closesOne") : t("closesN", { n: num(n) });
+  // A fix that holds a decision closes nothing: it decides the paths.
+  const decides = steps.some(isDecision);
+  const label = $("fix-closes-label");
+  label.dataset.t = decides ? "decides" : "closes";
+  label.textContent = t(label.dataset.t);
+  const value = $("fix-closes");
+  value.textContent = pathsText(closes(f, all));
+  if (decides) {
+    value.setAttribute("title", t("decidesHint"));
+  } else {
+    value.removeAttribute("title");
+  }
 }
 
 // verb: a change's kind as a verb (Narrow, Revoke, Decide).

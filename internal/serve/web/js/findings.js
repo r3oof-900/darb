@@ -8,7 +8,7 @@
 import { get } from "./api.js";
 import { $, el, free, icon, ltr, shown } from "./dom.js";
 import { currentLang, num, ruleTitle, t, tx } from "./i18n.js";
-import { costText, decision, engineWords, verb } from "./overview.js";
+import { costText, decision, engineWords, isDecision, verb } from "./overview.js";
 import { shortName } from "./pathmap.js";
 
 const PAGE = 25;
@@ -390,7 +390,16 @@ export async function detail(fp) {
   if (f.kind === "path") {
     sub.push(el("span", {}, ...tx("entryIs", { entry: ltr(shortName(f.entry), "mono") })));
     if (others) {
-      sub.push(el("span", { text: others === 1 ? t("alsoClosesOne") : t("alsoClosesN", { n: num(others) }) }));
+      // A fix that holds a decision closes nothing: it decides the paths.
+      const decides = (f.fix || []).some(isDecision);
+      const text = decides
+        ? others === 1
+          ? t("alsoDecidesOne")
+          : t("alsoDecidesN", { n: num(others) })
+        : others === 1
+          ? t("alsoClosesOne")
+          : t("alsoClosesN", { n: num(others) });
+      sub.push(el("span", { text }));
     }
   } else if (f.resource) {
     sub.push(ltr(f.resource, "mono"));
@@ -486,7 +495,11 @@ function fixPanel(f) {
   // Resolve steps first: decide the unknowns, then the rest holds.
   const ordered = [...steps].sort((a, b) => Number(b.fix_kind === "resolve") - Number(a.fix_kind === "resolve"));
   panel.append(el("ol", { cls: "steps" }, ...ordered.map((s, i) => step(s, i + 1))));
-  if (ordered.some((s) => s.fix_kind === "resolve") && ordered.some((s) => s.fix_kind !== "resolve")) {
+  // A decision closes nothing: say what deciding it does.
+  if (ordered.some(isDecision)) {
+    panel.append(el("p", { cls: "pending-note", text: t("decidesHint") }));
+  }
+  if (ordered.some(isDecision) && !ordered.every(isDecision)) {
     panel.append(el("p", { cls: "pending-note", text: t("pendingNote") }));
   }
   const words = rem ? (rem.fixes || []).map((x) => x.suggestion).filter(Boolean) : [];

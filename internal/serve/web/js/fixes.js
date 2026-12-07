@@ -3,11 +3,15 @@
 // decisions (resolve steps: an unknown to decide, no permission changed)
 // come first; then the changes, those in the most paths first; then the
 // paths with no fix within the constraints. Each path links to its page.
+// A decision closes nothing: it decides a path (intended, the path goes;
+// not, it is confirmed and needs a change), and the summary (the server's,
+// /fixes) counts decided paths apart from closed ones.
 
+import { get } from "./api.js";
 import { $, el, free } from "./dom.js";
 import { num, ruleTitle, t } from "./i18n.js";
 import { ensure, kicker, pills, present, sevChip, step } from "./findings.js";
-import { stepKey } from "./overview.js";
+import { isDecision, pathsText, stepKey } from "./overview.js";
 
 // changes: the distinct changes of the paths' fixes, each with the paths
 // whose fix includes it.
@@ -30,7 +34,7 @@ export function changes(paths) {
 
 // draw draws the Fixes screen; loadedAt: when the server loaded the report.
 export async function draw(loadedAt) {
-  const d = await ensure();
+  const [d, fx] = await Promise.all([ensure(), get("/api/v1/fixes")]);
   const paths = d.findings.filter((f) => f.kind === "path");
   const root = $("view-findings");
   if (!paths.length) {
@@ -42,8 +46,7 @@ export async function draw(loadedAt) {
   const decide = all.filter((c) => c.step.fix_kind === "resolve").sort(order);
   const rest = all.filter((c) => c.step.fix_kind !== "resolve").sort(order);
   const noFix = paths.filter((f) => f.no_fix_within_constraints || !(f.fix || []).length);
-  const total = rest.reduce((n, c) => n + (c.step.cost || 0), 0);
-  const sub = t("fixesSub", { n: num(all.length), m: num(paths.length - noFix.length), p: num(paths.length), c: num(total) });
+  const sub = summaryText(fx.summary);
   root.replaceChildren(
     ...present(
       head(loadedAt, sub),
@@ -52,6 +55,17 @@ export async function draw(loadedAt) {
       noFix.length ? noFixSection(noFix) : null,
     ),
   );
+}
+
+// summaryText: "N changes close M of P attack paths · cost C", and the
+// decisions apart: "· D decisions decide K paths".
+export function summaryText(s) {
+  const parts = [t("fixesSub", { n: num(s.changes), m: num(s.closed), p: num(s.paths), c: num(s.cost) })];
+  if (s.decisions) {
+    const key = s.decisions === 1 ? "decidesSubOne" : s.decisions === 2 ? "decidesSubTwo" : "decidesSubN";
+    parts.push(t(key, { d: num(s.decisions), paths: pathsText(s.decided) }));
+  }
+  return parts.join(" · ");
 }
 
 function head(loadedAt, sub) {
@@ -81,23 +95,39 @@ function change(c, n) {
     el(
       "div",
       { cls: "fix-paths" },
-      ...c.paths.map((f) => {
-        const others = (f.fix || []).filter((s) => stepKey(s) !== c.key).length;
-        const note = others === 0 ? t("closesAlone") : others === 1 ? t("withOther") : t("withOthers", { n: num(others) });
-        return pathLink(f, note, others === 0);
-      }),
+      ...c.paths.map((f) => (isDecision(c.step) ? pathLink(f, t("decidesIt"), "decides", t("decidesHint")) : closing(f, c.key))),
     ),
   );
   return li;
 }
 
-function pathLink(f, note, alone) {
+// closing: a path whose fix holds change key: closed by it alone, or with
+// its other changes, or only after its decision (then it is decided, not
+// closed).
+function closing(f, key) {
+  const steps = (f.fix || []).filter((s) => stepKey(s) !== key);
+  const others = steps.filter((s) => !isDecision(s)).length;
+  const decided = steps.some(isDecision);
+  if (!others && !decided) {
+    return pathLink(f, t("closesAlone"), "alone", "");
+  }
+  const note = [];
+  if (others) {
+    note.push(others === 1 ? t("withOther") : t("withOthers", { n: num(others) }));
+  }
+  if (decided) {
+    note.push(t("afterDecision"));
+  }
+  return pathLink(f, note.join(" · "), decided ? "decides" : "", decided ? t("decidesHint") : "");
+}
+
+function pathLink(f, note, cls, hint) {
   return el(
     "a",
     { cls: "fix-path-link", attrs: { href: "#/findings/" + encodeURIComponent(f.fingerprint) } },
     sevChip(f),
     el("span", { cls: "row-text" }, el("span", { cls: "row-title", text: ruleTitle(f.rule, f.title) }), pills(f)),
-    note ? el("span", { cls: "fix-path-note" + (alone ? " alone" : ""), text: note }) : null,
+    note ? el("span", { cls: ("fix-path-note " + cls).trim(), attrs: { title: hint || null }, text: note }) : null,
   );
 }
 
@@ -111,7 +141,7 @@ function noFixSection(list) {
       { cls: "fix-paths" },
       ...list.map((f) => {
         const note = f.remediation && f.remediation.note;
-        return el("div", { cls: "nofix-item" }, pathLink(f, "", false), note ? free(note, "engine-note") : null);
+        return el("div", { cls: "nofix-item" }, pathLink(f, "", "", ""), note ? free(note, "engine-note") : null);
       }),
     ),
   );

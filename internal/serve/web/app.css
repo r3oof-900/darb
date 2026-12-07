@@ -2621,6 +2621,13 @@ a.back {
   font-weight: 700;
 }
 
+/* A decision decides a path; it does not close it. */
+.fix-path-note.decides {
+  color: var(--amber);
+  font-weight: 700;
+  cursor: help;
+}
+
 .nofix-item {
   display: flex;
   flex-direction: column;

@@ -167,7 +167,8 @@ func decodeCursor(c string, total int) (int, bool) {
 // fixesBody is GET /api/v1/fixes: the fix of every path finding, in the
 // order of /paths, read only (previewing and applying come with PR 8.6).
 type fixesBody struct {
-	Fixes []fixEntry `json:"fixes"`
+	Fixes   []fixEntry `json:"fixes"`
+	Summary fixSummary `json:"summary"`
 }
 
 // fixEntry: a path finding's fix, in the fields and names of its finding.
@@ -195,8 +196,8 @@ func (s *Server) fixes(w http.ResponseWriter, _ *http.Request) {
 	if rep == nil {
 		return
 	}
-	body := fixesBody{Fixes: []fixEntry{}}
 	ps := pathFindings(rep)
+	body := fixesBody{Fixes: []fixEntry{}, Summary: summarizeFixes(ps)}
 	for i := range ps {
 		f := &ps[i]
 		body.Fixes = append(body.Fixes, fixEntry{
