@@ -52,7 +52,7 @@ func TestDoctorOffline(t *testing.T) {
 	for _, want := range []string{
 		"[ok     ] darb: ", "[ok     ] go runtime: go", "[ok     ] managed-policy snapshot: ",
 		"config file present; credentials file absent; AWS_PROFILE=audit; AWS_ACCESS_KEY_ID set (value not shown) (contents not read)",
-		"[absent ] kubeconfig: /k/a absent; /k/b absent", "[ok     ] LLM key: ANTHROPIC_API_KEY set (value not shown)",
+		"[absent ] kubeconfig: /k/a absent; /k/b absent", "[ok     ] LLM: ANTHROPIC_API_KEY set (value not shown); DARB_LLM_API_KEY not set; --llm is off by default",
 		"[skipped] AWS probe", "[skipped] Kubernetes probe",
 	} {
 		if !strings.Contains(out, want) {

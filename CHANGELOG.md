@@ -7,6 +7,30 @@ these.
 
 ## v0.3.0 (not released yet)
 
+### New: bring your own model
+
+- `--llm openai-compatible` explains findings with any server that speaks
+  the Chat Completions API: a hosted provider over https, or a model on
+  this machine (Ollama, llama.cpp, vLLM, LM Studio) over http. It needs
+  `--llm-base-url` and `--llm-model`; there is no default model. Its key
+  is read from `DARB_LLM_API_KEY`, and a model whose host is literally
+  `127.0.0.1`, `localhost` or `::1` needs none. Any other host must use
+  https.
+- `--llm-key-env NAME` names the environment variable that holds the key,
+  for either provider. The key is never a flag, and an `AWS_` variable is
+  refused.
+- darb.yaml has an `llm:` section (`provider`, `model`, `base_url`,
+  `key_env`, `redact_identifiers`). It applies only when `--llm` names the
+  same provider: darb.yaml never turns the LLM on by itself. A field named
+  `key`, `api_key` or `token` there is refused.
+- Before anything is sent, `scan` and `explain` print on standard error
+  where the redacted evidence goes, and whether it stays on this machine.
+- `darb doctor --llm P [--config darb.yaml]` shows the provider, host and
+  model, and whether the key is set (never its value).
+- Answers are checked against the answer schema: exactly `summary`,
+  `attack` and `fix`, all strings. Anything else falls back to the
+  template with a note. This now applies to `--llm anthropic` too.
+
 ### Security
 
 - The Claude provider (`--llm anthropic`) no longer follows HTTP

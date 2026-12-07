@@ -1,45 +1,165 @@
 package app
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/r3oof-900/darb/internal/config"
 	"github.com/r3oof-900/darb/internal/llm"
 	"github.com/r3oof-900/darb/internal/llm/claude"
+	"github.com/r3oof-900/darb/internal/llm/openaicompat"
 	"github.com/r3oof-900/darb/internal/llm/pseudonymize"
+	"github.com/r3oof-900/darb/internal/llm/target"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
-// LLMOptions select the explanation provider of scan --llm and explain
-// (DESIGN.md §10). Provider "" is none: template text only.
+// LLMOptions are the explanation provider of scan --llm, explain and
+// doctor (DESIGN.md §10), resolved by ResolveLLM. Provider "" is none:
+// template text only.
 type LLMOptions struct {
 	Provider string
-	Model    string
-	APIKey   string // from ANTHROPIC_API_KEY only; never printed or reported
-	// RedactIdentifiers: --llm-redact-identifiers.
+	Model    string // "" for anthropic: claude.DefaultModel
+	BaseURL  string // openai-compatible only, checked
+	Host     string // where the evidence goes, for messages
+	Local    bool   // the host is this machine: nothing leaves it
+	KeyEnv   string // the variable the key was read from
+	APIKey   string // never printed or reported
+	// RedactIdentifiers: --llm-redact-identifiers (or darb.yaml).
 	RedactIdentifiers bool
+	FromConfig        bool // darb.yaml's llm section was used
+}
+
+// LLMSettings are what the command line says (empty: not given).
+type LLMSettings struct {
+	Provider, Model, BaseURL, KeyEnv string
+	RedactIdentifiers                bool
 }
 
 // Explainer is an explanation provider.
 type Explainer = llm.Explainer
 
 // LLMProviders are the values of --llm.
-func LLMProviders() []string { return []string{"anthropic"} }
+func LLMProviders() []string { return target.Providers() }
 
-// LLMKeyVariable is where the API key of --llm anthropic is read from.
-const LLMKeyVariable = "ANTHROPIC_API_KEY"
+// LLMKeyVariable is the default key variable of --llm anthropic.
+const LLMKeyVariable = target.AnthropicKeyEnv
+
+// LLMKeyVariables are the default key variables, by provider.
+func LLMKeyVariables() []string { return []string{target.AnthropicKeyEnv, target.CompatibleKeyEnv} }
+
+// ResolveLLM merges the command line with darb.yaml's llm section (the
+// command line wins; the section applies only when --llm names its
+// provider) and checks the result. The key is read from the environment,
+// from the variable named by --llm-key-env, key_env or the provider's
+// default. No error repeats a URL, a variable name or a key.
+func ResolveLLM(s LLMSettings, cfg *config.LLM, getenv func(string) string) (LLMOptions, error) {
+	if s.Provider == "" {
+		if s.Model != "" || s.BaseURL != "" || s.KeyEnv != "" || s.RedactIdentifiers {
+			return LLMOptions{}, errors.New("--llm-model, --llm-base-url, --llm-key-env and --llm-redact-identifiers need --llm")
+		}
+		return LLMOptions{}, nil
+	}
+	if !slices.Contains(target.Providers(), s.Provider) {
+		return LLMOptions{}, fmt.Errorf("unknown --llm provider %q (known: %s)", s.Provider, strings.Join(target.Providers(), ", "))
+	}
+	o := LLMOptions{Provider: s.Provider, Model: s.Model, BaseURL: s.BaseURL, KeyEnv: s.KeyEnv, RedactIdentifiers: s.RedactIdentifiers}
+	if err := o.merge(cfg); err != nil {
+		return LLMOptions{}, err
+	}
+	o.KeyEnv = cmp.Or(o.KeyEnv, target.DefaultKeyEnv(o.Provider))
+	if err := target.CheckKeyEnv(o.KeyEnv); err != nil {
+		return LLMOptions{}, fmt.Errorf("--llm-key-env: %w", err)
+	}
+	o.APIKey = getenv(o.KeyEnv)
+	check := o.anthropic
+	if o.Provider == target.OpenAICompatible {
+		check = o.compatible
+	}
+	if err := check(); err != nil {
+		return LLMOptions{}, err
+	}
+	return o, nil
+}
+
+// merge fills what the command line left empty from darb.yaml's llm
+// section, which must be for the same provider.
+func (o *LLMOptions) merge(cfg *config.LLM) error {
+	if cfg == nil || cfg.Provider == "" {
+		return nil
+	}
+	if cfg.Provider != o.Provider {
+		return fmt.Errorf("--llm %s, but darb.yaml's llm section is for %s", o.Provider, cfg.Provider)
+	}
+	o.FromConfig = true
+	o.Model = cmp.Or(o.Model, cfg.Model)
+	o.BaseURL = cmp.Or(o.BaseURL, cfg.BaseURL)
+	o.KeyEnv = cmp.Or(o.KeyEnv, cfg.KeyEnv)
+	o.RedactIdentifiers = o.RedactIdentifiers || cfg.RedactIdentifiers
+	return nil
+}
+
+func (o *LLMOptions) anthropic() error {
+	if o.BaseURL != "" {
+		return errors.New("--llm-base-url is for --llm openai-compatible; anthropic's address is fixed")
+	}
+	o.Host = "api.anthropic.com"
+	if o.APIKey == "" {
+		return fmt.Errorf("--llm anthropic needs the API key in %s", o.KeyEnv)
+	}
+	return nil
+}
+
+func (o *LLMOptions) compatible() error {
+	if o.BaseURL == "" || o.Model == "" {
+		return errors.New("--llm openai-compatible needs --llm-base-url and --llm-model (or llm.base_url and llm.model in darb.yaml); there is no default")
+	}
+	ep, err := target.ParseURL(o.BaseURL)
+	if err != nil {
+		return fmt.Errorf("--llm-base-url: %w", err)
+	}
+	o.BaseURL, o.Host, o.Local = ep.URL, ep.Host, ep.Local
+	if o.APIKey == "" && !o.Local {
+		return fmt.Errorf("--llm openai-compatible needs the API key in %s for a model that is not on this machine", o.KeyEnv)
+	}
+	return nil
+}
+
+// Destination says where the evidence goes, without the key.
+func (o *LLMOptions) Destination() string {
+	if o.Provider == "" {
+		return "no LLM provider: template text only, nothing is sent"
+	}
+	model := cmp.Or(o.Model, claude.DefaultModel)
+	key := "key from " + o.KeyEnv
+	if o.APIKey == "" {
+		key = "no key"
+	}
+	if o.Local {
+		return fmt.Sprintf("--llm %s: redacted evidence goes to %s, a model on this machine (model %s, %s): it does not leave your machine", o.Provider, o.Host, model, key)
+	}
+	return fmt.Sprintf("--llm %s: redacted evidence goes to %s (model %s, %s)", o.Provider, o.Host, model, key)
+}
 
 // NewExplainer makes the provider o names (nil, nil: none).
-func NewExplainer(o LLMOptions) (Explainer, error) {
+func NewExplainer(o *LLMOptions) (Explainer, error) {
 	switch o.Provider {
 	case "":
 		return nil, nil
-	case "anthropic":
+	case target.Anthropic:
 		if o.APIKey == "" {
-			return nil, fmt.Errorf("--llm anthropic needs the API key in %s", LLMKeyVariable)
+			return nil, fmt.Errorf("--llm anthropic needs the API key in %s", cmp.Or(o.KeyEnv, target.AnthropicKeyEnv))
 		}
 		c, err := claude.New(&claude.Options{APIKey: o.APIKey, Model: o.Model})
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	case target.OpenAICompatible:
+		c, err := openaicompat.New(&openaicompat.Options{BaseURL: o.BaseURL, Model: o.Model, APIKey: o.APIKey})
 		if err != nil {
 			return nil, err
 		}

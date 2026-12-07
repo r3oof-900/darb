@@ -146,7 +146,7 @@ func pureRules() []*Rule {
 		// The files of an exported fix, built in memory (docs/SERVE.md): no
 		// I/O and no program (LayerPure denies both).
 		{Package: "internal/export", Layer: LayerPure},
-		{Package: "internal/config", Layer: LayerPure, Internal: coreModel("internal/classify"), External: []string{extSigsYAML, extYAMLv3}},
+		{Package: "internal/config", Layer: LayerPure, Internal: coreModel("internal/classify", "internal/llm/target"), External: []string{extSigsYAML, extYAMLv3}},
 		{Package: "internal/collect/tfraw", Layer: LayerPure, External: []string{extHCL, extTFJSON, extCty}},
 		{Package: "internal/collect/k8sraw", Layer: LayerPure, External: []string{extK8sAPI, extK8sMach}},
 		{Package: "internal/collect/awsraw", Layer: LayerPure, Internal: []string{"internal/coverage"}, External: []string{extAWSSDK}},
@@ -187,11 +187,16 @@ func pureRules() []*Rule {
 		{Package: "internal/report/junit", Layer: LayerPure, Internal: []string{"internal/report", "pkg/schema"}},
 		{Package: "internal/report/markdown", Layer: LayerPure, Internal: []string{"internal/report", "pkg/schema"}},
 		{Package: "internal/llm", Layer: LayerPure, Internal: []string{"pkg/schema", "internal/redact", "internal/llm/pseudonymize"}},
-		// The only package that sends anything to an LLM provider (--llm).
+		// The providers (--llm): the only packages that send anything to an LLM.
 		{Package: "internal/llm/claude", Layer: LayerIO, Internal: []string{"internal/llm", "internal/llm/llmhttp"}, TestInternal: []string{"internal/llm/pseudonymize"}},
 		// The HTTP rules every provider shares (no redirects).
 		{Package: "internal/llm/llmhttp", Layer: LayerIO},
+		// The other provider (--llm openai-compatible).
+		{Package: "internal/llm/openaicompat", Layer: LayerIO, Internal: []string{"internal/llm", "internal/llm/llmhttp", "internal/llm/target"}, TestInternal: []string{"internal/llm/pseudonymize"}},
 		{Package: "internal/llm/pseudonymize", Layer: LayerPure},
+		// Where an LLM request may go, and which variable may hold its key.
+		// net/url parses the base URL (no network).
+		{Package: "internal/llm/target", Layer: LayerPure, ExtraStd: []string{"net/url"}},
 	}
 }
 
