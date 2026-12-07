@@ -37,6 +37,10 @@ func FindingFix(ctx context.Context, in *Inputs, l *Loaded, a *Analysis, fp stri
 	return remediationOf(rem), nil
 }
 
+// Stated is a remediation as the report states it (scan --fixes): darb
+// serve remediates a finding once and both states it and exports it.
+func Stated(r *Remediation) *schema.Remediation { return remediationOf(r) }
+
 // remediationOf is a remediation as the report states it.
 func remediationOf(r *Remediation) *schema.Remediation {
 	out := &schema.Remediation{Fixes: []schema.Fix{}, Note: r.Note, Pending: r.Plan.Pending, Missing: r.Plan.Missing, NoFix: r.Plan.NoFix}

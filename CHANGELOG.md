@@ -67,6 +67,19 @@ these.
     it (plans, patch, both verifications), computed once per scan. Nothing
     is written or run. On a live scan a fix is verified in darb's model
     only.
+  - **Exported fixes**: `darb serve --out DIR` lets the page export a
+    path's fix into a new folder of DIR (`plan.md`, `aws.sh` for the
+    inline policies of roles, users and groups, `before/`, `policies/`).
+    `POST /api/v1/fixes/{fingerprint}/export/preview` shows what the
+    export does (the steps with commands apart from those by hand), the
+    data it is built on and every file; `POST /api/v1/exports` writes that
+    preview, once, within 10 minutes, after the confirmations. DIR must
+    exist, be a directory, not be inside `--snapshot`'s bundle, and (Linux,
+    macOS) be writable by its owner only: exit 2 otherwise. Nothing is
+    overwritten; darb runs nothing. `GET /api/v1/status` gives
+    `export_dir`. `aws.sh` compares the account's current document with
+    `before/` before each step and stops if it differs, if `aws`, `jq` or
+    `diff` is missing, or if a read fails.
 
 ### Fixed
 

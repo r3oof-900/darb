@@ -269,7 +269,7 @@ func entryRules() []*Rule {
 			Package: "internal/cli", Layer: LayerEntry,
 			Internal: []string{
 				"internal/app", "internal/config", "internal/rules", "internal/rules/catalog",
-				"internal/version", "internal/redact", "internal/serve", "internal/progress", "pkg/schema",
+				"internal/version", "internal/redact", "internal/serve", "internal/progress", "internal/export", "pkg/schema",
 			},
 			External: []string{extCobra, extXTerm},
 			// os/exec only for `git status` before `remediate --write`.
@@ -281,7 +281,7 @@ func entryRules() []*Rule {
 			// never a program (os/exec stays denied). internal/redact: every
 			// error and log line of a live scan is redacted before it is sent.
 			Package: "internal/serve", Layer: LayerEntry,
-			Internal: []string{"internal/serve/browser", "internal/version", "internal/rules/catalog", "internal/redact", "pkg/schema"},
+			Internal: []string{"internal/serve/browser", "internal/version", "internal/rules/catalog", "internal/redact", "internal/export", "pkg/schema"},
 		},
 		{
 			// os/exec only to open the launch file in the default browser:

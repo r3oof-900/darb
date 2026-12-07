@@ -34,7 +34,8 @@ server's `Origin` and `Content-Type: application/json`.
 ```json
 {"version": "0.2.0", "commit": "…", "rule_catalog": "2.3.0", "scan": {…},
  "coverage_gaps": 0, "loaded_at": "2026-12-06T10:00:00Z",
- "live_scans": true, "live_scan": {"id": "…", "state": "running"} }
+ "live_scans": true, "live_scan": {"id": "…", "state": "running"},
+ "export_dir": "/home/you/darb-fixes"}
 ```
 
 `scan` is the loaded report's `summary` (findings, by severity, …), or
@@ -43,7 +44,8 @@ server's `Origin` and `Content-Type: application/json`.
 is when this server loaded the report (UTC, RFC 3339: the end of the
 `--snapshot` scan or of the live scan), or `null`. `live_scan` is the last live scan
 (`running`, `done`, `failed` or `cancelled`), or `null`: a page that
-reloads finds a running scan again.
+reloads finds a running scan again. `export_dir` is `darb serve --out`'s
+directory (resolved), or `null` when exports are off.
 
 ### `GET /api/v1/findings`
 
@@ -170,8 +172,65 @@ Nothing is written and nothing is run; the patch is text.
   `500`: the remediation failed; the page gets a fixed message, the
   server's log the error.
 
-Exporting a fix's files comes with a later PR; the server never applies
-one.
+### `POST /api/v1/fixes/{fingerprint}/export/preview`
+
+```json
+{"fix": 0, "allow_revoke": false}
+```
+
+```json
+{"fingerprint": "…", "fix": 0, "needs_revoke": false,
+ "hash": "…", "expires_at": "2026-12-07T09:35:07Z",
+ "source": {"live": false, "label": "…", "collected_at": "2026-11-29T17:25:05Z",
+            "collected_note": "…"},
+ "model_only": false, "revokes": true, "scripted": true,
+ "commands": ["replace the inline policy 'inline' of user 'reports' (account '111122223333')"],
+ "manual": [],
+ "files": [{"path": "plan.md", "content": "…"}, {"path": "aws.sh", "content": "…"}, …],
+ "out_dir": "/home/you/darb-fixes"}
+```
+
+Builds the files of fix `fix` (its index in `remediation.fixes`) of one
+path finding, as `internal/export` writes them (docs/SERVE.md, "Exported
+fixes"), and keeps them in memory to write. Nothing is written or run.
+
+- `source`: what the files are built on: a snapshot or a live scan, its
+  label, `collected_at` (UTC, or `null`) and how that time is known.
+  `model_only`: a live scan's fix, verified in darb's model only.
+- `commands`: the steps `aws.sh` runs; `manual`: those `plan.md` leaves to
+  you, each with why. `scripted` is false when there is no `aws.sh`.
+- `revokes`: the fix removes a grant (a revoke or a policy deleted).
+  Without `allow_revoke: true` the answer says `needs_revoke: true` and
+  holds no files and no `hash`: ask again with it.
+- `hash`: the SHA-256 of the finding, the fix and every file; the preview
+  can be written once, until `expires_at` (10 minutes). The server keeps
+  at most 20 previews (the oldest goes first); one over 5 MiB of files is
+  refused (`413`).
+- `409`: exports are off (no `--out`). `404`: no path finding with this
+  fingerprint, or no such fix. `422`: the fix changes nothing to export.
+  `500`: the export failed; the page gets a fixed message.
+
+### `POST /api/v1/exports`
+
+```json
+{"hash": "…", "ack_data": true, "ack_model_only": false, "ack_revoke": true}
+```
+
+```json
+{"fingerprint": "…", "dir": "/home/you/darb-fixes/darb-fix-066b0cf623e5-20261207T092507Z",
+ "files": ["plan.md", "aws.sh", "before/01-user-reports-inline.json", "policies/01-user-reports-inline.json"]}
+```
+
+Writes a preview, by its hash, into a new directory of `--out`
+(`201`). The request names no path. `ack_data` (the files were read and
+their data's time is known) is always needed, `ack_model_only` for a live
+scan's fix and `ack_revoke` for a fix that removes a grant (`400`
+otherwise, and the preview stays). Written, the preview is gone: `404`
+for one written already, expired or never made. The directory is
+`darb-fix-<fingerprint, 12 characters>-<UTC time>` (`-2`, `-3`, … when it
+exists); nothing is overwritten. `409` without `--out`.
+
+The server never runs a fix: it writes files, and you run them.
 
 ## Live scans
 

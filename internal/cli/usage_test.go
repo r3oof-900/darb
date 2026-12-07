@@ -46,6 +46,8 @@ func TestEveryUsageErrorSaysSomething(t *testing.T) {
 		{"serve", "--aws-region", "us-east"},
 		{"serve", "--aws-region", "us-east-1", "--aws-region", "../../.aws/credentials"},
 		{"serve", "--listen", "0.0.0.0"}, // no option to listen elsewhere
+		{"serve", "--out", "no-such-directory-for-darb"},
+		{"serve", "--out", fx + "/darb.yaml"}, // a file
 	} {
 		code, _, errOut := run(t, args...)
 		if code != ExitUsage || strings.TrimSpace(errOut) == "" {

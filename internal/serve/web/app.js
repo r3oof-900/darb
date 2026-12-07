@@ -6,6 +6,7 @@
 import { APIError, exchange, get, hasSession } from "./js/api.js";
 import { $, el, free, icon, ltr, placeIcons, shown } from "./js/dom.js";
 import { apply, num, onChange, setLang, setTheme, t } from "./js/i18n.js";
+import * as exporter from "./js/export.js";
 import * as findings from "./js/findings.js";
 import * as fixes from "./js/fixes.js";
 import * as overview from "./js/overview.js";
@@ -50,6 +51,7 @@ function fail(e) {
 // for the cards and the search) and their fixes, then draws.
 async function load() {
   state.status = await get("/api/v1/status");
+  exporter.setExportDir(state.status.export_dir);
   findings.reset();
   $("version").textContent = "darb " + state.status.version;
   scan.setAvailable(state.status.live_scans);
@@ -352,6 +354,7 @@ function wire() {
     }
   });
   $("show-top").addEventListener("click", () => select(""));
+  $("apply").addEventListener("click", () => exporter.open($("apply").dataset.fp));
   window.addEventListener("resize", () => fit($("map")));
   window.addEventListener("hashchange", () => {
     window.scrollTo(0, 0);

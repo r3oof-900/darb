@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/r3oof-900/darb/internal/collect/awslive/awsfake"
 	"github.com/r3oof-900/darb/internal/serve"
@@ -81,5 +82,63 @@ func TestServeLiveScanHasAFixerThatCallsNothing(t *testing.T) {
 	}
 	if after := fake.Calls(); !slices.Equal(before, after) {
 		t.Errorf("the fixer called the account: %d calls before, %d after", len(before), len(after))
+	}
+}
+
+// 8.6c: darb serve --snapshot S --out S/x is refused: an export is never
+// written inside the snapshot served.
+func TestServeOutInsideTheSnapshotIsRefused(t *testing.T) {
+	t.Parallel()
+	snap := t.TempDir()
+	if err := os.Mkdir(snap+"/out", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := run(t, "serve", "--snapshot", snap, "--out", snap+"/out", "--no-browser")
+	if code != ExitUsage || !strings.Contains(errOut, "inside the snapshot") {
+		t.Errorf("exit %d: %s", code, errOut)
+	}
+}
+
+// The fixer gives a fix to export with what it is built on: the
+// snapshot's path and its manifest's modification time, said to be that.
+func TestServeSnapshotFixToExport(t *testing.T) {
+	t.Parallel()
+	dir := fixtures + "32_tag_value_classes/vulnerable/snapshot"
+	rep, x, code := snapshotReport(t.Context(), dir, io.Discard, &Env{log: newLogger(io.Discard, globals{logFormat: "text"})})
+	if rep == nil {
+		t.Fatalf("exit %d", code)
+	}
+	fp := firstPath(t, rep)
+	in, err := x.ExportInput(t.Context(), fp, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(dir + "/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.Source.Live || in.Source.Label != dir || !in.Source.Collected.Equal(fi.ModTime().UTC()) ||
+		!strings.Contains(in.Source.CollectedNote, "manifest.json was last modified") {
+		t.Errorf("source: %+v", in.Source)
+	}
+	if in.AllowRevoke || len(in.Fix.Policies) != 1 || in.Fix.Policies[0].OwnerName != "reports" {
+		t.Errorf("fix: %+v", in.Fix)
+	}
+	if _, err := x.ExportInput(t.Context(), fp, 99); !errors.Is(err, serve.ErrNoFix) {
+		t.Errorf("fix 99: %v, want ErrNoFix", err)
+	}
+	if _, err := x.ExportInput(t.Context(), "0000", 0); !errors.Is(err, serve.ErrNoFinding) {
+		t.Errorf("an unknown fingerprint: %v, want ErrNoFinding", err)
+	}
+}
+
+// A live scan's source: its names, its start, live.
+func TestLiveSource(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	src := liveSource(&serve.ScanRequest{AWSProfile: "audit", Regions: []string{"us-east-1", "us-west-2"}, K8sContexts: []string{"kind-a"}}, start)
+	if !src.Live || src.Profile != "audit" || src.Region != "us-east-1" || !src.Collected.Equal(start) ||
+		src.Label != "live scan: AWS profile audit; regions us-east-1, us-west-2; Kubernetes contexts kind-a" {
+		t.Errorf("%+v", src)
 	}
 }

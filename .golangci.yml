@@ -336,6 +336,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/redact$"
             - "github.com/r3oof-900/darb/internal/serve$"
             - "github.com/r3oof-900/darb/internal/progress$"
+            - "github.com/r3oof-900/darb/internal/export$"
             - "github.com/r3oof-900/darb/pkg/schema$"
             - "github.com/spf13/cobra$"
             - "github.com/spf13/cobra/"
@@ -2165,6 +2166,7 @@ linters:
             - "github.com/r3oof-900/darb/internal/version$"
             - "github.com/r3oof-900/darb/internal/rules/catalog$"
             - "github.com/r3oof-900/darb/internal/redact$"
+            - "github.com/r3oof-900/darb/internal/export$"
             - "github.com/r3oof-900/darb/pkg/schema$"
           deny:
             - pkg: "os/exec"

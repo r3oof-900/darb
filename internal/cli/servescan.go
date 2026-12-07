@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/r3oof-900/darb/internal/export"
 	"github.com/r3oof-900/darb/internal/progress"
 	"github.com/r3oof-900/darb/internal/serve"
 	"github.com/r3oof-900/darb/pkg/schema"
@@ -36,7 +38,11 @@ func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *se
 		return nil, nil, errors.New(strings.TrimSpace(stderr.String()))
 	}
 	f.observe = &scanObserver{feed: feed}
+	start := time.Now().UTC()
 	rep, fix, code := buildReport(ctx, f, &stderr, l.env)
+	if fix != nil {
+		fix.src = liveSource(req, start)
+	}
 	if rep == nil {
 		if ctx.Err() != nil {
 			return nil, nil, ctx.Err()
@@ -44,6 +50,29 @@ func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *se
 		return nil, nil, fmt.Errorf("%s (exit %d)", strings.TrimSpace(stderr.String()), code)
 	}
 	return rep, fix, nil
+}
+
+// liveSource: what an export of a live scan's fix is built on: the
+// scan's profile, regions and contexts (names), collected from its start.
+func liveSource(req *serve.ScanRequest, start time.Time) export.Source {
+	var parts []string
+	if req.AWSProfile != "" {
+		parts = append(parts, "AWS profile "+req.AWSProfile)
+		if len(req.Regions) > 0 {
+			parts = append(parts, "regions "+strings.Join(req.Regions, ", "))
+		}
+	}
+	if len(req.K8sContexts) > 0 {
+		parts = append(parts, "Kubernetes contexts "+strings.Join(req.K8sContexts, ", "))
+	}
+	src := export.Source{
+		Live: true, Label: "live scan: " + strings.Join(parts, "; "), Collected: start,
+		CollectedNote: "when this live scan started: what it read, it read after", Profile: req.AWSProfile,
+	}
+	if len(req.Regions) > 0 {
+		src.Region = req.Regions[0]
+	}
+	return src
 }
 
 // scanArgs: the darb scan arguments of a request. Each value is joined to

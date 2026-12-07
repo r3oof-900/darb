@@ -4,7 +4,8 @@
 browser. The interface calls the same engine the command line runs; it has
 no analysis of its own. This page is its security design (PR 8.1, the
 server; PR 8.3, live scans; PR 8.4, the overview screen; PR 8.5, the
-findings and the fixes; the other screens come in later PRs).
+findings and the fixes; PR 8.6, remediation and exported fixes; the
+other screens come in later PRs).
 
 ```sh
 darb serve                       # a free port; opens the browser
@@ -12,6 +13,7 @@ darb serve --snapshot DIR        # scans the bundle once, at start, and serves i
 darb serve --port 8765           # a fixed port
 darb serve --no-browser          # prints the link instead
 darb serve --aws-region us-east-1 --aws-region ap-southeast-2   # regions live scans may choose
+darb serve --out ~/darb-fixes    # the page may export fixes into new folders of this directory
 ```
 
 The data comes from two places: `--snapshot DIR`, scanned at start exactly
@@ -21,7 +23,9 @@ the server read from your configuration files (`GET /api/v1/sources`). A
 live scan runs `darb scan --live-aws`'s pipeline, read only, one at a time,
 and its report replaces the one served. The API reads the report from
 memory (docs/API.md). No route takes a path, a credential or free text from
-the browser. Exit codes: `2` for a bad argument, `4` when the server cannot
+the browser. Without `--out`, nothing is ever written; with it, a fix's
+files are written only into a new folder of that directory, after you
+read them and confirm (below). Exit codes: `2` for a bad argument, `4` when the server cannot
 start (a port in use), `0` when it is stopped; a snapshot that cannot be
 scanned gives `darb scan`'s code (`2` for a bundle that is not one).
 
@@ -52,6 +56,8 @@ fixes. Whoever talks to it must be you, from the page it served:
 | A name in an exported script runs as a command (a role, user, group or policy name holding `'`, `"`, `$(…)`, a backtick, `;`, a newline, or starting with `--`) | Every value enters `aws.sh` through one function, `export.Quote` (single quotes, each `'` inside written `'''`), joined to its flag (`--role-name='…'`); no command is built by joining raw text. A comment or a Markdown code span escapes control characters, so a name never starts a line. A golden test of malicious names parses `aws.sh` and `plan.md`'s undo block as bash (`mvdan.cc/sh`) and checks the script calls only its fixed programs, runs exactly its steps' commands, and reads each name back byte for byte as one word. |
 | An exported fix applied to an account that changed since the scan | Each file says first when and from what the data was collected. Before each step replaces or deletes a document, `aws.sh` reads the account's document and compares it with `before/`; if they differ it stops and changes nothing. Both documents are read into variables first, so a failed read or `jq` stops the script (`set -e`); an empty or `null` one stops it too. It stops before any step if `aws`, `jq` or `diff` is missing. A test runs the script with bash, the real `jq` and a fake `aws` (CI, Linux and macOS): a match, a mismatch, no `jq`, a failed read, malicious names. |
 | An export that removes a grant without your knowing | A fix that revokes a grant or deletes a policy is exported only with a separate confirmation; no delete otherwise, and never `--force`. |
+| The page writes a file where it should not | Only with `--out DIR`, checked at start: it must exist and be a directory, not inside `--snapshot`'s bundle, and (Linux, macOS) writable by its owner only (`chmod go-w`); otherwise `darb serve` stops with exit `2`. Every write goes through an `os.Root` of that directory: a path cannot leave it, by `..` or a link. The page sends only a preview's hash, never a path; a file's path is `internal/export`'s, checked again. Each export is a new folder (`0700`, files `0600`), written in a hidden temporary folder and renamed into place; nothing is overwritten, and a failure leaves nothing behind. |
+| An export written without being read, or twice, or from stale data | The page shows every file whole before it can write it. Writing needs the preview's hash and the confirmation "I read the files and know they are built on data from <time>", plus one for a live scan's fix (verified in darb's model only) and one for a revoke. A preview is written once, within 10 minutes; at most 20 are kept, each at most 5 MiB of files. |
 | darb running a fix | darb runs nothing: it writes files and you run them. `internal/export` is pure (no I/O, no `os/exec`); `aws.sh` starts with `set -euo pipefail`, names the profile and region only (no credential), and `plan.md` gives the command that undoes each step. |
 
 ## The session
@@ -145,9 +151,10 @@ page count decided paths apart from closed ones. The server remediates a
 path on demand (`/fixes/{fingerprint}/remediation`, PR 8.6a): the same
 plans, patch and verifications as `darb remediate`, as text. On a live scan
 a fix is verified in darb's model only (no files to rescan), and
-remediating calls neither AWS nor the cluster. Previewing and exporting a
-fix's files come in a later PR; darb never runs a command, and AWS
-commands are only ever shown. "Compare with
+remediating calls neither AWS nor the cluster. "Preview & export fix" (on
+the overview and on a finding's page) opens the export dialog below; it is
+disabled, with why, without `--out` or for a path with no fix. darb never
+runs a command, and AWS commands are only ever shown. "Compare with
 earlier scan" and "Export report" are shown disabled ("Coming soon").
 
 Arabic and English (`dir="rtl"` for Arabic), dark and light: the choice is
@@ -162,9 +169,9 @@ under the page's own words.
 
 ## Exported fixes
 
-PR 8.6b builds the files of a fix that the page will export (PR 8.6c adds
-the dialog and `--out`); `internal/export` builds them in memory and runs
-nothing.
+PR 8.6b builds the files of a fix; PR 8.6c adds the dialog that exports
+them and `--out`. `internal/export` builds them in memory and runs
+nothing; the server writes them, only when you confirm.
 
 - `plan.md`: the data the fix is built on (source, label, collection time
   and how it is known), the finding, both verifications, the changes, the
@@ -186,10 +193,33 @@ Today the script covers the inline policies of roles, users and groups,
 the changes darb patches and verifies on a snapshot or live account. Any
 other change (a managed policy version, a trust, bucket, key, secret or
 parameter policy, a Terraform or Kubernetes file) gets `plan.md` only,
-with what to do by hand.
+with what to do by hand. A fix not verified on both levels gets no
+`aws.sh` either: `plan.md` lists each of its policies as a step by hand,
+with why.
+
+The dialog ("Preview & export fix") shows, before anything is written:
+
+- what the files are built on: a snapshot or a live scan, its label, and
+  when the data was collected and how that is known. A snapshot records
+  no collection time yet: darb gives its `manifest.json`'s modification
+  time and says so. A live scan's time is when it started;
+- a warning for a live scan's fix (verified in darb's model only) and for
+  a revoke;
+- the steps apart: those `aws.sh` runs (**command**) and those `plan.md`
+  leaves to you (**by hand**);
+- for a revoke, nothing more until you confirm it: then the files are
+  built with the deletes;
+- every file whole, left to right; then the confirmations, the folder it
+  goes into and until when the preview can be written.
+
+"Write the files" stays disabled until every confirmation is ticked. It
+writes the preview once, into `--out`'s new folder
+`darb-fix-<fingerprint>-<time>`, and shows that folder and its files. An
+expired preview (10 minutes) is previewed again.
 
 ## API
 
 docs/API.md: the session, the status, the read API of PR 8.2 (findings,
 paths, graph, fixes; coverage with PR 8.5), and the live scans of PR 8.3 (sources, scans,
-cancel, the event stream).
+cancel, the event stream), remediation on demand (PR 8.6a) and exports
+(PR 8.6c: preview, write).

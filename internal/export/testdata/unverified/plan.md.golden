@@ -32,6 +32,11 @@ darb ran nothing: you run this, with credentials allowed to change IAM.
 
 darb writes commands only for a fix it verified on both levels and could write in full. This one is to do by hand, as below.
 
+## By hand
+
+- `replace the inline policy 'reports-access' of role 'ci-runner' (account '111122223333'): no command written, darb did not verify this fix on the patched snapshot`
+- `replace the inline policy 'decrypt' of user 'report-bot' (account '111122223333'): no command written, darb did not verify this fix on the patched snapshot`
+
 ## What darb did not do
 
 darb ran no command and changed nothing in your account. It wrote these files only.
