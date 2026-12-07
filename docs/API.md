@@ -138,8 +138,40 @@ among `closed`; `no_fix` counts the paths with no fix within the
 constraints.
 
 The fix of every path finding, in the order of `/paths`, in its finding's
-field names. Read only: previewing a patch and applying it come with a
-later PR.
+field names.
+
+### `GET /api/v1/fixes/{fingerprint}/remediation`
+
+```json
+{"fingerprint": "…",
+ "remediation": {"fixes": [{"fix_strategy": "root-cause", "changes": […],
+                            "verified_in_memory": true,
+                            "verified_on_patched_files": true,
+                            "reasons": […], "diff": "…", "todo": […],
+                            "policies": [{"id": "…", "note": "…", "document": "…"}]}],
+                 "note": "…", "pending": […], "missing": […]}}
+```
+
+The remediation of one path finding of the report served, computed on
+demand, as `darb scan --fixes` states it (`remediation` in the report
+schema): `darb remediate`'s plans, the patch and both verifications.
+Nothing is written and nothing is run; the patch is text.
+
+- On a snapshot, level 2 runs on a temporary copy of the inputs (the
+  snapshot itself is never changed).
+- On a live scan there are no files: level 2 does not run, and each fix
+  says `verified_on_patched_files: false` with the reason "not run: a live
+  scan has no files to patch and rescan; verified in darb's model only".
+  Remediating calls neither AWS nor the cluster.
+- A finding is remediated once per scan loaded; the first call may take
+  seconds, one at a time.
+- `404`: no scan loaded, no path finding with exactly this fingerprint (a
+  posture finding, a prefix), or a report with no scan behind it.
+  `500`: the remediation failed; the page gets a fixed message, the
+  server's log the error.
+
+Exporting a fix's files comes with a later PR; the server never applies
+one.
 
 ## Live scans
 

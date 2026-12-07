@@ -62,6 +62,42 @@ these.
     decides it. `GET /api/v1/fixes` gives a `summary` that counts the
     changes and the paths they close apart from the decisions and the
     paths they decide.
+  - **Remediation on demand**: `GET /api/v1/fixes/{fingerprint}/remediation`
+    gives one path finding's `remediation` as `darb scan --fixes` states
+    it (plans, patch, both verifications), computed once per scan. Nothing
+    is written or run. On a live scan a fix is verified in darb's model
+    only.
+
+### Fixed
+
+These change `darb remediate` and `darb scan --fixes` output.
+
+- **A user's or group's inline policy** (snapshot or live account) was
+  given `aws iam put-role-policy --role-name …` (or `delete-role-policy`).
+  It is now given `put-user-policy --user-name …` or
+  `put-group-policy --group-name …` (or the matching `delete-…-policy`).
+  Level 2 looked for it among the snapshot's roles only, so such a fix was
+  never verified: it now patches the user's or group's entry.
+- **A resource policy of an account** (a role's trust policy, a bucket,
+  key, secret or parameter policy) was called "a managed policy of the
+  account: create a new policy version by hand". Its TODO now says which
+  policy it is and the API that replaces it (`update-assume-role-policy`,
+  `put-bucket-policy`, `put-key-policy`, `put-resource-policy`).
+- **Several inline policies in one snapshot file**: each change was
+  written into its own copy of the file and the last one won, so level 2
+  could reject a correct fix. The patch now holds every change in one copy.
+- **A snapshot outside the scan root** (`--aws-snapshot /abs/dir` or
+  `../dir`): level 2 could not patch it (a TODO "not in a snapshot of this
+  input"). It is now copied and patched in the temporary directory; the
+  snapshot itself is never changed.
+- **Live data** (`--live-aws`, `--live-k8s` with `--fixes`): level 2
+  collected the account or cluster again, unchanged, and rejected the fix.
+  It no longer runs: the fix says "not run: a live scan has no files to
+  patch and rescan; verified in darb's model only", and remediating makes
+  no AWS or Kubernetes call.
+- **A Kubernetes object read from a live cluster**: a change to it made the
+  remediation fail. It is now a TODO naming the change to make in the
+  cluster.
 
 ## v0.1.0 (2026-12-05)
 

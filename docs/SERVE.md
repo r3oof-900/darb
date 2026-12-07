@@ -137,8 +137,13 @@ paths whose fix includes it (and whether it closes each alone), then the
 paths with no fix within the constraints. A decision closes nothing: it
 decides a path (intended, the path goes; not, it is confirmed and needs a
 change), so the summary, the overview's changes card and a finding's
-page count decided paths apart from closed ones. Previewing and applying a fix
-come in a later PR; AWS commands are only ever shown. "Compare with
+page count decided paths apart from closed ones. The server remediates a
+path on demand (`/fixes/{fingerprint}/remediation`, PR 8.6a): the same
+plans, patch and verifications as `darb remediate`, as text. On a live scan
+a fix is verified in darb's model only (no files to rescan), and
+remediating calls neither AWS nor the cluster. Previewing and exporting a
+fix's files come in a later PR; darb never runs a command, and AWS
+commands are only ever shown. "Compare with
 earlier scan" and "Export report" are shown disabled ("Coming soon").
 
 Arabic and English (`dir="rtl"` for Arabic), dark and light: the choice is

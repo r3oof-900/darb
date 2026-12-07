@@ -29,6 +29,7 @@ func secretText() string {
 type fakeScanner struct {
 	src      Sources
 	rep      *schema.Report
+	fix      Fixer
 	err      error
 	hold     chan struct{} // set: Scan waits for it (or its ctx) before analysing
 	started  chan struct{} // set: closed once Scan has collected
@@ -48,7 +49,7 @@ func (f *fakeScanner) Sources() (*Sources, error) {
 	return &s, nil
 }
 
-func (f *fakeScanner) Scan(ctx context.Context, req *ScanRequest, feed *Feed) (*schema.Report, error) {
+func (f *fakeScanner) Scan(ctx context.Context, req *ScanRequest, feed *Feed) (*schema.Report, Fixer, error) {
 	f.mu.Lock()
 	f.requests = append(f.requests, *req)
 	f.mu.Unlock()
@@ -69,15 +70,15 @@ func (f *fakeScanner) Scan(ctx context.Context, req *ScanRequest, feed *Feed) (*
 		select {
 		case <-f.hold:
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
 	}
 	feed.Phase("analyze")
 	feed.Phase("report")
 	if f.err != nil {
-		return nil, f.err
+		return nil, nil, f.err
 	}
-	return f.rep, nil
+	return f.rep, f.fix, nil
 }
 
 // liveFixture: a server with the fake scanner, listening on an httptest

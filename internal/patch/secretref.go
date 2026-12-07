@@ -17,7 +17,7 @@ import (
 // other sources, is changed by hand.
 func (p *patcher) removeSecretRef(e *remediate.Edit) error {
 	src := e.Workload.Source()
-	t, err := p.text(src.File())
+	t, err := p.manifest(src, "stop naming Secret "+e.Secret+" in its pod spec in the cluster")
 	if err != nil {
 		return err
 	}

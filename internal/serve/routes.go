@@ -81,6 +81,7 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("GET /api/v1/paths", s.authed(s.paths))
 	mux.HandleFunc("GET /api/v1/graph", s.authed(s.graph))
 	mux.HandleFunc("GET /api/v1/fixes", s.authed(s.fixes))
+	mux.HandleFunc("GET /api/v1/fixes/{fingerprint}/remediation", s.authed(s.remediation))
 	mux.HandleFunc("GET /api/v1/coverage", s.authed(s.coverage))
 	mux.HandleFunc("GET /api/v1/sources", s.authed(s.sources))
 	mux.HandleFunc("POST /api/v1/scans", s.authed(s.startScan))

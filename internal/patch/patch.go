@@ -76,6 +76,9 @@ type patcher struct {
 	tfs   map[string]*tfFile
 	order []string
 	res   *Result
+	// snaps: each snapshot file changed so far (several inline policies
+	// of one account are in one file: each change builds on the last).
+	snaps map[string]*snapFile
 }
 
 // text returns the file being edited (read once).
@@ -119,6 +122,16 @@ func (p *patcher) tf(file string) (*tfFile, error) {
 	return f, nil
 }
 
+// manifest: the text of the manifest a Kubernetes object was read from. An
+// object read from a live cluster has none: a TODO saying what to change
+// there (todo, the change).
+func (p *patcher) manifest(src *model.SourceLocation, todoText string) (*text, error) {
+	if src.File() == "" {
+		return nil, todo("%s was read from a live cluster, not a manifest: %s", src.Address(), todoText)
+	}
+	return p.text(src.File())
+}
+
 // Render places the edits in the input files. An edit that cannot be placed
 // exactly is a TODO; an internal inconsistency is an error. Every edited
 // file is parsed again before it is returned.
@@ -126,7 +139,7 @@ func Render(inv *model.Inventory, edits []remediate.Edit, src Source, opts *Opti
 	if opts == nil {
 		opts = &Options{}
 	}
-	p := &patcher{src: src, opts: opts, refs: newRefs(inv), files: map[string]*text{}, tfs: map[string]*tfFile{}, res: &Result{}}
+	p := &patcher{src: src, opts: opts, refs: newRefs(inv), files: map[string]*text{}, tfs: map[string]*tfFile{}, res: &Result{}, snaps: map[string]*snapFile{}}
 	docs, err := p.placeAll(inv, edits)
 	if err != nil {
 		return nil, err

@@ -40,8 +40,10 @@ type Options struct {
 	// Ready, when set, is called once the server listens (tests).
 	Ready func(s *Server)
 	// Report is the report the API serves (darb serve --snapshot: scanned
-	// once at start); nil: no scan loaded. A live scan replaces it.
+	// once at start); nil: no scan loaded. A live scan replaces it. Fixer
+	// remediates its path findings on demand (nil: none).
 	Report *schema.Report
+	Fixer  Fixer
 	// Scanner runs live scans (POST /api/v1/scans); nil: none.
 	Scanner Scanner
 	// NewLinks, when set, is read line by line: each line (Enter) makes a
@@ -70,20 +72,23 @@ type Server struct {
 	heartbeat time.Duration
 }
 
-// loaded is the report the read API serves, and when this server loaded
-// it: together, so that a reader never sees one without the other.
+// loaded is the report the read API serves, when this server loaded it,
+// and the fixer of its scan: together, so that a reader never sees one
+// without the others.
 type loaded struct {
 	rep *schema.Report
 	at  time.Time
+	fix Fixer
 }
 
-// load makes rep the report the read API serves (nil: none).
-func (s *Server) load(rep *schema.Report) {
+// load makes rep the report the read API serves (nil: none), with the
+// fixer of its scan (nil: none).
+func (s *Server) load(rep *schema.Report, fix Fixer) {
 	if rep == nil {
 		s.cur.Store(nil)
 		return
 	}
-	s.cur.Store(&loaded{rep: rep, at: s.now().UTC()})
+	s.cur.Store(&loaded{rep: rep, at: s.now().UTC(), fix: fix})
 }
 
 // loadedReport: the report served, or nil.
@@ -97,9 +102,9 @@ func (s *Server) loadedReport() *schema.Report {
 // Addr is the address the server listens on.
 func (s *Server) Addr() string { return net.JoinHostPort(loopback, strconv.Itoa(s.port)) }
 
-func newServer(port int, log *slog.Logger, now func() time.Time, rep *schema.Report) (*Server, error) {
+func newServer(port int, log *slog.Logger, now func() time.Time, rep *schema.Report, fix Fixer) (*Server, error) {
 	s := &Server{port: port, log: log, launch: &launchFile{}, base: context.Background(), heartbeat: heartbeat, now: now}
-	s.load(rep)
+	s.load(rep, fix)
 	s.sessions = newSessions(now, s.launch.remove)
 	h, err := s.routes()
 	if err != nil {
@@ -123,7 +128,7 @@ func Run(ctx context.Context, o *Options) error {
 		_ = ln.Close()
 		return errors.New("serve: not a TCP listener")
 	}
-	s, err := newServer(addr.Port, o.Log, o.Now, o.Report)
+	s, err := newServer(addr.Port, o.Log, o.Now, o.Report, o.Fixer)
 	if err != nil {
 		_ = ln.Close()
 		return err

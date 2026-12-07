@@ -25,6 +25,18 @@ func AttachFixes(ctx context.Context, in *Inputs, l *Loaded, a *Analysis, r *sch
 	return nil
 }
 
+// FindingFix remediates one finding (darb serve, on demand) and states it
+// as the report does (scan --fixes): the same plans, patches and
+// verifications. On a live scan, level 2 does not run (no files): every
+// fix says it is verified in darb's model only.
+func FindingFix(ctx context.Context, in *Inputs, l *Loaded, a *Analysis, fp string) (*schema.Remediation, error) {
+	rem, err := Remediate(ctx, in, l, a, fp)
+	if err != nil {
+		return nil, err
+	}
+	return remediationOf(rem), nil
+}
+
 // remediationOf is a remediation as the report states it.
 func remediationOf(r *Remediation) *schema.Remediation {
 	out := &schema.Remediation{Fixes: []schema.Fix{}, Note: r.Note, Pending: r.Plan.Pending, Missing: r.Plan.Missing, NoFix: r.Plan.NoFix}

@@ -76,7 +76,7 @@ func testReport() *schema.Report {
 func reportFixture(t *testing.T, rep *schema.Report) (f *fixture, get func(path string) (int, []byte)) {
 	t.Helper()
 	c := &clock{t: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)}
-	s, err := newServer(testPort, slog.New(slog.DiscardHandler), c.now, rep)
+	s, err := newServer(testPort, slog.New(slog.DiscardHandler), c.now, rep, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

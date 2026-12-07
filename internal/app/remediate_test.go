@@ -147,10 +147,19 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 				if r.Memory.OK || r.Patch != nil || !strings.Contains(strings.Join(r.Memory.Reasons, " "), "trust policy") {
 					t.Errorf("%s: the trust to change by hand, no patch: %+v %+v", name, r.Memory, r.Patch)
 				}
-			case "29_credential_leak", "32_tag_value_classes", "34_shortest_paths", "39_rewrite_with_direct":
-				// Users (item 4; 32 is a user's reads too): their policy patches
-				// and the generators for the IAM escalations of users come with
-				// item 5; the plan says what to change by hand.
+			case "29_credential_leak", "34_shortest_paths", "39_rewrite_with_direct":
+				// The escalations of users (29's access key, 34) and a managed
+				// policy of the account (39): their generators come with item
+				// 5; the plan says what to change by hand. 29's read cuts the
+				// user's inline policy of the snapshot: patched and verified
+				// since 8.6a, counted below.
+				if name == "29_credential_leak" && f.Rule == "DARB-PATH-001" {
+					if !r.Accepted() {
+						t.Errorf("%s %s: not accepted: memory %v, files %v", name, f.Entry, r.Memory.Reasons, r.Files.Reasons)
+					}
+					fixed++
+					break
+				}
 				if r.Accepted() || len(r.Memory.Reasons)+len(r.Files.Reasons) == 0 {
 					t.Errorf("%s: what to change by hand, no verified patch yet: %+v %+v", name, r.Memory, r.Files)
 				}
@@ -181,8 +190,10 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 	// (item 9): one less, its cut is now the IRSA trust, changed by hand.
 	// Scenario 35 (item 30): scenario 8 split by kind, its two paths; 36
 	// (item 17): scenario 8 with an owned ReplicaSet and Pod, its two paths.
-	if fixed != 36 {
-		t.Fatalf("%d findings fixed, want 36", fixed)
+	// 8.6a: 29 (the user's read) and 32 (2: the user's reads), whose
+	// inline policies the snapshot fix now finds.
+	if fixed != 39 {
+		t.Fatalf("%d findings fixed, want 39", fixed)
 	}
 }
 

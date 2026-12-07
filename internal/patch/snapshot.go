@@ -73,12 +73,15 @@ func statementMap(s *model.Statement) map[string]any {
 	return st
 }
 
-// snapshotPolicy fixes an inline role policy of a snapshot or live account
-// ("<role ARN>#inline/<name>").
+// snapshotPolicy fixes an inline policy of a role, user or group of a
+// snapshot or live account ("<ARN>#inline/<name>"). Any other policy of an
+// account (managed, or a resource's) is a TODO naming what it is and the
+// API that replaces it.
 func (p *patcher) snapshotPolicy(pe *policyEdits) error {
-	roleARN, name, ok := strings.Cut(pe.doc.ID(), "#inline/")
-	if !ok {
-		return todo("%s is a managed policy of the account: create a new policy version by hand (%s)", pe.doc.ID(), p.byHand(pe))
+	ownerARN, name, ok := strings.Cut(pe.doc.ID(), "#inline/")
+	o, known := ownerOf(ownerARN)
+	if !ok || !known {
+		return todo("%s (%s)", accountPolicy(pe.doc.ID()), p.byHand(pe))
 	}
 	inv := &model.Inventory{Policies: []*model.AttachedPolicy{{Doc: pe.doc}}}
 	changed, err := remediate.Apply(inv, pe.edits)
@@ -86,76 +89,96 @@ func (p *patcher) snapshotPolicy(pe *policyEdits) error {
 		return err
 	}
 	doc := changed.Policies[0].Doc
-	account, role := arnParts(roleARN)
 	pol := Policy{ID: pe.doc.ID()}
 	if len(doc.Statements()) == 0 {
-		pol.Note = fmt.Sprintf("no statement remains: delete the inline policy (aws iam delete-role-policy --role-name %s --policy-name %s)", role, name)
+		pol.Note = fmt.Sprintf("no statement remains: delete the inline policy (aws iam delete-%s-policy --%s-name %s --policy-name %s)", o.kind, o.kind, o.name, name)
 	} else {
 		if pol.Document, err = docJSON(doc); err != nil {
 			return err
 		}
-		pol.Note = fmt.Sprintf("apply with aws iam put-role-policy --role-name %s --policy-name %s --policy-document file://policy.json", role, name)
+		pol.Note = fmt.Sprintf("apply with aws iam put-%s-policy --%s-name %s --policy-name %s --policy-document file://policy.json", o.kind, o.kind, o.name, name)
 	}
 	p.res.Policies = append(p.res.Policies, pol)
-	return p.writeSnapshot(account, role, name, doc)
-}
-
-// arnParts: account and role name of arn:aws:iam::<account>:role/<path/><name>.
-func arnParts(arn string) (account, role string) {
-	parts := strings.SplitN(arn, ":", 6)
-	if len(parts) < 6 {
-		return "", ""
-	}
-	return parts[4], parts[5][strings.LastIndex(parts[5], "/")+1:]
+	return p.writeSnapshot(&o, name, doc)
 }
 
 // writeSnapshot writes the changed inline policy into the snapshot copy's
 // get-account-authorization-details.json (removing it when empty).
-func (p *patcher) writeSnapshot(account, role, name string, doc *model.PolicyDocument) error {
+func (p *patcher) writeSnapshot(o *owner, name string, doc *model.PolicyDocument) error {
 	for _, dir := range p.opts.Snapshots {
-		file := path.Join(dir, account, "iam", "get-account-authorization-details.json")
-		data, err := p.src.Read(file)
+		file := path.Join(dir, o.account, "iam", "get-account-authorization-details.json")
+		sf, err := p.snapFile(file)
 		if err != nil {
+			return err
+		}
+		if sf == nil {
 			continue
 		}
-		var root map[string]any
-		if jerr := json.Unmarshal(data, &root); jerr != nil {
-			return fmt.Errorf("patch: %s: %w", file, jerr)
-		}
-		found, err := setInlinePolicy(root, role, name, doc)
+		found, err := setInlinePolicy(sf.root, o, name, doc)
 		if err != nil || !found {
 			if err != nil {
 				return err
 			}
 			continue
 		}
-		out, err := json.Marshal(root)
+		out, err := json.Marshal(sf.root)
 		if err != nil {
 			return err
 		}
-		p.res.Snapshot = append(p.res.Snapshot, FileChange{Path: file, Before: data, After: append(out, 10)})
+		if sf.index < 0 {
+			sf.index = len(p.res.Snapshot)
+			p.res.Snapshot = append(p.res.Snapshot, FileChange{Path: file, Before: sf.before})
+		}
+		out = append(out, '\n')
+		p.res.Snapshot[sf.index].After = out
 		return nil
 	}
-	return todo("the inline policy %s of %s is not in a snapshot of this input: apply the policy document in the account", name, role)
+	return todo("the inline policy %s of %s %s is not in a snapshot of this input: apply the policy document in the account", name, o.kind, o.name)
+}
+
+// snapFile is a snapshot file as changed so far: its bytes before any
+// change, its document, and its FileChange in the result (-1: none yet).
+type snapFile struct {
+	before []byte
+	root   map[string]any
+	index  int
+}
+
+// snapFile: the snapshot file as changed so far, read on first use; nil
+// when the input has no such file.
+func (p *patcher) snapFile(file string) (*snapFile, error) {
+	if sf, ok := p.snaps[file]; ok {
+		return sf, nil
+	}
+	data, err := p.src.Read(file)
+	if err != nil {
+		return nil, nil //nolint:nilerr // not in this snapshot: the caller tries the next
+	}
+	sf := &snapFile{before: data, index: -1}
+	if jerr := json.Unmarshal(data, &sf.root); jerr != nil {
+		return nil, fmt.Errorf("patch: %s: %w", file, jerr)
+	}
+	p.snaps[file] = sf
+	return sf, nil
 }
 
 // setInlinePolicy replaces (or, with no statement left, removes) the inline
-// policy name of role in an authorization-details document.
-func setInlinePolicy(root map[string]any, role, name string, doc *model.PolicyDocument) (bool, error) {
-	roles, _ := root["RoleDetailList"].([]any)
-	for _, r := range roles {
-		rd, _ := r.(map[string]any)
-		if rd["RoleName"] != role {
+// policy name of o in an authorization-details document.
+func setInlinePolicy(root map[string]any, o *owner, name string, doc *model.PolicyDocument) (bool, error) {
+	details, _ := root[o.list.details].([]any)
+	for _, d := range details {
+		ed, _ := d.(map[string]any)
+		if !o.is(ed) {
 			continue
 		}
-		list, _ := rd["RolePolicyList"].([]any)
+		list, _ := ed[o.list.policies].([]any)
 		for i, ip := range list {
 			pd, _ := ip.(map[string]any)
 			if pd["PolicyName"] != name {
 				continue
 			}
 			if len(doc.Statements()) == 0 {
-				rd["RolePolicyList"] = append(list[:i:i], list[i+1:]...)
+				ed[o.list.policies] = append(list[:i:i], list[i+1:]...)
 				return true, nil
 			}
 			js, err := docJSON(doc)

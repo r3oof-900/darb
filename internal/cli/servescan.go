@@ -29,21 +29,21 @@ type liveScanner struct {
 func (l *liveScanner) Sources() (*serve.Sources, error) { return readSources(l.env, l.regions) }
 
 // Scan runs one scan.
-func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *serve.Feed) (*schema.Report, error) {
+func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *serve.Feed) (*schema.Report, serve.Fixer, error) {
 	var stderr bytes.Buffer
 	f, ok := parseScan(scanArgs(req), &stderr)
 	if !ok {
-		return nil, errors.New(strings.TrimSpace(stderr.String()))
+		return nil, nil, errors.New(strings.TrimSpace(stderr.String()))
 	}
 	f.observe = &scanObserver{feed: feed}
-	rep, code := buildReport(ctx, f, &stderr, l.env)
+	rep, fix, code := buildReport(ctx, f, &stderr, l.env)
 	if rep == nil {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("%s (exit %d)", strings.TrimSpace(stderr.String()), code)
+		return nil, nil, fmt.Errorf("%s (exit %d)", strings.TrimSpace(stderr.String()), code)
 	}
-	return rep, nil
+	return rep, fix, nil
 }
 
 // scanArgs: the darb scan arguments of a request. Each value is joined to

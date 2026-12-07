@@ -45,15 +45,16 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 		return ExitUsage
 	}
 	var rep *schema.Report
+	var fix serve.Fixer
 	if *snapshot != "" {
-		r, code := snapshotReport(ctx, *snapshot, stderr, env)
+		r, x, code := snapshotReport(ctx, *snapshot, stderr, env)
 		if r == nil {
 			return code
 		}
-		rep = r
+		rep, fix = r, x
 	}
 	err := serve.Run(ctx, &serve.Options{
-		Port: *port, NoBrowser: *noBrowser, Out: stdout, Log: env.log, Report: rep,
+		Port: *port, NoBrowser: *noBrowser, Out: stdout, Log: env.log, Report: rep, Fixer: fix,
 		Scanner: &liveScanner{env: env, regions: regions}, NewLinks: env.NewLinks,
 	})
 	if err != nil {
@@ -67,10 +68,10 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 
 // snapshotReport scans dir as darb scan --aws-snapshot DIR does (the same
 // flags, defaults and pipeline: buildReport) and returns the report.
-func snapshotReport(ctx context.Context, dir string, stderr io.Writer, env *Env) (*schema.Report, ExitCode) {
+func snapshotReport(ctx context.Context, dir string, stderr io.Writer, env *Env) (*schema.Report, *fixer, ExitCode) {
 	f, ok := parseScan([]string{"--aws-snapshot", dir, "--format", "json"}, stderr)
 	if !ok {
-		return nil, ExitUsage
+		return nil, nil, ExitUsage
 	}
 	return buildReport(ctx, f, stderr, env)
 }
