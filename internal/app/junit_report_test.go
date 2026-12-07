@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"context"
 	"encoding/xml"
 	"os"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 // XML files are written there, and CI validates them against the JUnit 10
 // XSD in internal/report/junit/testdata with xmllint (DESIGN.md §11).
 func TestJUnitAndMarkdownReports(t *testing.T) {
+	t.Parallel()
 	out := os.Getenv("DARB_JUNIT_OUT")
 	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "*"))
 	if err != nil {
@@ -27,15 +27,8 @@ func TestJUnitAndMarkdownReports(t *testing.T) {
 			continue
 		}
 		name := filepath.Base(filepath.Dir(variant)) + "_" + filepath.Base(variant)
-		for golden, in := range scansFor(t, copyTree(t, variant)) {
-			l, err := Load(context.Background(), in)
-			if err != nil {
-				t.Fatal(err)
-			}
-			a, err := Analyze(l, in.Config, DefaultFailOn)
-			if err != nil {
-				t.Fatal(err)
-			}
+		for golden, s := range sharedScans(t, variant) {
+			in, a := s.in, s.a
 			r := Report(a, in.Config, DefaultFailOn)
 			var x bytes.Buffer
 			if err := Write(&x, "junit", r); err != nil {

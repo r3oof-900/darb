@@ -14,6 +14,7 @@ import (
 // owner's account": every other account loses the policy's grant, the
 // owner's own roles keep it (S3 User Guide › Blocking public access).
 func TestRestrictPublicBucketsBlocksOtherAccounts(t *testing.T) {
+	t.Parallel()
 	const bucket = "arn:aws:s3:::acme-marketing-leads"
 	const other = "arn:aws:iam::444455556666:role/partner-reader"
 	const own = "arn:aws:iam::111122223333:role/marketing-reader"

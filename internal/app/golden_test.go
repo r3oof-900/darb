@@ -42,7 +42,15 @@ func repoRoot(t *testing.T) string {
 func copyTree(t *testing.T, src string) string {
 	t.Helper()
 	dst := t.TempDir()
-	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+	if err := copyTreeTo(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	return dst
+}
+
+// copyTreeTo copies the fixture tree at src into dst, golden files left out.
+func copyTreeTo(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -58,12 +66,8 @@ func copyTree(t *testing.T, src string) string {
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(target, data, 0o600) //nolint:gosec // G703: target is inside this test's own t.TempDir().
+		return os.WriteFile(target, data, 0o600) //nolint:gosec // G703: target is inside a test's own temp dir.
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return dst
 }
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
@@ -161,6 +165,7 @@ func scansFor(t *testing.T, dir string) map[string]*Inputs {
 }
 
 func TestGoldenFixtures(t *testing.T) {
+	t.Parallel()
 	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "*"))
 	if err != nil || len(variants) < 34 {
 		t.Fatalf("expected 17 scenarios x 2 variants, found %d (%v)", len(variants), err)
@@ -168,6 +173,7 @@ func TestGoldenFixtures(t *testing.T) {
 	for _, src := range variants {
 		name := filepath.Base(filepath.Dir(src)) + "/" + filepath.Base(src)
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			tmp := copyTree(t, src)
 			for golden, in := range scansFor(t, tmp) {
 				got := loadSummary(t, in)

@@ -75,6 +75,7 @@ func samePruned(t interface {
 }
 
 func TestPruningChangesNoGolden(t *testing.T) {
+	t.Parallel()
 	variants := propertyVariants(t)
 	loaded := loadVariants(t, variants)
 	for _, v := range variants {
@@ -95,6 +96,7 @@ func adminPolicy(t interface{ Fatal(...any) }, id string) *model.PolicyDocument 
 
 // Random changes: one or two principals of a golden become real admins.
 func TestPruningChangesNoRandomCase(t *testing.T) {
+	t.Parallel()
 	variants := slices.DeleteFunc(propertyVariants(t), func(v string) bool { return v == "34_shortest_paths/vulnerable" })
 	loaded := loadVariants(t, variants)
 	rapid.Check(t, func(rt *rapid.T) {

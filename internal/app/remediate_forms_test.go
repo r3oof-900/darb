@@ -65,6 +65,7 @@ func sseS3(t *testing.T, dir string) {
 }
 
 func TestPolicyForms(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		form, policy string
 		narrow       []string // lines the narrow fix adds
@@ -126,6 +127,7 @@ func TestPolicyForms(t *testing.T) {
 // The patched file keeps its form: CRLF line endings, a UTF-8 BOM, the
 // comments and spacing of every line it does not touch.
 func TestPatchKeepsFileForm(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		form func(string) string

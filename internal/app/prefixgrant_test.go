@@ -14,6 +14,7 @@ import (
 // ("objects under <prefix>"), and the key darb names for them (runes of the
 // private use area) never reaches a report.
 func TestPrefixReadEvidence(t *testing.T) {
+	t.Parallel()
 	const covers = "objects under arn:aws:s3:::acme-customer-pii/orders/"
 	for _, v := range []string{"prefix_read", "partial_deny", "kms_nested", "object_tag"} {
 		a := analyzeVariant(t, "38_prefix_grant/"+v, nil)

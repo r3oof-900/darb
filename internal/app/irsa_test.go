@@ -17,6 +17,7 @@ import (
 // context keys the IRSA request carries (<issuer>:sub from the service
 // account, <issuer>:aud) — not by separate trust logic.
 func TestIRSATrustThroughEvaluator(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		fixture       string
 		api, otherSA  eval.Verdict // payments/api, tools/default
@@ -92,6 +93,7 @@ func saNamed(inv *model.Inventory, ns, name string) *model.ServiceAccount {
 // is decided by the evaluator for sts:AssumeRole and sts:TagSession with the
 // session tags EKS adds; the role's own policy then reads (or not) the PII.
 func TestPodIdentityThroughEvaluator(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		variant string
 		readPII eval.Verdict

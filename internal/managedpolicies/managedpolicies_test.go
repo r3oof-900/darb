@@ -40,3 +40,19 @@ func TestSnapshot(t *testing.T) {
 		}
 	}
 }
+
+// Every scan shares one decoded snapshot (issue 45: decoding it took a
+// fifth of each scan of a small input).
+func TestLoadDecodesOnce(t *testing.T) {
+	a, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a != b {
+		t.Fatal("Load decoded the snapshot again")
+	}
+}

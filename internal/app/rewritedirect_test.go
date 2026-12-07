@@ -15,6 +15,7 @@ import (
 // and the check after a cut sees it (before, the rewrite edge was not
 // built when the access was already there).
 func TestRewriteSurvivesTheDirectCut(t *testing.T) {
+	t.Parallel()
 	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "39_rewrite_with_direct", "read_alone")))["normalized.golden.json"]
 	l, err := Load(t.Context(), in)
 	if err != nil {

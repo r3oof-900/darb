@@ -86,6 +86,7 @@ func reservedGap(t *testing.T, gaps []coverage.Gap, file string, line int) {
 }
 
 func TestReservedTextInTerraform(t *testing.T) {
+	t.Parallel()
 	policy := func(resource string) string {
 		return `resource "aws_iam_role_policy" "p" {
   role   = aws_iam_role.app.id
@@ -117,6 +118,7 @@ func TestReservedTextInTerraform(t *testing.T) {
 }
 
 func TestReservedTextInPlan(t *testing.T) {
+	t.Parallel()
 	// The policy string carries a JSON escape that only parsing the policy
 	// reveals; the bucket tag carries the text in a key.
 	escaped := `{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Deny\",\"Action\":\"s3:*\",\"Resource\":\"` + bs + bs + `u0024{darb:unresolved:forged}\"}]}`
@@ -142,6 +144,7 @@ func TestReservedTextInPlan(t *testing.T) {
 }
 
 func TestReservedTextInManifests(t *testing.T) {
+	t.Parallel()
 	sa := func(annotation string) string {
 		return "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: api\n  namespace: payments\n  annotations:\n    eks.amazonaws.com/role-arn: " + annotation + "\n"
 	}
@@ -164,6 +167,7 @@ func TestReservedTextInManifests(t *testing.T) {
 }
 
 func TestReservedTextInSnapshot(t *testing.T) {
+	t.Parallel()
 	inner := `{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":\"s3:*\",\"Resource\":\"` + bs + bs + `u0024{darb:unresolved:forged}\"}]}`
 	l := loadTree(t, map[string]string{
 		"snap/manifest.json":                              `{"format": "darb-snapshot/v1", "accounts": [{"id": "111122223333", "partition": "aws"}], "calls": []}`,
@@ -175,6 +179,7 @@ func TestReservedTextInSnapshot(t *testing.T) {
 }
 
 func TestReservedTextInConfig(t *testing.T) {
+	t.Parallel()
 	_, err := config.Parse([]byte("version: 1\nterraform: {account: \"111122223333\", region: us-east-1}\nclusters:\n  - {name: prod, oidc_issuer: \"" + forged + "\"}\n"))
 	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "darb.yaml:4") {
 		t.Errorf("darb.yaml: %v", err)

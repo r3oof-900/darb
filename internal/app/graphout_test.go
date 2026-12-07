@@ -14,6 +14,7 @@ import (
 // backslash or a line break cannot end it or add attributes; an UNKNOWN
 // edge is dashed.
 func TestDOTEscapesIdentities(t *testing.T) {
+	t.Parallel()
 	hostile := "a\"]; evil [label=\"x\\nnew"
 	b := graph.NewBuilder()
 	from := b.Node(model.NewID(model.KindIAMRole, hostile), model.KindIAMRole, hostile)

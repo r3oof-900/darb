@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 )
 
 //go:embed data/managed-policies.json
@@ -30,8 +31,16 @@ type Snapshot struct {
 	Policies     []Policy `json:"policies"`
 }
 
-// Load decodes the embedded snapshot.
+// Load returns the embedded snapshot, decoded on the first call only:
+// every scan shares it, so callers only read it.
 func Load() (*Snapshot, error) {
+	return load()
+}
+
+var load = sync.OnceValues(decode)
+
+// decode decodes the embedded snapshot.
+func decode() (*Snapshot, error) {
 	var s Snapshot
 	if err := json.Unmarshal(snapshotJSON, &s); err != nil {
 		return nil, fmt.Errorf("managedpolicies: embedded snapshot: %w", err)

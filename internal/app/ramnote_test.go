@@ -12,6 +12,7 @@ import (
 // advanced-tier (only those can be shared through AWS RAM); with none,
 // there is no note.
 func TestRAMNote(t *testing.T) {
+	t.Parallel()
 	param := func(name, tier string) *model.Resource {
 		return model.NewResource(&model.ResourceInput{Kind: model.KindSSMParameter, ARN: "arn:aws:ssm:us-east-1:111122223333:parameter/" + name, Tier: tier})
 	}

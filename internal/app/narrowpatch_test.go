@@ -21,6 +21,7 @@ import (
 // statement covering the side's actions and edits none of the statements
 // that grant it (a change the input cannot patch is a by-hand step).
 func TestNarrowPatchIsTheDenyItsLabelSays(t *testing.T) {
+	t.Parallel()
 	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "*"))
 	if err != nil {
 		t.Fatal(err)
@@ -148,6 +149,7 @@ func covers(pattern, action string) bool {
 //     Deny, so deleting either takes its grant with its copy;
 //   - both, with DeleteRolePolicy on itself.
 func TestNarrowDenyHoldsAgainstSelfModification(t *testing.T) {
+	t.Parallel()
 	selfEdit := `{ Sid = "SelfEdit", Effect = "Allow", Action = ["iam:PutRolePolicy", "iam:DeleteRolePolicy"], Resource = aws_iam_role.payments_api.arn }`
 	second := func(dir string) {
 		f := filepath.Join(dir, "terraform", "role.tf")

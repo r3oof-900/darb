@@ -13,6 +13,7 @@ import (
 // PII bucket, 729 critical, confirmed). Expected results written before the
 // builder used the key table.
 func TestDocumentedKeysOnScenario1(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, tf      string
 		status, undec string

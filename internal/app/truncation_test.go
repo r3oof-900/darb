@@ -18,6 +18,7 @@ import (
 // because the pair's listing counted dominated escalations it does not
 // show (the live case: paths_found 1, paths_truncated true).
 func TestTruncationIsPerFinding(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		variant string
 		cap     int  // paths.max_per_pair (0: the default, 100)

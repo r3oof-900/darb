@@ -77,6 +77,7 @@ var statusRank = map[string]int{rules.StatusUnconfirmed: 0, rules.StatusConfirme
 // Deny on a role of the path makes it confirmed_unless_denied, which is
 // what that status says, DESIGN.md 6.2.)
 func TestPropertyUnknownNeverHidesAConfirmedFinding(t *testing.T) {
+	t.Parallel()
 	variants := propertyVariants(t)
 	loaded := loadVariants(t, variants)
 	rapid.Check(t, func(rt *rapid.T) {
@@ -160,6 +161,7 @@ func dominated(g *graph.Graph, path []graph.EdgeID, jewel graph.NodeID) bool {
 // No escalation finding has a dominated path (DESIGN.md §8): in every
 // scenario, and with an unknown policy attached to any role.
 func TestPropertyNoEscalationFindingIsDominated(t *testing.T) {
+	t.Parallel()
 	variants := propertyVariants(t)
 	loaded := loadVariants(t, variants)
 	check := func(t interface{ Fatalf(string, ...any) }, v string, a *Analysis) {
@@ -201,6 +203,7 @@ func TestPropertyNoEscalationFindingIsDominated(t *testing.T) {
 // graph) leaves no new finding for the same (entry, jewel): the cut breaks
 // the paths it dominates too, so no escalation appears in their place.
 func TestPropertyCutLeavesNoNewFindingForThePair(t *testing.T) {
+	t.Parallel()
 	variants := propertyVariants(t)
 	loaded := loadVariants(t, variants)
 	checked := 0
@@ -240,6 +243,7 @@ func TestPropertyCutLeavesNoNewFindingForThePair(t *testing.T) {
 // longer dominated, a new DARB-PATH-002 for the pair: verification rejects
 // it. The finding's cut (the decrypt and the escalation) is accepted.
 func TestDominatedPathsStayInTheCut(t *testing.T) {
+	t.Parallel()
 	in, l, a := scanFixture(t, "22_direct_and_escalation/dominance", nil)
 	f := findingFor(a, "DARB-PATH-001", "arn:aws:s3:::acme-customer-pii")
 	if f == nil || len(f.ChokepointEdge) != 2 {

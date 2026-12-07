@@ -20,6 +20,7 @@ import (
 // requirement; only a detach or a resolve, which takes the rewrite away
 // with the access, may omit it.
 func TestConditionalSidesSayRequires(t *testing.T) {
+	t.Parallel()
 	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "*"))
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +28,7 @@ func TestConditionalSidesSayRequires(t *testing.T) {
 	conditional, cuts, required := 0, 0, 0
 	for _, v := range variants {
 		name := filepath.Base(filepath.Dir(v)) + "/" + filepath.Base(v)
-		a := analyzeVariant(t, name, nil)
+		a := sharedScans(t, v)["normalized.golden.json"].a
 		c, r := checkCuts(t, name, a) // items 42, 43, on the same analysis
 		cuts, required = cuts+c, required+r
 		g := a.AccessGraph
@@ -73,6 +74,7 @@ func TestConditionalSidesSayRequires(t *testing.T) {
 // report of scenario 29 rewrite_unknown_direct is given one on a fix step
 // (markdown shows only the fix) and one on an other side.
 func TestRequiresInEveryFormat(t *testing.T) {
+	t.Parallel()
 	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "29_credential_leak", "rewrite_unknown_direct")))["normalized.golden.json"]
 	l, err := Load(t.Context(), in)
 	if err != nil {

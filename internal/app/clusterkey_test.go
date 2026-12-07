@@ -32,6 +32,7 @@ clusters:
 }
 
 func TestClusterKeyResolution(t *testing.T) {
+	t.Parallel()
 	l := &loader{in: &Inputs{Config: twoProd(t)}, b: newBuilderForTest()}
 	for name, want := range map[string]string{euw1Prod: euw1Prod, "dev": "arn:aws:eks:eu-west-1:111122223333:cluster/dev", "staging": "staging"} {
 		if got, err := l.clusterKey(name); err != nil || got != want {
@@ -66,6 +67,7 @@ func TestClusterKeyResolution(t *testing.T) {
 // A scan of two clusters named prod with manifests that name only "prod"
 // is a configuration error, never a guess.
 func TestAmbiguousManifestCluster(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	in := &Inputs{Root: dir, Config: twoProd(t), Limits: safeio.DefaultLimits(), K8sDirs: []K8sDir{{Path: ".", Cluster: "prod"}}}
 	if _, err := Load(context.Background(), in); !errors.Is(err, ErrAmbiguousCluster) {
@@ -74,6 +76,7 @@ func TestAmbiguousManifestCluster(t *testing.T) {
 }
 
 func TestResolveIdentities(t *testing.T) {
+	t.Parallel()
 	for id, want := range map[string][2]string{
 		"k8s:prod/payments/Deployment/api":         {"prod", "payments/Deployment/api"},
 		"k8s:" + euw1Prod + "/payments/Pod/x":      {euw1Prod, "payments/Pod/x"},
