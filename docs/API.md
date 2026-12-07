@@ -350,3 +350,96 @@ in `detail`.
   `internal/redact`; when it holds a secret, it says
   `this message was withheld: it held a secret (<formats>)` and nothing
   else of the text, not even the name the secret was assigned to.
+
+## The AI explanation
+
+Settings, key and consent of the AI explanation (docs/SERVE.md, "The AI
+explanation"). An error here is `{"error": "…", "code": "…"}`; the page
+words the code in its language:
+
+| `code` | Meaning |
+|---|---|
+| `llm_off` | this server has no AI explanation |
+| `llm_not_ready` | the settings are incomplete: no API URL or model for `openai-compatible`, or no key for a host that is not this machine |
+| `llm_bad_settings` | `400`: the settings cannot be used (the message never repeats the URL) |
+| `llm_bad_key` | `400`: the key is empty, over 4096 characters, or has spaces or control characters |
+| `llm_consent_required` | `409`: no consent of this session for the preview's provider and host |
+| `llm_settings_changed` | `409`: the provider or host changed since the preview |
+| `llm_no_preview` | `404`: no preview with this id for this session (expired, sent, never made) |
+| `llm_no_finding` | `404`: no finding has this fingerprint |
+
+### `GET /api/v1/llm`
+
+```json
+{"available": true, "providers": ["anthropic", "openai-compatible"],
+ "settings": {"provider": "openai-compatible", "base_url": "http://localhost:11434/v1",
+              "model": "llama3.1", "redact_identifiers": true},
+ "default_model": "claude-opus-5-5", "host": "localhost:11434", "local": true,
+ "ready": true, "key": {"set": false}}
+```
+
+`host` is where requests go, `local` whether it is this machine;
+`not_ready` is the code of why `ready` is false. `key` never holds the key:
+`{"set": true, "source": "page", "last4": "…"}` (no `last4` for a key
+shorter than 12), or `{"set": true, "source": "env", "env_name":
+"ANTHROPIC_API_KEY"}`. Every route below answers with this body, except
+where it says otherwise.
+
+### `POST /api/v1/llm/settings`
+
+`{"provider", "base_url", "model", "redact_identifiers"}`, all four.
+`base_url` is empty for `anthropic`; for `openai-compatible` it is
+`https://…`, or `http://…` when the host is literally `127.0.0.1`,
+`localhost` or `::1`, with no user, query or fragment (empty: saved, not
+ready). A change of provider or host forgets the page's key and every
+session's consent.
+
+### `POST /api/v1/llm/key`, `DELETE /api/v1/llm/key`
+
+`{"key": "…"}` keeps the key in memory for the current provider and host.
+`DELETE` forgets it, and the key read from the environment at start.
+
+### `POST /api/v1/llm/test`
+
+`{}` → `{"ok": true, "model": "…"}`, or `{"ok": false, "model": "…",
+"reason": "…"}` (the provider's error, redacted, without the key). Sends a
+fixed request with no report data; 30 s at most. `409` with a code when
+the settings are not ready.
+
+### `POST /api/v1/llm/previews`
+
+```json
+{"kind": "finding", "fingerprint": "…", "lang": "ar"}
+```
+
+```json
+{"id": "…", "provider": "openai-compatible", "host": "localhost:11434", "local": true,
+ "model": "llama3.1", "consented": false, "redacted_identifiers": true,
+ "payload": "{\"kind\":\"finding\",\"findings\":[…]}"}
+```
+
+Prepares the request of one finding (`kind: finding`, its full
+fingerprint) or of the summary (`kind: summary`, every finding) in `en` or
+`ar`, and keeps it: `payload` is the evidence exactly as it would be sent
+(redacted, identifiers as tokens when `redacted_identifiers`). Nothing is
+sent. `consented`: this session agreed to send to this provider and host
+already. A preview can be sent once, by the session that made it, within
+10 minutes; at most 20 are kept. `409` with a code when the settings are
+not ready.
+
+### `POST /api/v1/llm/explanations`
+
+```json
+{"id": "…", "consent": true}
+```
+
+```json
+{"ai_generated": true, "model": "llama3.1", "summary": "…", "attack": "…", "fix": "…"}
+```
+
+Sends a preview, if this session consents to its provider and host
+(`consent: true` here records it, for this session, until the provider or
+host changes) and the settings still send there. Tokens are put back in
+the answer. On a failure (timeout, refusal, an answer off its schema):
+`{"ai_generated": false, "note": "…"}`, `200`. The answer may take up to
+2 minutes (retries included).

@@ -2,9 +2,9 @@
 
 `darb serve` runs a web server on your machine and opens it in your
 browser. The interface calls the same engine the command line runs; it has
-no analysis of its own. This page is its security design as of v0.2.0:
+no analysis of its own. This page is its security design as of v0.3.0:
 the server, live scans, the overview, the findings and the fixes,
-remediation on demand and exported fixes. The Scans screen, "Compare with
+remediation on demand, exported fixes and the AI explanation. The Scans screen, "Compare with
 earlier scan" and "Export report" are shown disabled ("Coming soon"): they
 are not in v0.2.0.
 
@@ -59,6 +59,12 @@ fixes. Whoever talks to it must be you, from the page it served:
 | An export that removes a grant without your knowing | A fix that revokes a grant or deletes a policy is exported only with a separate confirmation; no delete otherwise, and never `--force`. |
 | The page writes a file where it should not | Only with `--out DIR`, checked at start: it must exist and be a directory, not inside `--snapshot`'s bundle, and (Linux, macOS) writable by its owner only (`chmod go-w`); otherwise `darb serve` stops with exit `2`. Every write goes through an `os.Root` of that directory: a path cannot leave it, by `..` or a link. The page sends only a preview's hash, never a path; a file's path is `internal/export`'s, checked again. Each export is a new folder (`0700`, files `0600`), written in a hidden temporary folder and renamed into place; nothing is overwritten, and a failure leaves nothing behind. |
 | An export written without being read, or twice, or from stale data | The page shows every file whole before it can write it. Writing needs the preview's hash and the confirmation "I read the files and know they are built on data from <time>", plus one for a live scan's fix (verified in darb's model only) and one for a revoke. A preview is written once, within 10 minutes; at most 20 are kept, each at most 5 MiB of files. |
+| The AI explanation's key read back by the page, a log or a file | The key is sent once (`POST /api/v1/llm/key`) and kept in darb serve's memory only: never written, never logged, never in an answer (the page sees its last four characters, none for a key shorter than 12). A provider's error that quotes it shows `[key]`. It is gone when darb serve stops or the page forgets it. |
+| The key sent to a host it was not given for | It is bound to the provider and host it was entered for: changing either in Settings forgets it. A key from the environment (`ANTHROPIC_API_KEY`, `DARB_LLM_API_KEY`, read at start) goes only to its provider, and for `openai-compatible` to the host Settings name, which the person chose and the send dialog shows. |
+| Evidence sent without the person knowing what, or where | Nothing is sent from a page that has not first shown the request exactly as it goes (after redaction, and tokens when set), its host, and whether that host is this machine. The server sends a preview only with this session's consent for that provider and host ("I agree to send this to <host>"), given in the dialog and asked again after any change of provider or host. A preview is sent once, within 10 minutes, by the session that made it; at most 20 are kept. "Test connection" sends a fixed request with no report data. |
+| The provider answers with a redirect to another host | Refused: the client never follows a redirect, so the key and the evidence go to no other host (darb's `llmhttp.NoRedirects`, shared by both providers). |
+| An unencrypted connection to a model | `https://` only, or `http://` when the host is literally `127.0.0.1`, `localhost` or `::1` (a model on this machine). |
+| The model's answer taken for darb's result, or used to inject | The answer is checked against its schema (exactly `summary`, `attack`, `fix`), stripped of control and bidi characters, shown as text (`textContent`), labelled "AI-generated explanation" with its model, beside darb's own fields. No scan, score, fix or export reads it. |
 | darb running a fix | darb runs nothing: it writes files and you run them. `internal/export` is pure (no I/O, no `os/exec`); `aws.sh` starts with `set -euo pipefail`, names the profile and region only (no credential), and `plan.md` gives the command that undoes each step. |
 
 ## The session
@@ -228,8 +234,40 @@ Each preview you write is a new folder: opening the dialog again for the
 same fix and writing it again makes another folder beside the first, and
 never changes or replaces it.
 
+## The AI explanation
+
+Optional, and off until Settings (`#/settings`) name a provider that is
+ready:
+
+- **Provider**: `anthropic` (its key, and a model, `claude-opus-5-5` by
+  default) or `openai-compatible`: any server that speaks the Chat
+  Completions API, given its API URL and a model. A model on this machine
+  (Ollama, llama.cpp, vLLM, LM Studio, at `http://localhost:…`) needs no
+  key, and its requests do not leave the machine.
+- **Key**: kept in darb serve's memory only, for that provider and host
+  (above). A key in `ANTHROPIC_API_KEY` or `DARB_LLM_API_KEY` when darb
+  serve starts is used the same way and shown as such; "Forget the key"
+  forgets it too, until darb serve starts again.
+- **Replace identifiers with tokens** (on by default): account IDs, ARNs
+  and names are sent as tokens such as `arn-0001` and put back in the
+  answer here, as `--llm-redact-identifiers` does.
+- **Test connection** sends a fixed request with no data from the report.
+
+A finding's page has "Explain with AI", and the overview "AI summary" (the
+evidence of every finding, as `darb scan --llm` sends for its executive
+summary). Each opens a dialog that shows the destination, the model, and the
+request exactly as it would be sent, and asks "I agree to send this to
+<host>" once per session for each provider and host. The answer comes in
+the page's language (English or Arabic), labelled with its model, above
+darb's own explanation of the finding, which stays. A failure (timeout,
+refusal, an answer off its schema) shows why, and nothing else.
+
+There is no darb.yaml or flag for this in `darb serve`: the page holds the
+settings, until darb serve stops.
+
 ## API
 
 docs/API.md: the session, the status, the read API (findings, coverage,
 paths, graph, fixes), live scans (sources, scans, cancel, the event
-stream), remediation on demand and exports (preview, write).
+stream), remediation on demand, exports (preview, write) and the AI
+explanation (settings, key, test, preview, send).

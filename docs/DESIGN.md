@@ -2063,6 +2063,35 @@ explanation" and HTML-escaped like any other untrusted string.
 - Tests use a fake provider (an `httptest` server for the SDK client, a stub
   `Explainer` for the CLI); no test calls the real API.
 
+**Bring your own model (Phase 9, v0.3.0).**
+
+- `internal/llm/llmhttp` (io): the one HTTP path of both providers.
+  `NoRedirects` refuses every redirect (9.0); `Post` retries connection
+  errors, 429 and 5xx (`Retry-After` honoured, at most 30 s), never a
+  redirect; `ServerText` puts `[key]` for the key in a server's error.
+- `internal/llm/target` (pure): providers `anthropic` and
+  `openai-compatible`, their default key variables (`ANTHROPIC_API_KEY`,
+  `DARB_LLM_API_KEY`), `ParseURL` (https, or http for a host that is
+  literally `127.0.0.1`, `localhost` or `::1`; no user, query or fragment;
+  no error repeats the URL) and `CheckKeyEnv` (a variable name, not
+  `AWS_…`).
+- `internal/llm/openaicompat` (io): `POST {base}/chat/completions`, Bearer
+  key only when set; asks for `response_format` `json_schema` (strict) and,
+  when a server refuses it (400 or 422), once for `json_object` with the
+  schema in the prompt, then keeps that for the client. A refusal,
+  `finish_reason: length`, or a reply over 1 MiB is a failure.
+- `--llm-lang ar|en` (`ExplainRequest.Language`, not sent as evidence)
+  chooses the system prompt: the English one is unchanged; the Arabic one
+  keeps rule IDs, ARNs, names, actions and tokens as they are. The answer
+  is parsed strictly (`ParseAnswer`) for both providers.
+- darb.yaml `llm:` (docs/CONFIG.md) fills what the flags leave empty, for
+  the provider `--llm` names only; `app.ResolveLLM` merges and checks, and
+  `doctor --llm` shows the result without the key.
+- `darb serve` (docs/SERVE.md, docs/API.md): Settings, a key in memory
+  bound to its provider and host, a preview of exactly what is sent, and
+  consent checked by the server; `llm.ExplainPrepared` sends a request
+  prepared (and shown) before.
+
 ---
 
 ## 11. CLI and output

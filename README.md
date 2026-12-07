@@ -161,12 +161,30 @@ error. Precedence 4 > 2 > 1 > 3 > 0.
 
 ## Optional LLM explanations
 
-Off by default. `--llm anthropic` (key in `ANTHROPIC_API_KEY`, never a flag)
-adds a plain-words explanation to each attack path and an executive summary.
-The provider gets structured fields of the report only, with every secret
-redacted; `--llm-redact-identifiers` also replaces account IDs, ARNs and names
-by tokens restored locally. It never changes a verdict, a score or a fix, and
-every explanation is labelled "AI-generated explanation". Details:
+Off by default. Bring your own model:
+
+```sh
+darb scan --llm anthropic ...                        # key in ANTHROPIC_API_KEY
+darb scan --llm openai-compatible --llm-base-url https://api.example.com/v1 \
+          --llm-model MODEL ...                      # key in DARB_LLM_API_KEY
+darb scan --llm openai-compatible --llm-base-url http://localhost:11434/v1 \
+          --llm-model llama3.1 ...                   # a model on this machine: no key, nothing leaves it
+darb explain --llm anthropic --llm-lang ar ... FINGERPRINT   # in Arabic
+```
+
+It adds a plain-words explanation to each attack path and an executive
+summary, in English or Arabic (`--llm-lang`). The key is never a flag:
+`--llm-key-env NAME` names the variable that holds it. Before anything is
+sent, darb prints where it goes and whether it leaves the machine. The
+provider gets structured fields of the report only, with every secret
+redacted; `--llm-redact-identifiers` also replaces account IDs, ARNs and
+names by tokens restored locally. It never changes a verdict, a score or a
+fix, and every explanation is labelled "AI-generated explanation".
+`darb serve` has the same as "Explain with AI" and "AI summary", set up in
+its Settings page: the key stays in its memory, and nothing is sent before
+you have seen the request and agreed to send it to its host
+([SERVE.md](docs/SERVE.md#the-ai-explanation)). Settings in darb.yaml:
+[CONFIG.md](docs/CONFIG.md). Details:
 [DESIGN.md §10](docs/DESIGN.md#10-llm-integration-phase-7),
 [THREAT_MODEL.md](docs/THREAT_MODEL.md).
 

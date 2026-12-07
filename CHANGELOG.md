@@ -66,6 +66,16 @@ these.
   explanation falls back to the template with a note. Every provider
   shares this rule.
 
+### Documentation
+
+- docs/THREAT_MODEL.md said that misconfigurations are never sent to the
+  LLM. The executive summary has always carried their evidence (rule,
+  title, severity, score, resource), and `darb explain FINGERPRINT` sends
+  one finding of any kind. The row now says so; the behaviour is
+  unchanged.
+- The AI explanation of `darb serve` is documented in docs/SERVE.md and
+  docs/API.md, darb.yaml's `llm` section in docs/CONFIG.md.
+
 ## v0.2.0 (dated at the tag; not released yet)
 
 Everything since `v0.1.0` (2026-12-05): PRs #38 to #58 and the release
