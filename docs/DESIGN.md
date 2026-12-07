@@ -153,6 +153,7 @@ generates. Rules for reading the table:
 | `internal/eval/condition` | core | `internal/model`, `internal/arn` | — | std: `net/netip` |
 | `internal/eval/match` | core | `internal/model`, `internal/arn` | — | — |
 | `internal/export` | pure | — (leaf) | — | — |
+| `internal/exportrun` | tooling | `internal/export` | — | std: `os/exec` |
 | `internal/findings` | core | `internal/model`, `internal/graph`, `internal/paths`, `internal/rules`, `internal/scoring` | — | — |
 | `internal/graph` | core | `internal/model`, `internal/eval` | — | — |
 | `internal/iampolicy` | core | `internal/model`, `internal/arn` | — | — |

@@ -8,15 +8,17 @@
 
 set -euo pipefail
 
+# The tools this script needs; it stops before any step without one.
+command -v aws >/dev/null 2>&1 || { echo 'The aws CLI is not installed: stopping before any step.' >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo 'jq is not installed; it compares each document with before/: stopping before any step.' >&2; exit 1; }
+command -v diff >/dev/null 2>&1 || { echo 'diff is not installed; it shows how a document differs: stopping before any step.' >&2; exit 1; }
+
 # The AWS profile and region to run with: names only. The credentials come
 # from your AWS configuration, never from this file. IAM is global: the
 # region is not used by these commands.
 PROFILE='audit-admin'
 REGION='us-east-1'
-
 if [ -z "$PROFILE" ]; then echo 'Set PROFILE at the top of this file.' >&2; exit 1; fi
-command -v aws >/dev/null 2>&1 || { echo 'The aws CLI is not installed.' >&2; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo 'jq is needed to compare with before/.' >&2; exit 1; }
 cd "$(dirname -- "$0")"
 
 # darb_norm: a policy document in one form (see plan.md), so that documents
@@ -29,15 +31,29 @@ def statement: with_entries(
   elif (.key | test("^(Not)?Principal$")) then .value |= principal
   elif .key == "Condition" then .value |= map_values(map_values(arr | map(tostring) | sort))
   else . end);
-(.Version // "2012-10-17") as $v | .Version = $v | .Statement |= (arr | map(statement))'
+if type != "object" then error("not a policy document") else . end
+| (.Version // "2012-10-17") as $v | .Version = $v | .Statement |= (arr | map(statement))'
 }
 
 # darb_check FILE COMMAND...: run the read COMMAND and stop, changing
-# nothing, unless the document it returns is the one in FILE.
+# nothing, unless the document it returns is the one in FILE. Each document
+# is read into a variable first, so a failure of jq or of the read stops
+# the script (set -e); an empty or null document stops it too.
 darb_check() {
-  local want="$1"
+  local want="$1" want_n got_n
   shift
-  if ! diff -u <(darb_norm < "$want") <("$@" | darb_norm); then
+  want_n=$(darb_norm < "$want")
+  got_n=$("$@" | darb_norm)
+  if [ -z "$want_n" ] || [ "$want_n" = null ]; then
+    echo "$want holds no document: stopping. This step changed nothing." >&2
+    exit 1
+  fi
+  if [ -z "$got_n" ] || [ "$got_n" = null ]; then
+    echo "The account returned no document to compare with $want: stopping. This step changed nothing." >&2
+    exit 1
+  fi
+  if [ "$want_n" != "$got_n" ]; then
+    diff -u <(printf '%s\n' "$want_n") <(printf '%s\n' "$got_n") >&2 || true
     echo "The account's document differs from $want: stopping. This step changed nothing." >&2
     exit 1
   fi

@@ -51,12 +51,26 @@ jobs:
           # limit is 35 m on macOS only, 20 m elsewhere; no test is shortened
           # or skipped.
           RACE_TIMEOUT: ${{ matrix.os == 'macos-latest' && '35m' || '20m' }}
+          # internal/exportrun runs an exported aws.sh with bash and jq: it
+          # fails rather than skips without them (it skips on Windows).
+          DARB_REQUIRE_SHELL: "1"
         # internal/app runs every scenario through many checks: under -race it
         # took up to 598s on the runners, against the default 10m timeout.
         # The step stops a hung run on macOS a little after go test's limit
         # (elsewhere: GitHub's default).
         timeout-minutes: ${{ matrix.os == 'macos-latest' && 40 || 360 }}
         run: go test -race -timeout "$RACE_TIMEOUT" -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+      - name: Run an exported aws.sh (bash, the real jq, a fake aws)
+        # 8.6b: the script stops, changing nothing, when jq is missing, a read
+        # fails or a document differs; names reach aws byte for byte. The
+        # versions and -v show in the log that it ran and was not skipped.
+        if: matrix.os != 'windows-latest'
+        env:
+          DARB_REQUIRE_SHELL: "1"
+        run: |
+          jq --version
+          bash --version | head -n 1
+          go test -count=1 -v -run TestRunAWSScript ./internal/exportrun/
       - name: Performance (10 admins x 500 roles, without -race)
         # Item 25: dominated escalations exploded to 796 205 edges and 57 s;
         # the test bounds the edges (exact) and the time (room for runners).

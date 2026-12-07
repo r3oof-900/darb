@@ -12,8 +12,9 @@ import (
 // their Not forms, each Principal type and each Condition value a sorted
 // list (Condition values as strings); a Principal of everyone "*";
 // Version 2012-10-17 when absent; keys sorted (jq -S). darb writes before/
-// in that form, and the account's document is brought to it. It holds no
-// single quote: the script quotes it in single quotes.
+// in that form, and the account's document is brought to it. Anything but
+// a JSON object is an error (jq exits non-zero). It holds no single quote:
+// the script quotes it in single quotes.
 const normProgram = `def arr: if type == "array" then . else [.] end;
 def principal: if . == "*" or . == {"AWS": "*"} or . == {"AWS": ["*"]} then "*" else map_values(arr | sort) end;
 def statement: with_entries(
@@ -21,12 +22,40 @@ def statement: with_entries(
   elif (.key | test("^(Not)?Principal$")) then .value |= principal
   elif .key == "Condition" then .value |= map_values(map_values(arr | map(tostring) | sort))
   else . end);
-(.Version // "2012-10-17") as $v | .Version = $v | .Statement |= (arr | map(statement))`
+if type != "object" then error("not a policy document") else . end
+| (.Version // "2012-10-17") as $v | .Version = $v | .Statement |= (arr | map(statement))`
+
+// checkFunc is darb_check FILE COMMAND...: both documents are put in one
+// form into variables, so that set -e stops the script when jq or the read
+// command fails (a process substitution's failure would not: both sides
+// would be empty and equal). An empty or null document stops it too. Only
+// then are they compared; the diff is shown when they differ.
+const checkFunc = `darb_check() {
+  local want="$1" want_n got_n
+  shift
+  want_n=$(darb_norm < "$want")
+  got_n=$("$@" | darb_norm)
+  if [ -z "$want_n" ] || [ "$want_n" = null ]; then
+    echo "$want holds no document: stopping. This step changed nothing." >&2
+    exit 1
+  fi
+  if [ -z "$got_n" ] || [ "$got_n" = null ]; then
+    echo "The account returned no document to compare with $want: stopping. This step changed nothing." >&2
+    exit 1
+  fi
+  if [ "$want_n" != "$got_n" ]; then
+    diff -u <(printf '%s\n' "$want_n") <(printf '%s\n' "$got_n") >&2 || true
+    echo "The account's document differs from $want: stopping. This step changed nothing." >&2
+    exit 1
+  fi
+}
+`
 
 // awsScript is aws.sh: the data it is built on, set -euo pipefail, the
-// profile and region as names, then each step: the read command and the
-// comparison with before/ (the script stops if the account's document
-// differs), then the replace or delete.
+// profile and region as names, a check that aws, jq and diff exist, then
+// each step: the read command and the comparison with before/ (the script
+// stops if the account's document differs or cannot be read), then the
+// replace or delete.
 func awsScript(in *Input, steps []step) (string, error) {
 	if strings.Contains(normProgram, "'") {
 		return "", errors.New("export: the jq program holds a single quote")
@@ -35,25 +64,24 @@ func awsScript(in *Input, steps []step) (string, error) {
 	b.WriteString("#!/usr/bin/env bash\n")
 	comment(&b, header(in))
 	b.WriteString("\nset -euo pipefail\n\n")
+	comment(&b, "The tools this script needs; it stops before any step without one.")
+	for _, tool := range []struct{ name, why string }{
+		{"aws", "The aws CLI is not installed: stopping before any step."},
+		{"jq", "jq is not installed; it compares each document with before/: stopping before any step."},
+		{"diff", "diff is not installed; it shows how a document differs: stopping before any step."},
+	} {
+		b.WriteString("command -v " + tool.name + " >/dev/null 2>&1 || { echo " + Quote(tool.why) + " >&2; exit 1; }\n")
+	}
+	b.WriteString("\n")
 	comment(&b, "The AWS profile and region to run with: names only. The credentials come\nfrom your AWS configuration, never from this file. IAM is global: the\nregion is not used by these commands.")
 	b.WriteString("PROFILE=" + Quote(in.Source.Profile) + "\n")
-	b.WriteString("REGION=" + Quote(in.Source.Region) + "\n\n")
+	b.WriteString("REGION=" + Quote(in.Source.Region) + "\n")
 	b.WriteString(`if [ -z "$PROFILE" ]; then echo 'Set PROFILE at the top of this file.' >&2; exit 1; fi` + "\n")
-	b.WriteString(`command -v aws >/dev/null 2>&1 || { echo 'The aws CLI is not installed.' >&2; exit 1; }` + "\n")
-	b.WriteString(`command -v jq >/dev/null 2>&1 || { echo 'jq is needed to compare with before/.' >&2; exit 1; }` + "\n")
 	b.WriteString(`cd "$(dirname -- "$0")"` + "\n\n")
 	comment(&b, "darb_norm: a policy document in one form (see plan.md), so that documents\nthat say the same compare equal.")
 	b.WriteString("darb_norm() {\n  jq -S " + Quote(normProgram) + "\n}\n\n")
-	comment(&b, "darb_check FILE COMMAND...: run the read COMMAND and stop, changing\nnothing, unless the document it returns is the one in FILE.")
-	b.WriteString(`darb_check() {
-  local want="$1"
-  shift
-  if ! diff -u <(darb_norm < "$want") <("$@" | darb_norm); then
-    echo "The account's document differs from $want: stopping. This step changed nothing." >&2
-    exit 1
-  fi
-}
-`)
+	comment(&b, "darb_check FILE COMMAND...: run the read COMMAND and stop, changing\nnothing, unless the document it returns is the one in FILE. Each document\nis read into a variable first, so a failure of jq or of the read stops\nthe script (set -e); an empty or null document stops it too.")
+	b.WriteString(checkFunc)
 	for _, s := range steps {
 		read, change, err := commands(s)
 		if err != nil {

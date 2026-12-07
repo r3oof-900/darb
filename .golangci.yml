@@ -956,6 +956,26 @@ linters:
               desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
             - pkg: "testing"
               desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+        internal-exportrun:
+          list-mode: strict
+          files:
+            - "**/internal/exportrun/*.go"
+            - "!$test"
+          allow:
+            - "$gostd"
+            - "github.com/r3oof-900/darb/internal/export$"
+            - "os/exec$"
+          deny:
+            - pkg: "syscall"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "plugin"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "unsafe"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "text/template"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "testing"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
         internal-findings:
           list-mode: strict
           files:

@@ -16,11 +16,11 @@ import (
 // that escaped its quotes or its comment) fails.
 var allowed = map[string]bool{
 	"set": true, "[": true, "echo": true, "exit": true, "command": true, "cd": true, "dirname": true,
-	"jq": true, "diff": true, "shift": true, "darb_norm": true, "darb_check": true, "aws": true,
+	"jq": true, "diff": true, "shift": true, "printf": true, "true": true, "darb_norm": true, "darb_check": true, "aws": true,
 }
 
 // params: the only variables the script expands.
-var params = map[string]bool{"PROFILE": true, "want": true, "0": true, "1": true, "@": true}
+var params = map[string]bool{"PROFILE": true, "want": true, "want_n": true, "got_n": true, "0": true, "1": true, "@": true}
 
 // fixedLit: an unquoted part of an aws argument: a fixed word, a flag and
 // its "=", or the \' of a quote closed and reopened (Quote).
@@ -52,6 +52,15 @@ func parse(t *testing.T, name, src string) *script {
 			cmdSubst++
 		case *syntax.ProcSubst:
 			procSubst++
+			// Only to show a diff: printf of a variable already read. The
+			// read command never runs in one (its failure would not stop
+			// the script).
+			syntax.Walk(n, func(m syntax.Node) bool {
+				if c, ok := m.(*syntax.CallExpr); ok && len(c.Args) > 0 && c.Args[0].Lit() != "printf" {
+					t.Errorf("%s runs %q in a process substitution at %s", name, c.Args[0].Lit(), c.Pos())
+				}
+				return true
+			})
 		case *syntax.ArithmExp, *syntax.ExtGlob, *syntax.BraceExp, *syntax.Subshell:
 			t.Errorf("%s holds a %T at %s", name, n, n.Pos())
 		case *syntax.ParamExp:
@@ -63,10 +72,10 @@ func parse(t *testing.T, name, src string) *script {
 		}
 		return true
 	})
-	// The two process substitutions of darb_check, the one command
-	// substitution of cd "$(dirname -- "$0")": nothing else runs a command.
-	if name == "aws.sh" && (cmdSubst != 1 || procSubst != 2) {
-		t.Errorf("aws.sh holds %d command and %d process substitutions, want 1 and 2", cmdSubst, procSubst)
+	// darb_check's two reads into variables and its two printfs of a diff,
+	// cd "$(dirname -- "$0")": nothing else runs a command.
+	if name == "aws.sh" && (cmdSubst != 3 || procSubst != 2) {
+		t.Errorf("aws.sh holds %d command and %d process substitutions, want 3 and 2", cmdSubst, procSubst)
 	}
 	if name != "aws.sh" && cmdSubst+procSubst > 0 {
 		t.Errorf("%s holds a substitution", name)
@@ -77,6 +86,9 @@ func parse(t *testing.T, name, src string) *script {
 func (s *script) call(t *testing.T, name string, cfg *expand.Config, c *syntax.CallExpr) {
 	t.Helper()
 	for _, a := range c.Assigns {
+		if a.Name.Value == "want_n" || a.Name.Value == "got_n" {
+			continue // darb_check's reads (counted as command substitutions)
+		}
 		if len(c.Args) > 0 || (a.Name.Value != "PROFILE" && a.Name.Value != "REGION") || a.Value == nil {
 			t.Errorf("%s sets %s at %s", name, a.Name.Value, a.Pos())
 			continue

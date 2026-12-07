@@ -296,6 +296,9 @@ func entryRules() []*Rule {
 func toolingRules() []*Rule {
 	return []*Rule{
 		{Package: "internal/archtest", Layer: LayerTooling},
+		// Its test runs the aws.sh internal/export writes (bash, jq, a fake
+		// aws): os/exec here, never in internal/export.
+		{Package: "internal/exportrun", Layer: LayerTooling, Internal: []string{"internal/export"}, ExtraStd: []string{"os/exec"}},
 		{Package: "tools/archgen", Layer: LayerTooling, Internal: []string{"internal/archtest"}},
 		{Package: "tools/refresh-managed-policies", Layer: LayerTooling, External: []string{extAWSSDK}},
 		{Package: "tools/benchgate", Layer: LayerTooling},

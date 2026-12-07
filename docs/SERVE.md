@@ -50,7 +50,7 @@ fixes. Whoever talks to it must be you, from the page it served:
 | A secret in a scan's events (an SDK error that quotes one) | A log line or an error is a code and its values; its only free text, `detail` (an SDK error), goes through `internal/redact`, and one that holds a secret is withheld whole and says only which formats it held. |
 | A slow or absent page during a scan | The scan never waits for the page: its events are kept in memory, `progress` coalesced to the latest counts, log lines capped at 1000; each write to the page has a 10 s deadline. One scan at a time (`409`); cancel stops its calls through its context, and so does stopping the server. |
 | A name in an exported script runs as a command (a role, user, group or policy name holding `'`, `"`, `$(…)`, a backtick, `;`, a newline, or starting with `--`) | Every value enters `aws.sh` through one function, `export.Quote` (single quotes, each `'` inside written `'''`), joined to its flag (`--role-name='…'`); no command is built by joining raw text. A comment or a Markdown code span escapes control characters, so a name never starts a line. A golden test of malicious names parses `aws.sh` and `plan.md`'s undo block as bash (`mvdan.cc/sh`) and checks the script calls only its fixed programs, runs exactly its steps' commands, and reads each name back byte for byte as one word. |
-| An exported fix applied to an account that changed since the scan | Each file says first when and from what the data was collected. Before each step replaces or deletes a document, `aws.sh` reads the account's document and compares it with `before/`; if they differ it stops and changes nothing. |
+| An exported fix applied to an account that changed since the scan | Each file says first when and from what the data was collected. Before each step replaces or deletes a document, `aws.sh` reads the account's document and compares it with `before/`; if they differ it stops and changes nothing. Both documents are read into variables first, so a failed read or `jq` stops the script (`set -e`); an empty or `null` one stops it too. It stops before any step if `aws`, `jq` or `diff` is missing. A test runs the script with bash, the real `jq` and a fake `aws` (CI, Linux and macOS): a match, a mismatch, no `jq`, a failed read, malicious names. |
 | An export that removes a grant without your knowing | A fix that revokes a grant or deletes a policy is exported only with a separate confirmation; no delete otherwise, and never `--force`. |
 | darb running a fix | darb runs nothing: it writes files and you run them. `internal/export` is pure (no I/O, no `os/exec`); `aws.sh` starts with `set -euo pipefail`, names the profile and region only (no credential), and `plan.md` gives the command that undoes each step. |
 
@@ -172,11 +172,12 @@ nothing.
   first, the command that puts `before/`'s document back.
 - `aws.sh`, only for a fix verified on both levels (on level 1 for a live
   scan, labelled "verified in darb's model only") with no TODO: the same
-  header, `set -euo pipefail`, `PROFILE` and `REGION` (names), a check
-  that `aws` and `jq` exist, then each step: its read command as a
-  comment, `darb_check before/<file> <read command>` (the account's
-  document and `before/`'s, both put in one form by `jq`, must be equal or
-  the script stops), then `aws iam put-<kind>-policy` (or, with the revoke
+  header, `set -euo pipefail`, a check that `aws`, `jq` and `diff` exist
+  (it stops before any step otherwise), `PROFILE` and `REGION` (names),
+  then each step: its read command as a comment, `darb_check
+  before/<file> <read command>` (the account's document and `before/`'s,
+  each put in one form by `jq` into a variable: a failed read or `jq`, an
+  empty or `null` document, or a difference stops the script), then `aws iam put-<kind>-policy` (or, with the revoke
   confirmation, `delete-<kind>-policy`).
 - `before/NN-<kind>-<owner>-<policy>.json`: the document as darb read it;
   `policies/…`: the new one. File names keep only `[a-z0-9-]` of a name.
