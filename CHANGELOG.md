@@ -5,9 +5,9 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
-## v0.2.0 (dated at the tag; not released yet)
+## v0.2.0 (2026-12-07)
 
-Everything since `v0.1.0` (2026-12-05): PRs #38 to #58 and the release
+Everything since `v0.1.0` (2026-12-05): PRs #38 to #61 and the release
 documentation. Rule catalog `2.3.0` (unchanged); report schema
 `darb-report/v1` (unchanged); exit codes unchanged.
 
