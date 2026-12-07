@@ -2260,6 +2260,9 @@ linters:
             - "github.com/r3oof-900/darb/internal/redact$"
             - "github.com/r3oof-900/darb/internal/export$"
             - "github.com/r3oof-900/darb/pkg/schema$"
+            - "github.com/r3oof-900/darb/internal/llm$"
+            - "github.com/r3oof-900/darb/internal/llm/pseudonymize$"
+            - "github.com/r3oof-900/darb/internal/llm/target$"
           deny:
             - pkg: "os/exec"
               desc: "forbidden in the entry layer (docs/DESIGN.md section 3)"

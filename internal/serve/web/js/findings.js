@@ -7,6 +7,7 @@
 
 import { get } from "./api.js";
 import * as exporter from "./export.js";
+import * as ai from "./llm.js";
 import { $, el, free, icon, ltr, shown } from "./dom.js";
 import { currentLang, num, ruleTitle, t, tx } from "./i18n.js";
 import { costText, decision, engineWords, isDecision, verb } from "./overview.js";
@@ -414,7 +415,7 @@ export async function detail(fp) {
     "div",
     { cls: "detail-grid" },
     f.kind === "path" ? fixPanel(f) : posturePanel(f),
-    el("aside", { cls: "detail-aside" }, f.kind === "path" ? alternative(f) : null, facts(f), explanation(f)),
+    el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null, facts(f), explanation(f)),
   );
   root.replaceChildren(...present(back, head, f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null, grid));
 }
@@ -601,6 +602,13 @@ function facts(f) {
 
 function block(label, lines) {
   return el("div", { cls: "fact-block" }, el("h3", { cls: "fact-title", text: label }), ...lines.map((l) => free(l, "fact-line")));
+}
+
+// aiBlock: "Explain with AI" and, once asked, the model's explanation,
+// above darb's own facts, which it changes in nothing.
+function aiBlock(f) {
+  const out = ai.outlet();
+  return el("section", { cls: "panel aside-block ai-block" }, ai.button("finding", f.fingerprint, out), out);
 }
 
 function explanation(f) {

@@ -288,7 +288,10 @@ func entryRules() []*Rule {
 			// never a program (os/exec stays denied). internal/redact: every
 			// error and log line of a live scan is redacted before it is sent.
 			Package: "internal/serve", Layer: LayerEntry,
-			Internal: []string{"internal/serve/browser", "internal/version", "internal/rules/catalog", "internal/redact", "internal/export", "pkg/schema"},
+			Internal: []string{
+				"internal/serve/browser", "internal/version", "internal/rules/catalog", "internal/redact", "internal/export", "pkg/schema",
+				"internal/llm", "internal/llm/pseudonymize", "internal/llm/target",
+			},
 		},
 		{
 			// os/exec only to open the launch file in the default browser:

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/r3oof-900/darb/internal/app"
 	"github.com/r3oof-900/darb/internal/export"
 	"github.com/r3oof-900/darb/internal/serve"
 	"github.com/r3oof-900/darb/pkg/schema"
@@ -70,6 +71,7 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 	err := serve.Run(ctx, &serve.Options{
 		Port: *port, NoBrowser: *noBrowser, Out: stdout, Log: env.log, Report: rep, Fixer: fix, ExportDir: exportDir,
 		Scanner: &liveScanner{env: env, regions: regions}, NewLinks: env.NewLinks,
+		LLM: serveLLM(env),
 	})
 	if err != nil {
 		// A server that cannot start or stops on an error (a port in use):
@@ -106,4 +108,24 @@ func snapshotSource(dir string) (export.Source, serve.ExportOrigin) {
 		o.Time = serve.TimeFromManifest
 	}
 	return src, o
+}
+
+// serveLLM: the AI explanation of darb serve. The page chooses the
+// provider; a key in a provider's default variable at start is used for
+// it (and shown as such), kept in memory only.
+func serveLLM(env *Env) serve.LLM {
+	keys := map[string]serve.EnvKey{}
+	for _, p := range app.LLMProviders() {
+		name := app.LLMDefaultKeyVariable(p)
+		if v := env.getenv(name); v != "" {
+			keys[p] = serve.EnvKey{Name: name, Value: v}
+		}
+	}
+	return serve.LLM{
+		DefaultModel: app.LLMDefaultModel,
+		EnvKeys:      keys,
+		New: func(s *serve.LLMSettings, key string) (app.Explainer, error) {
+			return env.explainer(&app.LLMOptions{Provider: s.Provider, Model: s.Model, BaseURL: s.BaseURL, APIKey: key})
+		},
+	}
 }

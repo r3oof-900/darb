@@ -65,6 +65,13 @@ func LLMProviders() []string { return target.Providers() }
 // LLMLanguages are the values of --llm-lang.
 func LLMLanguages() []string { return llm.Languages() }
 
+// LLMDefaultModel is --llm anthropic's model when none is named.
+const LLMDefaultModel = claude.DefaultModel
+
+// LLMDefaultKeyVariable is the variable a provider's key is read from
+// unless another is named.
+func LLMDefaultKeyVariable(provider string) string { return target.DefaultKeyEnv(provider) }
+
 // LLMKeyVariable is the default key variable of --llm anthropic.
 const LLMKeyVariable = target.AnthropicKeyEnv
 
