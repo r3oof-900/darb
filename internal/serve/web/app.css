@@ -324,7 +324,12 @@ code.id {
   flex: 0 0 auto;
 }
 
-/* In Arabic, arrows point the other way. */
+/* In Arabic, arrows point the other way. A transform needs a box: an
+   inline span is not one. */
+.flip {
+  display: inline-flex;
+}
+
 :root[dir="rtl"] .flip {
   transform: scaleX(-1);
 }
@@ -560,10 +565,13 @@ code.id {
   border-bottom: 1px solid var(--border);
 }
 
+/* The title takes the free space after it: the bell and "New scan" sit at
+   the far edge on every page, with or without the search box. */
 .title-block {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  margin-inline-end: auto;
 }
 
 .title-block h1 {
@@ -600,7 +608,6 @@ code.id {
 }
 
 .search {
-  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -709,6 +716,25 @@ code.id {
 .notice-title {
   display: block;
   font-weight: 700;
+}
+
+/* A used link or a lapsed session: this message alone, in the middle. */
+.gone {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+}
+
+.gone-text {
+  max-width: 560px;
+  padding: 20px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 15px;
+  line-height: 1.7;
 }
 
 /* Free text from the engine or AWS (an error, a suggestion, a detail):
@@ -1074,6 +1100,11 @@ code.id {
 
 .service.gaps .service-state {
   color: var(--amber);
+}
+
+.service.cancelled .service-state,
+.service.cancelled .chip-icon {
+  color: var(--muted);
 }
 
 .activity {

@@ -54,6 +54,9 @@ jobs:
           # internal/exportrun runs an exported aws.sh with bash and jq: it
           # fails rather than skips without them (it skips on Windows).
           DARB_REQUIRE_SHELL: "1"
+          # internal/webrun runs the page's i18n.js in node (every runner has
+          # it): it fails rather than skips without it.
+          DARB_REQUIRE_NODE: "1"
         # internal/app runs every scenario through many checks: under -race it
         # took up to 598s on the runners, against the default 10m timeout.
         # The step stops a hung run on macOS a little after go test's limit

@@ -34,16 +34,10 @@ export function isDecision(s) {
   return s.fix_kind === "resolve";
 }
 
-// pathsText: "1 path", "N paths", in the page language's grammar (Arabic:
-// one, two, 3 to 10, 11 and more).
+// pathsText: "1 path", "N paths", in the page language's grammar (its
+// plural forms).
 export function pathsText(n) {
-  if (n === 1) {
-    return t("closesOne");
-  }
-  if (n === 2) {
-    return t("closesTwo");
-  }
-  return t(n % 100 >= 3 && n % 100 <= 10 ? "closesFew" : "closesN", { n: num(n) });
+  return t("closesPaths", { n });
 }
 
 // kpis draws the four cards. data: {summary, gaps, total, paths, fixes,
@@ -57,18 +51,15 @@ export function kpis(data, animate) {
   const costs = changes(data.fixes).sort((a, b) => b - a);
   const fs = data.fixSummary || { closed: 0, decisions: 0 };
   const changesNote = fs.decisions
-    ? t(fs.decisions === 1 ? "kpiChangesDecideOne" : fs.decisions === 2 ? "kpiChangesDecideTwo" : "kpiChangesDecideN", {
-        paths: pathsText(fs.closed),
-        d: num(fs.decisions),
-      })
-    : t("kpiChangesNote", { n: num(s.findings) });
+    ? t("kpiChangesDecide", { n: fs.decisions, paths: pathsText(fs.closed) })
+    : t("kpiChangesNote", { n: s.findings });
   const cards = [
     {
       cls: "red",
       icon: "route",
       label: t("kpiPaths"),
       value: data.total,
-      note: s.unconfirmed ? t("kpiPathsSome", { n: num(s.unconfirmed) }) : t("kpiPathsAll"),
+      note: s.unconfirmed ? t("kpiPathsSome", { n: s.unconfirmed }) : t("kpiPathsAll"),
       bars: data.paths.slice(0, 12).map((p) => p.score),
     },
     {
@@ -228,7 +219,7 @@ export function fix(p, f, all) {
   shown($("fix-text"), true);
   $("fix-text").replaceChildren(...withIDs(suggestion || engineWords(steps[0])));
   shown($("fix-more"), steps.length > 1);
-  $("fix-more").textContent = t("fixMore", { n: num(steps.length - 1) });
+  $("fix-more").textContent = t("fixMore", { n: steps.length - 1 });
   costText(cost, f);
   // A fix that holds a decision closes nothing: it decides the paths.
   const decides = steps.some(isDecision);
@@ -294,7 +285,7 @@ export function badge(n) {
 // alerts: the bell's dot and label (the critical count).
 export function alerts(crit) {
   shown($("alert-dot"), crit > 0);
-  $("alerts").setAttribute("aria-label", crit > 0 ? t("alertsN", { n: num(crit) }) : t("alerts"));
+  $("alerts").setAttribute("aria-label", crit > 0 ? t("alertsN", { n: crit }) : t("alerts"));
 }
 
 // pathName: a path's names as shown (its entry and jewel, shortened).

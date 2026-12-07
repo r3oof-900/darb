@@ -5,7 +5,7 @@
 
 import { APIError, exchange, get, hasSession } from "./js/api.js";
 import { $, el, free, icon, ltr, placeIcons, shown } from "./js/dom.js";
-import { apply, num, onChange, setLang, setTheme, t } from "./js/i18n.js";
+import { apply, onChange, setLang, setTheme, t, tx } from "./js/i18n.js";
 import * as exporter from "./js/export.js";
 import * as findings from "./js/findings.js";
 import * as fixes from "./js/fixes.js";
@@ -33,12 +33,21 @@ function notice(text, isError = true) {
   shown(n, Boolean(text));
 }
 
+// gone: the link was used already, or the session lapsed (401). The page
+// says only that, with how to get a new link; the rest of it is hidden,
+// since nothing in it can work without a session.
+function gone() {
+  $("app").hidden = true;
+  $("gone").replaceChildren(el("p", { cls: "gone-text" }, ...tx("linkGone", { cmd: ltr("darb serve", "mono") })));
+  shown($("gone"), true);
+}
+
 // fail shows an error: the page's own words, then the server's or the
 // browser's message as a left-to-right block of its own (never mixed into
-// an Arabic sentence). A lapsed session asks for the launch link again.
+// an Arabic sentence). A used link or a lapsed session: gone.
 function fail(e) {
   if (e instanceof APIError && e.status === 401) {
-    notice(t("openLink"));
+    gone();
     return;
   }
   const n = $("notice");
@@ -103,8 +112,15 @@ function route() {
 async function drawView() {
   const r = route();
   const over = r.view === "overview";
-  shown($("view-overview"), over);
-  shown($("view-findings"), !over);
+  // The view not shown is inert too: none of its buttons or links is in
+  // the Tab order or the accessibility tree.
+  for (const [id, on] of [
+    ["view-overview", over],
+    ["view-findings", !over],
+  ]) {
+    shown($(id), on);
+    $(id).inert = !on;
+  }
   shown($("search-box"), over);
   for (const [id, on] of [
     ["nav-overview", over],
@@ -266,7 +282,7 @@ function status() {
     text.textContent = t("statusRunning", { sources: summary(src) });
   } else if (state.status && state.status.scan) {
     dot.classList.add("loaded");
-    text.textContent = t("statusLoaded", { n: num(state.status.scan.findings) });
+    text.textContent = t("statusLoaded", { n: state.status.scan.findings });
   } else if (state.status) {
     text.textContent = t("statusNone");
   }
@@ -403,8 +419,7 @@ async function main() {
     }
   }
   if (!hasSession()) {
-    notice(t("openLink"), false);
-    $("status-text").textContent = t("statusNone");
+    gone();
     return;
   }
   try {

@@ -68,8 +68,12 @@ function head(d, loadedAt) {
   const s = d.summary;
   const paths = d.findings.filter((f) => f.kind === "path").length;
   const sub = [
-    t("findingsSub", { n: num(s.findings), p: num(paths), s: num(s.findings - paths) }),
-    s.unconfirmed ? t("subSome", { n: num(s.unconfirmed) }) : t("subAll"),
+    t("findingsSub", {
+      findings: t("findingsN", { n: s.findings }),
+      paths: t("attackPathsN", { n: paths }),
+      settings: t("settingsN", { n: s.findings - paths }),
+    }),
+    s.unconfirmed ? t("subSome", { n: s.unconfirmed }) : t("subAll"),
   ].join(" · ");
   return el(
     "div",
@@ -167,7 +171,7 @@ function coverage(d) {
         "span",
         { cls: "coverage-title" },
         icon(gaps.length ? "warn" : "shieldCheck", 15),
-        gaps.length === 0 ? t("coverageOk") : gaps.length === 1 ? t("coverageGap") : t("coverageGaps", { n: num(gaps.length) }),
+        gaps.length === 0 ? t("coverageOk") : t("coverageGaps", { n: gaps.length }),
       ),
       el("span", { cls: "coverage-note", text: notes.join(" ") }),
     ),
@@ -349,7 +353,7 @@ export function fixSummary(f) {
   if (decision(f)) {
     return t("decision");
   }
-  const head = steps.length === 1 ? verb(steps[0].fix_kind) : t("changesN", { n: num(steps.length) });
+  const head = steps.length === 1 ? verb(steps[0].fix_kind) : t("changesN", { n: steps.length });
   return head + " · " + num(f.cut_cost || 0);
 }
 
@@ -393,13 +397,7 @@ export async function detail(fp) {
     if (others) {
       // A fix that holds a decision closes nothing: it decides the paths.
       const decides = (f.fix || []).some(isDecision);
-      const text = decides
-        ? others === 1
-          ? t("alsoDecidesOne")
-          : t("alsoDecidesN", { n: num(others) })
-        : others === 1
-          ? t("alsoClosesOne")
-          : t("alsoClosesN", { n: num(others) });
+      const text = t(decides ? "alsoDecides" : "alsoCloses", { n: others });
       sub.push(el("span", { text }));
     }
   } else if (f.resource) {

@@ -2275,6 +2275,25 @@ linters:
               desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
             - pkg: "testing"
               desc: "forbidden in the pure layer (docs/DESIGN.md section 3)"
+        internal-webrun:
+          list-mode: strict
+          files:
+            - "**/internal/webrun/*.go"
+            - "!$test"
+          allow:
+            - "$gostd"
+            - "os/exec$"
+          deny:
+            - pkg: "syscall"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "plugin"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "unsafe"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "text/template"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
+            - pkg: "testing"
+              desc: "forbidden in the tooling layer (docs/DESIGN.md section 3)"
         pkg-schema:
           list-mode: strict
           files:

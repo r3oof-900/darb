@@ -5,14 +5,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/r3oof-900/darb/internal/app"
 	"github.com/r3oof-900/darb/internal/collect/awslive/awsfake"
+	"github.com/r3oof-900/darb/internal/progress"
 	"github.com/r3oof-900/darb/internal/serve"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
@@ -182,5 +185,63 @@ current-context: kind-a
 	}}, []string{"ap-southeast-2"})
 	if err != nil || !slices.Equal(src.AWSProfiles, []string{"default", "audit"}) || !slices.Equal(src.Regions, []string{"ap-southeast-2", "us-east-1"}) {
 		t.Fatalf("no [default]: %+v %v", src, err)
+	}
+}
+
+// feedRecorder records what a scan observer tells.
+type feedRecorder struct {
+	mu   sync.Mutex
+	done []string // "service failed cancelled"
+	logs []string // "code service"
+}
+
+func (r *feedRecorder) Phase(string)                          {}
+func (r *feedRecorder) ServiceStarted(string, string, string) {}
+func (r *feedRecorder) Progress(serve.Progress)               {}
+
+func (r *feedRecorder) ServiceDone(_, service, _ string, failed, cancelled bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.done = append(r.done, fmt.Sprintf("%s %t %t", service, failed, cancelled))
+}
+
+func (r *feedRecorder) Log(l *serve.LogLine) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.logs = append(r.logs, l.Code+" "+l.Service)
+}
+
+// A cancel in the middle of a service: the service is cancelled, not done
+// with gaps, and no log line speaks of failed calls when none failed. A
+// service with a failed call keeps its gaps; one that ends early with no
+// failed call and no cancel says it stopped.
+func TestCancelInTheMiddleOfAService(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	rec := &feedRecorder{}
+	o := &scanObserver{feed: rec, ctx: ctx}
+	ev := func(kind progress.Kind, service string, ok bool) {
+		o.event(&progress.Event{Kind: kind, Source: "aws-live", Service: service, Region: "us-east-1", OK: ok})
+	}
+	for _, s := range []string{"kms", "s3", "iam"} {
+		ev(progress.ServiceStarted, s, true)
+	}
+	ev(progress.Call, "kms", true)
+	ev(progress.ServiceDone, "kms", true)
+	ev(progress.Call, "s3", true)
+	ev(progress.Call, "iam", false)
+	cancel()
+	ev(progress.ServiceDone, "s3", false)
+	ev(progress.ServiceDone, "iam", false)
+	stopped := &scanObserver{feed: rec, ctx: context.Background()}
+	stopped.event(&progress.Event{Kind: progress.ServiceDone, Source: "k8s-live", Service: "kubernetes", Region: "kind-a"})
+	if want := []string{"kms false false", "s3 false true", "iam true false", "kubernetes true false"}; !slices.Equal(rec.done, want) {
+		t.Errorf("services: %v, want %v", rec.done, want)
+	}
+	want := []string{serve.CodeServiceDone + " kms", serve.CodeCallFailed + " iam", serve.CodeServiceFailedCalls + " iam", serve.CodeServiceStopped + " kubernetes"}
+	if !slices.Equal(rec.logs, want) {
+		t.Errorf("log: %v, want %v", rec.logs, want)
+	}
+	if o.counts.Failed != 1 || o.counts.ServicesDone != 3 {
+		t.Errorf("counts: %+v", o.counts)
 	}
 }

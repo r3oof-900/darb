@@ -4,7 +4,7 @@
 // it, and the others fade. Intended access is dashed.
 
 import { el, icon, ltr, setVars, svg } from "./dom.js";
-import { num, t } from "./i18n.js";
+import { t } from "./i18n.js";
 
 const LANES = ["entry", "identity", "access", "jewel"];
 const X = [14, 254, 494, 718]; // each lane's left edge
@@ -94,7 +94,7 @@ export function draw(map, g, selected, order, pick) {
     const p = at.get(n.id);
     const fps = through.get(n.id) || [];
     const on = selected !== "" && fps.includes(selected);
-    const count = fps.length === 1 ? t("inPath") : t("inPaths", { n: num(fps.length) });
+    const count = t("inPaths", { n: fps.length });
     const tip = t("kinds")[n.lane] + " · " + count;
     map.append(
       el(

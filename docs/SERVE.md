@@ -76,6 +76,11 @@ fixes. Whoever talks to it must be you, from the page it served:
 4. Every other API call needs both: the cookie and `X-Darb-Session`.
    Without them, `401`.
 
+A link used already, a page opened without one, or a session the server
+no longer knows (it was restarted) shows one message and nothing else:
+the link has ended; restart `darb serve`, or press Enter in its terminal
+for a new link.
+
 The cookie has no `Secure` attribute: the server speaks plain HTTP on
 127.0.0.1, where not every browser keeps a `Secure` cookie. The header
 secret is what binds a session to the page.
@@ -206,7 +211,9 @@ The dialog ("Preview & export fix") shows, before anything is written:
 - a warning for a live scan's fix (verified in darb's model only) and for
   a revoke;
 - the steps apart: those `aws.sh` runs (**command**) and those `plan.md`
-  leaves to you (**by hand**);
+  leaves to you (**by hand**). A fix with no command step is `plan.md`
+  alone: the dialog and `plan.md` then name neither `aws.sh` nor
+  `before/`;
 - for a revoke, nothing more until you confirm it: then the files are
   built with the deletes;
 - every file whole, left to right; then the confirmations, the folder it
@@ -216,6 +223,10 @@ The dialog ("Preview & export fix") shows, before anything is written:
 writes the preview once, into `--out`'s new folder
 `darb-fix-<fingerprint>-<time>`, and shows that folder and its files. An
 expired preview (10 minutes) is previewed again.
+
+Each preview you write is a new folder: opening the dialog again for the
+same fix and writing it again makes another folder beside the first, and
+never changes or replaces it.
 
 ## API
 

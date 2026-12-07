@@ -299,6 +299,8 @@ func toolingRules() []*Rule {
 		// Its test runs the aws.sh internal/export writes (bash, jq, a fake
 		// aws): os/exec here, never in internal/export.
 		{Package: "internal/exportrun", Layer: LayerTooling, Internal: []string{"internal/export"}, ExtraStd: []string{"os/exec"}},
+		// os/exec only to run the page's i18n.js in node, in its test.
+		{Package: "internal/webrun", Layer: LayerTooling, ExtraStd: []string{"os/exec"}},
 		{Package: "tools/archgen", Layer: LayerTooling, Internal: []string{"internal/archtest"}},
 		{Package: "tools/refresh-managed-policies", Layer: LayerTooling, External: []string{extAWSSDK}},
 		{Package: "tools/benchgate", Layer: LayerTooling},

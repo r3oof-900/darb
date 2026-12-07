@@ -50,6 +50,7 @@ const (
 const (
 	CodeServiceDone        = "service_done"         // ok: service, region
 	CodeServiceFailedCalls = "service_failed_calls" // warn: service, region
+	CodeServiceStopped     = "service_stopped"      // warn: service, region (it ended early, no call failed)
 	CodeCallFailed         = "call_failed"          // warn: service, region, api, detail
 	CodeScanCancelled      = "scan_cancelled"       // warn
 	CodeScanFailed         = "scan_failed"          // crit: detail (the error)
@@ -122,14 +123,16 @@ func (f *Feed) ServiceStarted(source, service, region string) {
 }
 
 // ServiceDone says a collector finished a service; failed: some of its
-// calls failed (coverage gaps in the report).
-func (f *Feed) ServiceDone(source, service, region string, failed bool) {
+// calls failed (coverage gaps in the report); cancelled: the scan was
+// cancelled before the service ended.
+func (f *Feed) ServiceDone(source, service, region string, failed, cancelled bool) {
 	f.add("service_done", struct {
-		Source  string `json:"source"`
-		Service string `json:"service"`
-		Region  string `json:"region,omitempty"`
-		Failed  bool   `json:"failed"`
-	}{source, service, region, failed})
+		Source    string `json:"source"`
+		Service   string `json:"service"`
+		Region    string `json:"region,omitempty"`
+		Failed    bool   `json:"failed"`
+		Cancelled bool   `json:"cancelled"`
+	}{source, service, region, failed, cancelled})
 }
 
 // Progress replaces the counts; a reader that has not sent the previous

@@ -37,7 +37,7 @@ func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *se
 	if !ok {
 		return nil, nil, errors.New(strings.TrimSpace(stderr.String()))
 	}
-	f.observe = &scanObserver{feed: feed}
+	f.observe = &scanObserver{feed: feed, ctx: ctx}
 	start := time.Now().UTC()
 	rep, fix, code := buildReport(ctx, f, &stderr, l.env)
 	if fix != nil {
@@ -96,18 +96,52 @@ func scanArgs(req *serve.ScanRequest) []string {
 	return args
 }
 
+// scanFeed: what a scan observer tells (serve.Feed).
+type scanFeed interface {
+	Phase(name string)
+	ServiceStarted(source, service, region string)
+	ServiceDone(source, service, region string, failed, cancelled bool)
+	Log(line *serve.LogLine)
+	Progress(p serve.Progress)
+}
+
 // scanObserver tells a live scan's feed what buildReport and the
-// collectors do. A nil observer (darb scan) does nothing.
+// collectors do. A nil observer (darb scan) does nothing. ctx is the
+// scan's: a service that ends once it is cancelled was cancelled, not
+// failed.
 type scanObserver struct {
-	feed   *serve.Feed
+	feed   scanFeed
+	ctx    context.Context
 	mu     sync.Mutex
 	counts serve.Progress
+	// failed: the failed calls of each service (source|service|region).
+	failed map[string]int
 }
 
 func (o *scanObserver) phase(name string) {
 	if o != nil {
 		o.feed.Phase(name)
 	}
+}
+
+// serviceDone tells the feed a service ended, and logs how. A service cut
+// short by a cancel is cancelled: no gap, no failed call, no line (the
+// scan's scan_cancelled line follows). "Failed calls" only when some of
+// its calls failed.
+func (o *scanObserver) serviceDone(e *progress.Event, line *serve.LogLine, failedCalls int) {
+	cancelled := !e.OK && o.ctx != nil && o.ctx.Err() != nil && failedCalls == 0
+	o.feed.ServiceDone(e.Source, e.Service, e.Region, !e.OK && !cancelled, cancelled)
+	if cancelled {
+		return
+	}
+	line.Level, line.Code = serve.LogOK, serve.CodeServiceDone
+	if !e.OK {
+		line.Level, line.Code = serve.LogWarn, serve.CodeServiceStopped
+		if failedCalls > 0 {
+			line.Code = serve.CodeServiceFailedCalls
+		}
+	}
+	o.feed.Log(line)
 }
 
 // collected is the collectors' progress function; nil for no observer.
@@ -122,6 +156,7 @@ func (o *scanObserver) collected() progress.Func {
 // or ends, a log line for a service that ends and for a failed call, and
 // the counts.
 func (o *scanObserver) event(e *progress.Event) {
+	key := e.Source + "|" + e.Service + "|" + e.Region
 	o.mu.Lock()
 	switch e.Kind {
 	case progress.ServiceStarted:
@@ -132,21 +167,20 @@ func (o *scanObserver) event(e *progress.Event) {
 		o.counts.Calls++
 		if !e.OK {
 			o.counts.Failed++
+			if o.failed == nil {
+				o.failed = map[string]int{}
+			}
+			o.failed[key]++
 		}
 	}
-	counts := o.counts
+	counts, failedCalls := o.counts, o.failed[key]
 	o.mu.Unlock()
 	line := serve.LogLine{Service: e.Service, Region: e.Region}
 	switch {
 	case e.Kind == progress.ServiceStarted:
 		o.feed.ServiceStarted(e.Source, e.Service, e.Region)
 	case e.Kind == progress.ServiceDone:
-		o.feed.ServiceDone(e.Source, e.Service, e.Region, !e.OK)
-		line.Level, line.Code = serve.LogOK, serve.CodeServiceDone
-		if !e.OK {
-			line.Level, line.Code = serve.LogWarn, serve.CodeServiceFailedCalls
-		}
-		o.feed.Log(&line)
+		o.serviceDone(e, &line, failedCalls)
 	case e.Kind == progress.Call && !e.OK:
 		line.Level, line.Code, line.API, line.Detail = serve.LogWarn, serve.CodeCallFailed, e.API, e.Detail
 		o.feed.Log(&line)

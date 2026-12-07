@@ -121,11 +121,17 @@ func metadataText(e *remediate.Edit) string {
 func (p *patcher) restrictPublic(e *remediate.Edit) error {
 	bucket := e.Bucket
 	src := bucket.Source()
+	name := strings.TrimPrefix(bucket.ARN(), "arn:aws:s3:::")
+	if src.File() == "" {
+		// Read from the account (a snapshot or a live scan): the change is
+		// the account's, not a file's.
+		return todo("bucket %s is read from the account: turn on RestrictPublicBuckets in its Block Public Access settings by hand "+
+			"(aws s3api put-public-access-block --bucket %s, keeping its other three settings)", bucket.ARN(), name)
+	}
 	if !strings.HasSuffix(src.File(), ".tf") {
 		return todo("bucket %s is not defined in Terraform: turn on RestrictPublicBuckets (s3:PutPublicAccessBlock) by hand", bucket.ARN())
 	}
 	mod, _ := moduleOf(src.Address())
-	name := strings.TrimPrefix(bucket.ARN(), "arn:aws:s3:::")
 	files, _ := p.src.List(dirOf(src.File()))
 	for _, file := range files {
 		f, err := p.tf(file)

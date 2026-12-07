@@ -7,7 +7,8 @@ import (
 
 // plan is plan.md: what the export is built on, what the fix changes and
 // how it was verified, the steps of aws.sh, what is left to do by hand,
-// and how to undo each step. Every name is in a code span (code).
+// and how to undo each step. With no aws.sh (scripted false) it names
+// neither aws.sh nor before/. Every name is in a code span (code).
 func plan(in *Input, steps []step, scripted bool, byHand []string) string {
 	var b strings.Builder
 	f := &in.Finding
@@ -16,13 +17,7 @@ func plan(in *Input, steps []step, scripted bool, byHand []string) string {
 	fmt.Fprintf(&b, "- Path: %s → %s\n", code(f.Entry), code(f.Jewel))
 	fmt.Fprintf(&b, "- Fix: %s\n\n", code(in.Fix.Strategy))
 
-	b.WriteString("## The data it is built on\n\n")
-	var head []string
-	for _, line := range strings.Split(header(in), "\n") {
-		head = append(head, commentText(line))
-	}
-	b.WriteString(codeBlock("text", head))
-	b.WriteString("\n**Check that the current state matches `before/` before running anything.**\n\n")
+	builtOn(&b, in, scripted)
 
 	b.WriteString("## Verification\n\n")
 	fmt.Fprintf(&b, "- In darb's model: %s\n", yesNo(in.Fix.VerifiedInMemory))
@@ -80,6 +75,21 @@ func plan(in *Input, steps []step, scripted bool, byHand []string) string {
 	b.WriteString("\n## What darb did not do\n\n")
 	b.WriteString("darb ran no command and changed nothing in your account. It wrote these files only.\n")
 	return b.String()
+}
+
+// builtOn: plan.md's "The data it is built on", and what to check first.
+func builtOn(b *strings.Builder, in *Input, scripted bool) {
+	b.WriteString("## The data it is built on\n\n")
+	var head []string
+	for _, line := range strings.Split(header(in, scripted), "\n") {
+		head = append(head, commentText(line))
+	}
+	b.WriteString(codeBlock("text", head))
+	if scripted {
+		b.WriteString("\n**Check that the current state matches `before/` before running anything.**\n\n")
+	} else {
+		b.WriteString("\n**Check that the account still matches this data before changing anything by hand.**\n\n")
+	}
 }
 
 func yesNo(ok bool) string {
