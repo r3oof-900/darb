@@ -2,6 +2,7 @@
 // /fixes), the most dangerous paths, and the fix of the selected path.
 
 import { $, chain, el, icon, setVars, shown, withIDs } from "./dom.js";
+import { configure } from "./export.js";
 import { num, reducedMotion, ruleTitle, t } from "./i18n.js";
 import { shortName } from "./pathmap.js";
 
@@ -207,6 +208,7 @@ export function fix(p, f, all) {
   const rem = f.remediation;
   shown($("fix-verified"), Boolean(rem && (rem.fixes || []).some((x) => x.verified_in_memory)));
   const steps = f.fix || [];
+  configure($("apply"), p.fingerprint, !f.no_fix_within_constraints && steps.length > 0);
   const cost = $("fix-cost");
   if (f.no_fix_within_constraints || !steps.length) {
     $("fix-verb").textContent = t("noFix");

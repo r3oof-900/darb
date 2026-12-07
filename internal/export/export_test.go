@@ -303,3 +303,38 @@ func fileOf(t *testing.T, files []File, p string) []byte {
 	t.Fatalf("no %s in the export", p)
 	return nil
 }
+
+// Describe says which steps have commands and which are by hand, as
+// plan.md does.
+func TestDescribe(t *testing.T) {
+	t.Parallel()
+	o, err := Describe(realistic())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !o.Scripted || len(o.Commands) != 2 || len(o.Manual) != 0 || o.Revokes {
+		t.Errorf("realistic: %+v", o)
+	}
+	todo := realistic()
+	todo.Fix.TODO = []string{"the trust policy of role ci-runner: replace it by hand"}
+	if o, err = Describe(todo); err != nil {
+		t.Fatal(err)
+	}
+	if o.Scripted || len(o.Commands) != 0 || len(o.Manual) != 3 || o.Manual[0] != todo.Fix.TODO[0] {
+		t.Errorf("a TODO: %+v", o)
+	}
+	files, err := Build(todo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range o.Manual {
+		if !strings.Contains(string(files[0].Data), m) {
+			t.Errorf("plan.md lacks the manual step %q", m)
+		}
+	}
+	revoke := realistic()
+	revoke.Fix.Policies[1].After = ""
+	if o, err = Describe(revoke); err != nil || !o.Revokes {
+		t.Errorf("a delete: %+v, %v (Describe outlines a revoke, it does not refuse it)", o, err)
+	}
+}

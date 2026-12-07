@@ -82,6 +82,8 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("GET /api/v1/graph", s.authed(s.graph))
 	mux.HandleFunc("GET /api/v1/fixes", s.authed(s.fixes))
 	mux.HandleFunc("GET /api/v1/fixes/{fingerprint}/remediation", s.authed(s.remediation))
+	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/export/preview", s.authed(s.exportPreview))
+	mux.HandleFunc("POST /api/v1/exports", s.authed(s.exportWrite))
 	mux.HandleFunc("GET /api/v1/coverage", s.authed(s.coverage))
 	mux.HandleFunc("GET /api/v1/sources", s.authed(s.sources))
 	mux.HandleFunc("POST /api/v1/scans", s.authed(s.startScan))
@@ -107,6 +109,9 @@ type statusBody struct {
 	LoadedAt  *string       `json:"loaded_at"`
 	LiveScans bool          `json:"live_scans"`
 	LiveScan  *liveScanBody `json:"live_scan"`
+	// ExportDir: darb serve --out (where exported fixes go), or null:
+	// exports are off.
+	ExportDir *string `json:"export_dir"`
 }
 
 type liveScanBody struct {
@@ -117,6 +122,9 @@ type liveScanBody struct {
 func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 	v := version.Get()
 	body := statusBody{Version: v.Version, Commit: v.Commit, RuleCatalog: catalog.Version, LiveScans: s.scanner != nil}
+	if s.out != nil {
+		body.ExportDir = &s.outPath
+	}
 	if l := s.cur.Load(); l != nil {
 		body.Scan = &l.rep.Summary
 		gaps := len(l.rep.Coverage.Gaps)

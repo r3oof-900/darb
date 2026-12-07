@@ -6,6 +6,7 @@
 // inside an Arabic sentence.
 
 import { get } from "./api.js";
+import * as exporter from "./export.js";
 import { $, el, free, icon, ltr, shown } from "./dom.js";
 import { currentLang, num, ruleTitle, t, tx } from "./i18n.js";
 import { costText, decision, engineWords, isDecision, verb } from "./overview.js";
@@ -513,7 +514,7 @@ function fixPanel(f) {
     el(
       "div",
       { cls: "fix-actions" },
-      el("button", { cls: "primary pressable", attrs: { type: "button", disabled: true, title: t("soon") } }, icon("eye", 15), t("apply")),
+      exporter.button(f.fingerprint, true),
       el("span", { cls: "safety" }, icon("lock", 14), t("safety")),
     ),
   );

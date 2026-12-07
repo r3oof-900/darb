@@ -1868,6 +1868,248 @@ dialog.picker::backdrop {
   gap: 10px;
 }
 
+/* ---------- The export dialog (8.6c) ---------- */
+
+dialog.export {
+  width: min(920px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--text);
+  overflow: auto;
+}
+
+dialog.export::backdrop {
+  background: rgba(2, 6, 23, 0.6);
+}
+
+.export > * {
+  padding-inline: 24px;
+}
+
+.export-head {
+  padding-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.export h2 {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.export .hint {
+  font-size: 12px;
+  color: var(--faint);
+  line-height: 1.6;
+}
+
+.export-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: 16px;
+}
+
+.export-source {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.export-label {
+  align-self: flex-start;
+  font: 700 11px var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.export-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.export-warn .icon {
+  color: var(--amber);
+  flex: none;
+  margin-top: 2px;
+}
+
+.export-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  margin-top: 4px;
+}
+
+.export-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.export-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.export-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+
+.export-steps.cmd li {
+  border-inline-start: 3px solid var(--good);
+}
+
+.export-steps.manual li {
+  border-inline-start: 3px solid var(--amber);
+}
+
+.step-tag {
+  flex: none;
+  font: 700 10.5px var(--mono);
+  letter-spacing: 0.05em;
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+
+.step-tag.cmd {
+  color: var(--good);
+  background: var(--good-soft);
+}
+
+.step-tag.manual {
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.export-file {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.export-file-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.export-file pre {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre;
+  text-align: left;
+}
+
+.export-acks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.export label.ack {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.export label.ack input {
+  margin-top: 4px;
+  flex: none;
+}
+
+.export-acks > button {
+  align-self: flex-start;
+}
+
+.export .error {
+  font-size: 13px;
+  color: var(--red-text);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.export .error:empty {
+  display: none;
+}
+
+.export .actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-block: 14px 20px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.export-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--good);
+}
+
+.export-dir {
+  font-size: 13px;
+}
+
+.export-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 12.5px;
+}
+
 /* ---------- Views ---------- */
 
 .view {

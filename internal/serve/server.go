@@ -46,6 +46,10 @@ type Options struct {
 	Fixer  Fixer
 	// Scanner runs live scans (POST /api/v1/scans); nil: none.
 	Scanner Scanner
+	// ExportDir is darb serve --out DIR, checked (CheckExportDir): where a
+	// fix the page exports is written, each in a new directory. Empty:
+	// exports are off. The page never names a path.
+	ExportDir string
 	// NewLinks, when set, is read line by line: each line (Enter) makes a
 	// new launch token and prints its link, for a new tab or browser. The
 	// caller sets it only when standard input is an interactive terminal.
@@ -70,15 +74,21 @@ type Server struct {
 	// cancels a running scan.
 	base      context.Context
 	heartbeat time.Duration
+	// out is --out, opened at start (nil: exports are off); every export
+	// is written through it. previews: the exports shown, to write.
+	out      *os.Root
+	outPath  string
+	previews previews
 }
 
 // loaded is the report the read API serves, when this server loaded it,
-// and the fixer of its scan: together, so that a reader never sees one
-// without the others.
+// and the fixer of its scan (and its exporter, when the fixer is one):
+// together, so that a reader never sees one without the others.
 type loaded struct {
 	rep *schema.Report
 	at  time.Time
 	fix Fixer
+	exp Exporter
 }
 
 // load makes rep the report the read API serves (nil: none), with the
@@ -88,7 +98,8 @@ func (s *Server) load(rep *schema.Report, fix Fixer) {
 		s.cur.Store(nil)
 		return
 	}
-	s.cur.Store(&loaded{rep: rep, at: s.now().UTC(), fix: fix})
+	exp, _ := fix.(Exporter)
+	s.cur.Store(&loaded{rep: rep, at: s.now().UTC(), fix: fix, exp: exp})
 }
 
 // loadedReport: the report served, or nil.
@@ -135,6 +146,15 @@ func Run(ctx context.Context, o *Options) error {
 	}
 	defer s.launch.remove()
 	s.scanner, s.base = o.Scanner, ctx
+	if o.ExportDir != "" {
+		root, rerr := os.OpenRoot(o.ExportDir)
+		if rerr != nil {
+			_ = ln.Close()
+			return fmt.Errorf("serve: --out: %w", rerr)
+		}
+		defer func() { _ = root.Close() }()
+		s.out, s.outPath = root, o.ExportDir
+	}
 	token, err := s.sessions.newLaunch()
 	if err != nil {
 		_ = ln.Close()

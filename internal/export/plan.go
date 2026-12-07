@@ -8,7 +8,7 @@ import (
 // plan is plan.md: what the export is built on, what the fix changes and
 // how it was verified, the steps of aws.sh, what is left to do by hand,
 // and how to undo each step. Every name is in a code span (code).
-func plan(in *Input, steps []step, scripted bool) string {
+func plan(in *Input, steps []step, scripted bool, byHand []string) string {
 	var b strings.Builder
 	f := &in.Finding
 	fmt.Fprintf(&b, "# darb fix: %s\n\n", code(f.Rule+" "+f.Title))
@@ -60,9 +60,9 @@ func plan(in *Input, steps []step, scripted bool) string {
 		b.WriteString(" and could write in full. This one is to do by hand, as below.\n")
 	}
 
-	if len(in.Fix.TODO) > 0 {
+	if len(byHand) > 0 {
 		b.WriteString("\n## By hand\n\n")
-		for _, t := range in.Fix.TODO {
+		for _, t := range byHand {
 			fmt.Fprintf(&b, "- %s\n", code(t))
 		}
 	}

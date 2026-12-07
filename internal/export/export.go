@@ -111,7 +111,7 @@ func Build(in *Input) ([]File, error) {
 		steps = append(steps, s)
 	}
 	scripted := verified(in) && len(f.TODO) == 0 && len(steps) > 0
-	files := []File{{Path: "plan.md", Data: []byte(plan(in, steps, scripted))}}
+	files := []File{{Path: "plan.md", Data: []byte(plan(in, steps, scripted, manual(in, steps, scripted)))}}
 	if !scripted {
 		return files, nil
 	}
@@ -127,6 +127,62 @@ func Build(in *Input) ([]File, error) {
 		}
 	}
 	return files, nil
+}
+
+// Outline is what an export holds, for its preview: the steps aws.sh
+// runs (Commands, in order) and those left to do by hand (Manual, as
+// plan.md lists them), and whether the fix removes a grant.
+type Outline struct {
+	Scripted bool
+	Commands []string
+	Manual   []string
+	Revokes  bool
+}
+
+// Describe outlines the export of in (the errors of Build, ErrRevoke
+// aside: an outline says the fix revokes instead).
+func Describe(in *Input) (*Outline, error) {
+	f := &in.Fix
+	if len(f.Changes) == 0 && len(f.Policies) == 0 && len(f.TODO) == 0 {
+		return nil, ErrNothing
+	}
+	steps := make([]step, 0, len(f.Policies))
+	for i := range f.Policies {
+		s, err := newStep(i, &f.Policies[i])
+		if err != nil {
+			return nil, err
+		}
+		steps = append(steps, s)
+	}
+	o := &Outline{Revokes: revokes(f)}
+	o.Scripted = verified(in) && len(f.TODO) == 0 && len(steps) > 0
+	if o.Scripted {
+		for _, s := range steps {
+			o.Commands = append(o.Commands, describe(s))
+		}
+	}
+	o.Manual = manual(in, steps, o.Scripted)
+	return o, nil
+}
+
+// manual: what is left to do by hand: each TODO, and each policy change
+// when there is no script, with why there is none.
+func manual(in *Input, steps []step, scripted bool) []string {
+	out := append([]string{}, in.Fix.TODO...)
+	if scripted {
+		return out
+	}
+	why := "the fix holds steps darb could not write"
+	switch {
+	case !in.Fix.VerifiedInMemory:
+		why = "darb did not verify this fix in its model"
+	case !in.Fix.VerifiedOnFiles && !in.Source.Live:
+		why = "darb did not verify this fix on the patched snapshot"
+	}
+	for _, s := range steps {
+		out = append(out, describe(s)+": no command written, "+why)
+	}
+	return out
 }
 
 // verified: level 1, and level 2 unless the scan is live (it has none).
