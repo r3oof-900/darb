@@ -16,6 +16,7 @@ import (
 // to cluster-admin is one, and so is a subject that escalated to it
 // cluster-wide, not one that is an admin of one namespace.
 func TestAdministrators(t *testing.T) {
+	t.Parallel()
 	const breakGlass = "arn:aws:iam::111122223333:user/break-glass"
 	const anyPermission = "aws:iam:user:any-permission:" + breakGlass
 	deny, err := model.NewPolicyDocument(&model.PolicyInput{ID: "deny-delete", Kind: model.PolicyIdentity, Statements: []*model.StatementInput{{
@@ -79,6 +80,7 @@ func TestAdministrators(t *testing.T) {
 // Item 26: a floored finding says why, and an explicit classification
 // stays (the floor is about the identity taken over, not the data).
 func TestAdminFloorEvidence(t *testing.T) {
+	t.Parallel()
 	const scanner = "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/ServiceAccount/scanner"
 	for _, tc := range []struct{ fixture, jewel, want string }{
 		{

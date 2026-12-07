@@ -14,6 +14,7 @@ import (
 // schema; path findings and the summary carry an explanation, the
 // misconfigurations none; the verdicts are those of the unexplained report.
 func TestExplainedReportMatchesTheSchema(t *testing.T) {
+	t.Parallel()
 	sch, _ := reportSchema(t)
 	dir := copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "01_classic", "vulnerable"))
 	in := scansFor(t, dir)["normalized.golden.json"]

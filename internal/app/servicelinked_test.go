@@ -15,6 +15,7 @@ import (
 // update-trust or boundary edge into one, while an ordinary role beside it
 // still gets them.
 func TestNoEscalationIntoServiceLinkedRoles(t *testing.T) {
+	t.Parallel()
 	// 34/vulnerable: three real administrators (Allow "*" on "*").
 	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "34_shortest_paths", "vulnerable")))["normalized.golden.json"]
 	l, err := Load(t.Context(), in)

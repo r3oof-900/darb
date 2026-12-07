@@ -53,6 +53,7 @@ func addStatement(t *testing.T, dir, statement string) {
 }
 
 func TestRegrantRemovesIdentitySide(t *testing.T) {
+	t.Parallel()
 	base := analyzeVariant(t, "01_classic/vulnerable", nil)
 	if read := edgeBetween(t, base.AccessGraph, graph.CanRead, apiRole, piiBucket); !hasSide(read, graph.SideIdentity) {
 		t.Fatalf("baseline: the read has an identity-side fix: %+v", read.Fixes)
@@ -102,6 +103,7 @@ func hasRewrite(g *graph.Graph) bool {
 // escalation too, never its read alone, and AdministratorAccess, which AWS
 // owns, is detached, never narrowed: one change for every edge it grants.
 func TestCutAfterSelfModifyingRoleDetaches(t *testing.T) {
+	t.Parallel()
 	const admin = "arn:aws:iam::444455556666:role/analytics-admin"
 	a := analyzeVariant(t, "06_role_chain_cross_account/vulnerable", func(dir string) {
 		appendConfig(t, dir, "remediation:", "  uncuttable_edges:",
@@ -149,6 +151,7 @@ func appendConfig(t *testing.T, dir string, lines ...string) {
 // scenario 8, ci-runner reaches the bucket through api's role (creating a
 // pod as api, DARB-PATH-002), and its cut must leave api's grants alone.
 func TestIntendedAccessIsNeverCut(t *testing.T) {
+	t.Parallel()
 	const ci = "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/ci-runner"
 	byEntry := func(a *Analysis, entry string) *rules.Finding {
 		for i := range a.Findings {

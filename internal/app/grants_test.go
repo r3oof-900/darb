@@ -97,6 +97,7 @@ func decryptEdge(t *testing.T, a *Analysis) *graph.Edge {
 // account the decision is UNKNOWN, and undecided names the grant; with
 // one, it is allowed; an explicit Deny in the key policy refuses it.
 func TestCrossAccountGrant(t *testing.T) {
+	t.Parallel()
 	analyze := func(extra, keyDeny string) *Analysis {
 		var cfg *config.Config
 		l := loadTree(t, crossAccountHCL(extra, keyDeny), func(in *Inputs) { tfOnly(in); cfg = in.Config })
@@ -144,6 +145,7 @@ func TestCrossAccountGrant(t *testing.T) {
 // the generator says to delete its aws_kms_grant, with no patch (a grant
 // cannot be edited).
 func TestGrantCutIsRevoked(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "25_kms_grant/vulnerable", func(dir string) {
 		appendConfig(t, dir, "remediation:", "  uncuttable_edges:",
 			"    - {kind: CAN_READ, from: \"arn:aws:iam::111122223333:role/payments-api\", to: \"arn:aws:s3:::acme-customer-pii\", reason: needed}")
@@ -175,6 +177,7 @@ func TestGrantCutIsRevoked(t *testing.T) {
 // exact match of every pair, no other key; Subset allows other keys; both
 // compare values with case.
 func TestGrantConstraints(t *testing.T) {
+	t.Parallel()
 	const role = "arn:aws:iam::111122223333:role/r"
 	decide := func(g *normalize.Grant, ctx map[string]string) eval.Verdict {
 		doc, err := iampolicy.Parse([]byte(normalize.GrantPolicy(g)), &iampolicy.Options{ID: "k#grant/g", Kind: model.PolicyResource})

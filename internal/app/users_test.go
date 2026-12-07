@@ -18,6 +18,7 @@ import (
 // policies and escalate) stay in the cut; this test checks the path, not
 // every cut edge (scenario 29's golden target holds an explicit read).
 func TestCreateAccessKeyToAnAdministrator(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "29_credential_leak/vulnerable", func(dir string) {
 		file := filepath.Join(dir, "snapshot", "111122223333", "iam", "get-account-authorization-details.json")
 		data, err := os.ReadFile(file) //nolint:gosec // G304: the test's temp copy.
@@ -62,6 +63,7 @@ func TestCreateAccessKeyToAnAdministrator(t *testing.T) {
 
 // A Terraform input's IAM users are not analysed: one note names them.
 func TestTerraformUsersNote(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "01_classic/vulnerable", func(dir string) {
 		tf := "resource \"aws_iam_user\" \"ci\" {\n  name = \"ci\"\n}\n\nresource \"aws_iam_access_key\" \"ci\" {\n  user = aws_iam_user.ci.name\n}\n"
 		if err := os.WriteFile(filepath.Join(dir, "terraform", "users.tf"), []byte(tf), 0o600); err != nil {

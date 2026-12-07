@@ -13,6 +13,7 @@ import (
 // unless an edge does, and that edge carries its own UNKNOWN (DESIGN.md
 // 4.6, 12.1).
 func TestGapsOverTolerance(t *testing.T) {
+	t.Parallel()
 	gaps := []coverage.Gap{
 		{Kind: coverage.KindUnresolved, Detail: "var.x"},
 		{Kind: coverage.KindUnresolved, Detail: "arn (" + tfraw.ReasonComputed + ")"},

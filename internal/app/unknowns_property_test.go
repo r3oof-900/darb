@@ -21,6 +21,7 @@ import (
 // path of another rule for the same pair (a direct path beside an
 // escalation), which the pair reports, at a severity at least as high.
 func TestUnknownsNeverLowerSeverity(t *testing.T) {
+	t.Parallel()
 	variants := []string{
 		"01_classic/vulnerable", "01_classic/key_outside_input", "01b_classic_intended/vulnerable", "04_wildcard_sub/vulnerable",
 		"04b_create_pods_wildcard/vulnerable", "05_aud_only/vulnerable", "06_role_chain_cross_account/vulnerable",

@@ -13,6 +13,7 @@ import (
 // changes them fails here until they are made again with
 // go test ./internal/app -run TestExampleReports -update.
 func TestExampleReports(t *testing.T) {
+	t.Parallel()
 	examples := map[string]string{
 		"report-scenario-01.html": "01_classic/vulnerable",
 		"report-scenario-22.html": "22_direct_and_escalation/vulnerable",

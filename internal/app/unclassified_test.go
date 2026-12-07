@@ -17,6 +17,7 @@ const (
 // Block Public Access off, which DARB-POST-005 reports once the bucket is
 // classified, and not before.
 func TestPostureSkipsUnclassified(t *testing.T) {
+	t.Parallel()
 	post005 := func(a *Analysis) bool {
 		for i := range a.Findings {
 			if a.Findings[i].Rule == "DARB-POST-005" && a.Findings[i].Resource == vaultBucket {
@@ -45,6 +46,7 @@ func TestPostureSkipsUnclassified(t *testing.T) {
 // bucket; the PII path keeps 729 (one classified jewel: 1000), and the
 // receipts path is reported with blast radius 1000 too.
 func TestBlastRadiusCountsClassifiedJewels(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "01b_classic_intended/vulnerable", dropIntended(t))
 	pii := findingFor(a, "DARB-PATH-001", piiBucket)
 	receipts := findingFor(a, "DARB-PATH-001", receiptsBucket)
@@ -59,6 +61,7 @@ func TestBlastRadiusCountsClassifiedJewels(t *testing.T) {
 // A declaration of part of a bucket leaves the pair reported: the path
 // reads more than was declared.
 func TestIntendedPrefixKeepsThePair(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "01b_classic_intended/vulnerable", func(dir string) {
 		dropIntended(t)(dir)
 		appendConfig(t, dir, "intended_access:", "  - principal: \"k8s:prod/payments/Deployment/api\"",

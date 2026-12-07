@@ -17,6 +17,7 @@ import (
 // and the verifier rejects it as a fix (the Phase 6 review's corrected
 // derivation of the escalation finding).
 func TestSameAccountTrustNamingTheRoleARNMakesTheIdentitySideNonCutting(t *testing.T) {
+	t.Parallel()
 	const app, ops = "arn:aws:iam::111122223333:role/app", "arn:aws:iam::111122223333:role/ops"
 	in, l, a := scanFixture(t, "22_direct_and_escalation/vulnerable", nil)
 	g := a.AccessGraph

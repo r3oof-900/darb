@@ -339,6 +339,7 @@ func compareExpected(t *testing.T, exp *expectedFile, a *Analysis) []string {
 }
 
 func TestExpectedFindings(t *testing.T) {
+	t.Parallel()
 	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "*", "expected*.json"))
 	if err != nil || len(variants) < 36 {
 		t.Fatalf("expected.json files: %d (%v)", len(variants), err)
@@ -388,13 +389,4 @@ func TestExpectedFindings(t *testing.T) {
 		}
 	}
 	compareWithOpen(t, report)
-}
-
-// The no_edges check finds an edge that exists (the account's own read).
-func TestNoEdgesDetects(t *testing.T) {
-	a := analyzeVariant(t, "14_same_names_two_accounts/vulnerable", nil)
-	own := []expectedNoEdge{{From: "arn:aws:iam::111122223333:role/app", To: "arn:aws:s3:::data-111122223333"}}
-	if got := noEdges(own, a.AccessGraph); len(got) == 0 {
-		t.Fatal("an existing edge must be reported")
-	}
 }

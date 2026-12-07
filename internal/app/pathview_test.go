@@ -13,18 +13,11 @@ import (
 // stands for, an escalation, a trust) is an edge of the path view, marked ✂
 // when the fix changes it and ? when it only resolves unknowns on it.
 func TestEveryFixStepIsDrawnWithItsMark(t *testing.T) {
+	t.Parallel()
 	checked := 0
 	for _, v := range propertyVariants(t) {
-		in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", filepath.FromSlash(v))))["normalized.golden.json"]
-		l, err := Load(t.Context(), in)
-		if err != nil {
-			t.Fatal(err)
-		}
-		a, err := Analyze(l, in.Config, DefaultFailOn)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r := Report(a, in.Config, DefaultFailOn)
+		s := sharedScans(t, filepath.Join(repoRoot(t), "tests", "fixtures", filepath.FromSlash(v)))["normalized.golden.json"]
+		r := Report(s.a, s.in.Config, DefaultFailOn)
 		var page bytes.Buffer
 		if werr := Write(&page, "html", r); werr != nil {
 			t.Fatal(werr)

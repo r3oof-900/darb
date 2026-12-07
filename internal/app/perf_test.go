@@ -20,6 +20,7 @@ import (
 // on any machine; the time bound has room for slow runners. It runs only
 // with DARB_PERF=1 (CI runs it in a step of its own, without -race).
 func TestPerformanceAdminsRoles(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("DARB_PERF") == "" {
 		t.Skip("set DARB_PERF=1 (CI's performance step)")
 	}

@@ -49,6 +49,7 @@ func reportSchema(t *testing.T) (sch *jsonschema.Schema, raw map[string]any) {
 }
 
 func TestEveryReportMatchesTheSchema(t *testing.T) {
+	t.Parallel()
 	sch, _ := reportSchema(t)
 	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "*"))
 	if err != nil {
@@ -60,15 +61,8 @@ func TestEveryReportMatchesTheSchema(t *testing.T) {
 			continue
 		}
 		name := filepath.Base(filepath.Dir(variant)) + "/" + filepath.Base(variant)
-		for golden, in := range scansFor(t, copyTree(t, variant)) {
-			l, err := Load(context.Background(), in)
-			if err != nil {
-				t.Fatalf("%s: %v", name, err)
-			}
-			a, err := Analyze(l, in.Config, DefaultFailOn)
-			if err != nil {
-				t.Fatal(err)
-			}
+		for golden, s := range sharedScans(t, variant) {
+			in, a := s.in, s.a
 			var out bytes.Buffer
 			if werr := Write(&out, "json", Report(a, in.Config, DefaultFailOn)); werr != nil {
 				t.Fatal(werr)
@@ -90,6 +84,7 @@ func TestEveryReportMatchesTheSchema(t *testing.T) {
 
 // Every Go field is in the schema and every schema property is a Go field.
 func TestSchemaDescribesTheGoTypes(t *testing.T) {
+	t.Parallel()
 	_, raw := reportSchema(t)
 	defs, _ := raw["$defs"].(map[string]any)
 	objects := map[reflect.Type]map[string]any{reflect.TypeFor[schema.Report](): raw}
@@ -134,6 +129,7 @@ func TestSchemaDescribesTheGoTypes(t *testing.T) {
 // A report with suppressions, an expired suppression and a baseline
 // validates too.
 func TestTriageReportMatchesTheSchema(t *testing.T) {
+	t.Parallel()
 	sch, _ := reportSchema(t)
 	dir := copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "01_classic", "vulnerable"))
 	in := scansFor(t, dir)["normalized.golden.json"]

@@ -94,6 +94,7 @@ func noInventedNames(t *testing.T, inv *model.Inventory, r *Remediation) {
 // would decide it is reported instead) and 13's grant comes from a module
 // input the input cannot choose a value for (a TODO naming that input).
 func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
+	t.Parallel()
 	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "vulnerable", "expected.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +191,7 @@ func TestEveryVulnerableScenarioIsFixed(t *testing.T) {
 // the verifier rejects that fix. For a pod without hostNetwork it is the
 // fix, and the verifier accepts it.
 func TestScenario9HopLimit(t *testing.T) {
+	t.Parallel()
 	const exports = "arn:aws:s3:::acme-customer-exports"
 	hopLimit := func(l *Loaded, f *rules.Finding) *remediate.Plan {
 		return &remediate.Plan{Fingerprint: f.Fingerprint, Changes: []remediate.Change{{
@@ -253,6 +255,7 @@ func nodeRoleEdge(t *testing.T, a *Analysis, f *rules.Finding) *graph.Edge {
 // key to set. With it set (and matching), the path is decided, and the fix
 // narrows the key policy's Principal "*" grant: a Deny for the role.
 func TestScenario10Decided(t *testing.T) {
+	t.Parallel()
 	in, l, a := scanFixture(t, "10_kms_principal_org_id/vulnerable", nil)
 	f := findingFor(a, "DARB-PATH-001", piiBucket)
 	r, err := Remediate(t.Context(), in, l, a, f.Fingerprint)
@@ -281,6 +284,7 @@ func TestScenario10Decided(t *testing.T) {
 // EXPOSED_TO: without assume-compromised and with the read intended, the
 // cut is the exposure; its fix makes the Service ClusterIP.
 func TestExposureRemediation(t *testing.T) {
+	t.Parallel()
 	in, l, a := scanFixture(t, "01_classic/vulnerable", func(dir string) {
 		appendConfig(t, dir, "threat_model:", "  assume_compromised: false", "intended_access:",
 			`  - principal: "k8s:prod/payments/Deployment/api"`, `    action: "s3:GetObject"`, `    resource: "`+piiBucket+`/*"`)
@@ -299,6 +303,7 @@ func TestExposureRemediation(t *testing.T) {
 // the broad grant is still a finding (the scan is not clean: exit 1); after
 // the verified root-cause fix of 1b it is gone and the scan is clean.
 func TestMitigationLeavesTheBroadGrant(t *testing.T) {
+	t.Parallel()
 	broad := func(a *Analysis) string {
 		for i := range a.Findings {
 			if a.Findings[i].Rule == "DARB-POST-008" && a.Findings[i].Resource == apiRole {

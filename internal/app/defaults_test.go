@@ -333,12 +333,14 @@ spec:
 }
 
 func TestDocumentedDefaults(t *testing.T) {
+	t.Parallel()
 	for _, c := range defaultCases() {
 		t.Run(c.key, c.check)
 	}
 }
 
 func TestEveryDefaultIsTested(t *testing.T) {
+	t.Parallel()
 	tested := map[string]bool{}
 	for _, c := range defaultCases() {
 		tested[c.key] = true
@@ -365,6 +367,7 @@ func TestEveryDefaultIsTested(t *testing.T) {
 // IMDS and S3 Block Public Access have no deterministic default: unknown,
 // and reported.
 func TestNoDeterministicDefault(t *testing.T) {
+	t.Parallel()
 	l := loadTree(t, map[string]string{"terraform/n.tf": `
 resource "aws_s3_bucket" "b" { bucket = "b" }
 resource "aws_eks_node_group" "ng" {

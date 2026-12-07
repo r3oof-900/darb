@@ -113,6 +113,7 @@ func reportOf(t *testing.T, scenario string) (notes, gaps []string) {
 // promise a note the code does not write, nor the code write one no
 // document explains.
 func TestStatedLimits(t *testing.T) {
+	t.Parallel()
 	rows := statedLimits(t)
 	var stated []string
 	for _, r := range rows {
@@ -139,6 +140,7 @@ func TestStatedLimits(t *testing.T) {
 // The KMS and S3 notes name what they concern and appear only when the
 // input has it; the Organizations note only with AWS data.
 func TestResourceNotes(t *testing.T) {
+	t.Parallel()
 	notes, _ := reportOf(t, "21_k8s_secret/vulnerable") // Kubernetes only
 	for _, s := range []string{NoteKMSGrants, NoteS3ACLs, NoteOrganizations} {
 		if slices.Contains(notes, s) {

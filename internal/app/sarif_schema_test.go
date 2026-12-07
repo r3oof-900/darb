@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -45,6 +44,7 @@ func sarifSchema(t *testing.T) *jsonschema.Schema {
 // The SARIF report of every fixture variant validates against the official
 // schema (DESIGN.md §11).
 func TestEverySARIFReportMatchesTheOfficialSchema(t *testing.T) {
+	t.Parallel()
 	sch := sarifSchema(t)
 	variants, err := filepath.Glob(filepath.Join(repoRoot(t), "tests", "fixtures", "*", "*"))
 	if err != nil {
@@ -56,15 +56,8 @@ func TestEverySARIFReportMatchesTheOfficialSchema(t *testing.T) {
 			continue
 		}
 		name := filepath.Base(filepath.Dir(variant)) + "/" + filepath.Base(variant)
-		for golden, in := range scansFor(t, copyTree(t, variant)) {
-			l, err := Load(context.Background(), in)
-			if err != nil {
-				t.Fatalf("%s: %v", name, err)
-			}
-			a, err := Analyze(l, in.Config, DefaultFailOn)
-			if err != nil {
-				t.Fatal(err)
-			}
+		for golden, s := range sharedScans(t, variant) {
+			in, a := s.in, s.a
 			var out bytes.Buffer
 			if werr := Write(&out, "sarif", Report(a, in.Config, DefaultFailOn)); werr != nil {
 				t.Fatal(werr)

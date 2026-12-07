@@ -15,6 +15,7 @@ import (
 // workload is cuttable at 20. The score is the same as with the workload as
 // its own exposed entry (the exposure is the factor, not a hop).
 func TestExposedToIsCuttable(t *testing.T) {
+	t.Parallel()
 	const entry = "internet"
 	noCompromise := func(dir string) {
 		appendConfig(t, dir, "threat_model:", "  assume_compromised: false")
@@ -59,6 +60,7 @@ func TestExposedToIsCuttable(t *testing.T) {
 // vulnerable) and medium once nothing reaches it (06 fixed); the evidence
 // names the entries (reachable_from).
 func TestBroadGrantByReachability(t *testing.T) {
+	t.Parallel()
 	const admin = "arn:aws:iam::444455556666:role/analytics-admin"
 	find := func(a *Analysis) (sev string, evidence []string) {
 		for i := range a.Findings {
@@ -83,6 +85,7 @@ func TestBroadGrantByReachability(t *testing.T) {
 // new service account there. Found by the comparison with the previous
 // tool's samples (system:serviceaccount:fraud-analytics:*).
 func TestTrustWildcardInOneNamespace(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "01_classic/vulnerable", func(dir string) {
 		file := filepath.Join(dir, "terraform", "trust_pinned.tf")
 		replaceIn(t, file, `test     = "StringEquals"
@@ -104,6 +107,7 @@ func TestTrustWildcardInOneNamespace(t *testing.T) {
 // An unconfirmed path says why: what would decide it (scenario 10: the
 // organization ID the key policy conditions on).
 func TestUnconfirmedPathSaysWhy(t *testing.T) {
+	t.Parallel()
 	f := findingFor(analyzeVariant(t, "10_kms_principal_org_id/vulnerable", nil), "DARB-PATH-001", piiBucket)
 	if f == nil || f.Confirmed || len(f.Undecided) != 1 || !strings.Contains(f.Undecided[0], `assume: {"aws:PrincipalOrgID"`) {
 		t.Fatalf("undecided: %+v", f)

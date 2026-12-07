@@ -15,6 +15,7 @@ import (
 // same gaps as --k8s on their root, and no "is not in the input" gap.
 // Each directory is still an input of its own (its own digest).
 func TestSplitTreeIsOneCluster(t *testing.T) {
+	t.Parallel()
 	for _, v := range []string{"vulnerable", "fixed"} {
 		t.Run(v, func(t *testing.T) {
 			dir := copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "35_k8s_split_tree", v))

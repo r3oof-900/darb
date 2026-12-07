@@ -13,6 +13,7 @@ import (
 // manual step: remediate generates no edit, only the CLI to run by hand,
 // and the console prints it as a credential step with its own warning.
 func TestCredentialCutIsManual(t *testing.T) {
+	t.Parallel()
 	in := scansFor(t, copyTree(t, filepath.Join(repoRoot(t), "tests", "fixtures", "29_credential_leak", "root_key")))["normalized.golden.json"]
 	l, err := Load(t.Context(), in)
 	if err != nil {

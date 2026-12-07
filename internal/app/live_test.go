@@ -44,6 +44,7 @@ func notesOf(kind string, notes []access.Note) []access.Note {
 // vendored managed-policy snapshot: the report says so, with the count and
 // the name, and the console prints the warning.
 func TestLiveScanReportsMissingManagedPolicies(t *testing.T) {
+	t.Parallel()
 	in := liveInputs(t, &awsfake.Factory{})
 	l, err := Load(context.Background(), in)
 	if err != nil {
@@ -93,6 +94,7 @@ func TestLiveScanReportsMissingManagedPolicies(t *testing.T) {
 // A failed list call makes that service's coverage unknown, in a note the
 // console prints; a failed detail call makes it partial.
 func TestLiveScanServiceCoverage(t *testing.T) {
+	t.Parallel()
 	f := &awsfake.Factory{Fail: map[string]error{
 		"ListKeys":            awsfake.Denied("AccessDeniedException"),
 		"GetBucketPolicy pii": awsfake.Denied("AccessDenied"),
@@ -129,6 +131,7 @@ func TestLiveScanServiceCoverage(t *testing.T) {
 // A live scan and a scan of the snapshot collect-snapshot wrote from the
 // same account give the same inventory, gaps and notes.
 func TestCollectSnapshotThenScanMatchesLive(t *testing.T) {
+	t.Parallel()
 	fail := map[string]error{"GetKeyPolicy k1": awsfake.Denied("AccessDeniedException")}
 	live := liveInputs(t, &awsfake.Factory{Fail: fail})
 	ll, err := Load(context.Background(), live)
@@ -169,6 +172,7 @@ func TestCollectSnapshotThenScanMatchesLive(t *testing.T) {
 }
 
 func TestLiveScanNothingCollected(t *testing.T) {
+	t.Parallel()
 	in := liveInputs(t, &awsfake.Factory{Fail: map[string]error{"GetCallerIdentity": awsfake.Denied("AccessDenied")}})
 	if _, err := Load(context.Background(), in); !errors.Is(err, awslive.ErrNothingCollected) {
 		t.Fatalf("err %v", err)
@@ -181,6 +185,7 @@ func TestLiveScanNothingCollected(t *testing.T) {
 // key. logs has no ownership controls (ACLs enabled): a gap and the S3 ACLs
 // note; pii is BucketOwnerEnforced: neither.
 func TestLiveScanGrantsAndOwnership(t *testing.T) {
+	t.Parallel()
 	analyze := func(f *awsfake.Factory) *Analysis {
 		in := liveInputs(t, f)
 		l, err := Load(context.Background(), in)

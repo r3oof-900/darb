@@ -53,6 +53,7 @@ func findingFor(a *Analysis, rule, jewel string) *rules.Finding {
 // Scenario 7 (DESIGN.md §13.2): iam:PassRole + lambda:CreateFunction without
 // an execution primitive is still an escalation, with lower confidence.
 func TestPassRoleWithoutInvokeIsLowerConfidence(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "07_passrole_lambda/vulnerable", func(dir string) {
 		replaceIn(t, filepath.Join(dir, "terraform", "role.tf"), `["lambda:CreateFunction", "lambda:InvokeFunction"]`, `["lambda:CreateFunction"]`)
 	})
@@ -65,6 +66,7 @@ func TestPassRoleWithoutInvokeIsLowerConfidence(t *testing.T) {
 // Scenario 10 (DESIGN.md §13.2): with the organization ID configured, a
 // matching one gives the path, a non-matching one gives none.
 func TestOrganizationIDDecidesScenario10(t *testing.T) {
+	t.Parallel()
 	withOrg := func(org string) *Analysis {
 		return analyzeVariant(t, "10_kms_principal_org_id/vulnerable", func(dir string) {
 			f, err := os.OpenFile(filepath.Join(dir, "darb.yaml"), os.O_APPEND|os.O_WRONLY, 0) //nolint:gosec // G304: temp copy.
@@ -88,6 +90,7 @@ func TestOrganizationIDDecidesScenario10(t *testing.T) {
 // Every rule names failing and passing cases: fixture variants (which must
 // exist) or rule-level tests ("test:<name>").
 func TestRuleCatalogMetadata(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "01_classic/vulnerable", nil)
 	for _, r := range a.Registry.Rules() {
 		m := r.Meta()
@@ -118,6 +121,7 @@ func TestRuleCatalogMetadata(t *testing.T) {
 // accepted by the documented OIDC setup; any other audience, with the
 // provider not in the input, is UNKNOWN.
 func TestProjectedTokenWithoutAnnotation(t *testing.T) {
+	t.Parallel()
 	project := func(audience string) func(dir string) {
 		return func(dir string) {
 			file := filepath.Join(dir, "k8s", "tools.yaml")
@@ -157,6 +161,7 @@ func TestProjectedTokenWithoutAnnotation(t *testing.T) {
 // one for the account itself is not another identity (DESIGN.md 7.2): the
 // path is DARB-PATH-001, as scenario 4b.
 func TestTokenRequestIsLikePodCreation(t *testing.T) {
+	t.Parallel()
 	a := analyzeVariant(t, "04b_create_pods_wildcard/vulnerable", func(dir string) {
 		replaceIn(t, filepath.Join(dir, "k8s", "tools.yaml"), `resources: ["pods"]`, `resources: ["serviceaccounts/token"]`)
 	})
@@ -221,6 +226,7 @@ spec:
 // aws-auth and EKS access entries reach Kubernetes RBAC (MAPS_TO, then the
 // subject's escalation edges), and from there the namespace's IRSA roles.
 func TestIAMToKubernetesMappings(t *testing.T) {
+	t.Parallel()
 	awsAuth := `---
 apiVersion: v1
 kind: ConfigMap
@@ -298,6 +304,7 @@ resource "aws_eks_access_policy_association" "deployer" {
 // The IAM escalation primitives of DESIGN.md §7.2 (Phase 4 review): each one
 // replaces payments-api's policy in a copy of scenario 7 fixed (no path).
 func TestIAMEscalationPrimitives(t *testing.T) {
+	t.Parallel()
 	pii := "arn:aws:s3:::acme-customer-pii"
 	policy := func(statements string, extra func(dir string)) func(dir string) {
 		return func(dir string) {
