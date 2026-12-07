@@ -5,81 +5,82 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
-## Unreleased (v0.2.0)
+## v0.2.0 (dated at the tag; not released yet)
 
-- **New command `darb serve`**: a local web interface on 127.0.0.1,
-  opened through a one-time link. Its security design is
-  [docs/SERVE.md](docs/SERVE.md). No change to `darb scan` or any report.
-  - `--snapshot DIR` scans a bundle once, at start, as `darb scan
-    --aws-snapshot DIR` does; a read API serves that report from memory:
-    findings, paths (paged, most severe first), the graph of one path or of
-    the N most severe (lanes, intended access marked), and fixes
-    ([docs/API.md](docs/API.md)). The JSON reuses the report's structures.
-  - Exit codes: 2 for a bad argument, 4 when the server cannot start (a
-    port in use); a snapshot that cannot be scanned gives `darb scan`'s
-    code.
-  - **Live scans** from the page: `GET /api/v1/sources` lists AWS profiles
-    (from the config file; the credentials file is not read), regions and
-    kubeconfig contexts, names only; `POST /api/v1/scans` takes names from
-    that list only and runs `darb scan --live-aws`'s pipeline, read only,
-    one at a time (`409`), cancellable; `GET /api/v1/scans/{id}/events`
-    streams its phases, services, progress, log lines, paths found and
-    its end (server-sent events; progress coalesced for a slow page; any
-    text that holds a secret is withheld). The report of a scan that
-    succeeds is the one the read API serves. Nothing is written to disk.
-  - The live collectors take an optional progress callback; the report,
-    its digests and its JSON are the same with and without it.
-  - `darb serve --aws-region R` (repeatable) adds regions live scans may
-    choose, beside the config file's and `AWS_REGION`/`AWS_DEFAULT_REGION`;
-    a value that is not a region is a usage error. `/sources` always offers
-    the `default` profile, even with no config file (credentials-only or
-    environment users).
-  - **The overview screen**: the live scan (from its events), the attack
-    paths, critical findings, changes that close every path and coverage
-    gaps, the path map, the most dangerous paths and the chosen path's fix.
-    Arabic (right to left) and English, dark and light: the rules' titles
-    in both, and paths, ARNs and names kept left to right. The fonts (Cairo
-    and JetBrains Mono; SIL Open Font License 1.1) are embedded unmodified;
-    nothing is loaded from another server.
-  - A scan's events: `service_done` is new; a `log` line and an `error`
-    are a `code` with its values (the page translates them), and their
-    only free text, an SDK error, is in `detail`. `GET /api/v1/status`
-    gives the report's `coverage_gaps`.
-  - When standard input is an interactive terminal, Enter prints a new
-    link (for a new tab or browser); the unused link before it stops
-    working.
-  - **The findings screen**: every finding with a severity filter, the
-    coverage and its gaps, search and sort, and a page per finding (its
-    path, the cheapest fix step by step, the alternative, the evidence).
-    New `GET /api/v1/coverage`; `GET /api/v1/status` gives `loaded_at`. In
-    `/graph`, `part` is set only on an edge that is no drawn path's own
-    hop.
-  - **The fixes screen**: every distinct change once, the decisions first,
-    with the paths each closes. `GET /api/v1/findings` gives each path's
-    node `lanes`. A Kubernetes service account, user or group is now in
-    the identity lane of `/graph` (it was drawn as access).
-  - A decision (a `resolve` step) no longer counts as closing a path: it
-    decides it. `GET /api/v1/fixes` gives a `summary` that counts the
-    changes and the paths they close apart from the decisions and the
-    paths they decide.
-  - **Remediation on demand**: `GET /api/v1/fixes/{fingerprint}/remediation`
-    gives one path finding's `remediation` as `darb scan --fixes` states
-    it (plans, patch, both verifications), computed once per scan. Nothing
-    is written or run. On a live scan a fix is verified in darb's model
-    only.
-  - **Exported fixes**: `darb serve --out DIR` lets the page export a
-    path's fix into a new folder of DIR (`plan.md`, `aws.sh` for the
-    inline policies of roles, users and groups, `before/`, `policies/`).
-    `POST /api/v1/fixes/{fingerprint}/export/preview` shows what the
-    export does (the steps with commands apart from those by hand), the
-    data it is built on and every file; `POST /api/v1/exports` writes that
-    preview, once, within 10 minutes, after the confirmations. DIR must
-    exist, be a directory, not be inside `--snapshot`'s bundle, and (Linux,
-    macOS) be writable by its owner only: exit 2 otherwise. Nothing is
-    overwritten; darb runs nothing. `GET /api/v1/status` gives
-    `export_dir`. `aws.sh` compares the account's current document with
-    `before/` before each step and stops if it differs, if `aws`, `jq` or
-    `diff` is missing, or if a read fails.
+Everything since `v0.1.0` (2026-12-05): PRs #38 to #58 and the release
+documentation. Rule catalog `2.3.0` (unchanged); report schema
+`darb-report/v1` (unchanged); exit codes unchanged.
+
+### Upgrade notes
+
+- `darb scan`'s report, its digests and its exit codes are unchanged:
+  suppressions and baselines keep matching.
+- `darb remediate` and `darb scan --fixes` now name other AWS commands for
+  a user's or group's inline policy and for an account's resource
+  policies (**Fixed**, below). Anything that matched the old text needs
+  updating.
+- `darb serve` is new. Its live scans make `darb scan --live-aws`'s
+  read-only calls ([docs/PERMISSIONS.md](docs/PERMISSIONS.md)); it writes
+  nothing except a fix you export into `--out`.
+
+### New: `darb serve`
+
+A local web interface over the same engine
+([docs/SERVE.md](docs/SERVE.md), its security design and threat model).
+
+- **The server**: `127.0.0.1` only, opened through a one-time link that
+  the browser reads from a launch file (never on a command line). Every
+  API call needs the session cookie and the `X-Darb-Session` header; a
+  strict Content-Security-Policy; every file the page loads is embedded
+  (the fonts Cairo and JetBrains Mono, SIL Open Font License 1.1,
+  unmodified), so it works offline. In an interactive terminal, Enter
+  prints a new link; the unused one before it stops working.
+- **The data**: `--snapshot DIR`, scanned once at start as `darb scan
+  --aws-snapshot DIR` scans it; and **live scans** started from the page
+  by names only: AWS profiles (from the config file; the credentials file
+  is not read), regions (`--aws-region R` adds some) and kubeconfig
+  contexts. A live scan is read only, one at a time and cancellable; its
+  phases, services, progress, log lines and paths stream to the page
+  (server-sent events), and any text that holds a secret is withheld.
+- **The screens**, in Arabic (right to left) and English, dark and light,
+  names and paths always left to right:
+  - the overview: the live scan, the attack paths, critical findings,
+    changes that close the paths and coverage gaps, the path map, the most
+    dangerous paths and the chosen path's fix;
+  - the findings: a severity filter, the coverage and its gaps, search
+    and sort, and a page per finding (its path, the cheapest fix step by
+    step, the alternative, the evidence);
+  - the fixes: every distinct change once, the decisions first, with the
+    paths each closes or decides.
+- **Remediation on demand**: a path's plans, patch and both verifications,
+  as `darb remediate` gives them. On a live scan a fix is verified in
+  darb's model only. Nothing is written or run.
+- **Exported fixes**: with `--out DIR` (it must exist, be a directory, not
+  be inside the snapshot and, on Linux and macOS, be writable by its owner
+  only: exit 2 otherwise), "Preview & export fix" shows the data the fix
+  is built on and when it was collected, the steps with commands apart
+  from those by hand, and every file whole: `plan.md`, `aws.sh` (for the
+  inline policies of roles, users and groups), `before/` and `policies/`.
+  After you confirm (and confirm a revoke, or a live scan's model-only
+  verification), it writes them once, within 10 minutes, into a new
+  folder; nothing is overwritten. `aws.sh` compares the account's document
+  with `before/` before each step and stops if it differs, if a read
+  fails, or if `aws`, `jq` or `diff` is missing. darb runs nothing.
+- **The API**, version 1 ([docs/API.md](docs/API.md)): session, status,
+  findings, coverage, paths, graph, fixes, remediation, export preview and
+  write, sources, scans, cancel, events. Its JSON reuses the report's
+  structures.
+- **Exit codes**: 2 for a bad argument (`--out` included), 4 when the
+  server cannot start (a port in use); a snapshot that cannot be scanned
+  gives `darb scan`'s code.
+- The live collectors take an optional progress callback; the report, its
+  digests and its JSON are the same with and without it.
+
+### Build
+
+- The release's `tar.gz` archives are reproducible;
+  [docs/RELEASING.md](docs/RELEASING.md) says how to rebuild a release at
+  its tag and compare it with the published archives.
 
 ### Fixed
 
