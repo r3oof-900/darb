@@ -16,8 +16,9 @@ Principles: no number without evidence; anything that cannot be evaluated is
 > **Status: under development, before 1.0.** The latest release is
 > [v0.2.0](https://github.com/r3oof-900/darb/releases/tag/v0.2.0)
 > (2026-12-07).
-> Not yet tested against a real AWS account or cluster: only fixtures, fakes,
-> LocalStack and kind. The bundled AWS managed-policy snapshot holds every AWS
+> Tested read-only against one lab AWS account and its EKS cluster (live
+> scan, snapshot, and fix export); not yet tested on large production
+> accounts. The bundled AWS managed-policy snapshot holds every AWS
 > managed policy at its default version as of 2026-11-23 (1622 policies); one
 > published later is reported as UNKNOWN until the snapshot is refreshed. Read
 > [Known limits](#known-limits) before trusting a scan of a real account.
