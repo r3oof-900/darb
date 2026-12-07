@@ -175,6 +175,28 @@ jobs:
           distribution: goreleaser
           version: v2.19.0
           args: release --snapshot --clean --skip=sign
+      - name: The archives hold the licences; the binary no test-only module
+        # Every archive carries darb's licence and the fonts' (SIL OFL: the
+        # licence goes with the font). mvdan.cc/sh is a test dependency
+        # only; golang.org/x/term is darb serve's (Enter for a new link).
+        run: |
+          set -euo pipefail
+          need="LICENSE internal/serve/web/fonts/README.md internal/serve/web/fonts/cairo/OFL.txt internal/serve/web/fonts/jetbrains-mono/OFL.txt docs/images/serve-overview.png"
+          for a in dist/*.tar.gz dist/*.zip; do
+            case "$a" in
+              *.zip) list="$(unzip -Z1 "$a")" ;;
+              *) list="$(tar -tzf "$a")" ;;
+            esac
+            for f in $need; do
+              grep -qxF "$f" <<<"$list" || { echo "$a lacks $f"; echo "$list"; exit 1; }
+            done
+          done
+          bin="$(find dist -type f -path '*linux_amd64*' -name darb | head -n 1)"
+          test -n "$bin" || { echo "no linux/amd64 binary in dist"; exit 1; }
+          mods="$(go version -m "$bin")"
+          echo "$mods"
+          grep -q 'golang.org/x/term' <<<"$mods" || { echo "golang.org/x/term is missing"; exit 1; }
+          if grep -q 'mvdan.cc/sh' <<<"$mods"; then echo "mvdan.cc/sh is in the binary: it is a test dependency"; exit 1; fi
       - name: Keep the first build's archive checksums
         run: grep -v 'spdx.json' dist/checksums.txt > /tmp/first.txt && cat /tmp/first.txt
       - name: Build again as another user
