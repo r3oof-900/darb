@@ -2012,6 +2012,18 @@ dialog.export::backdrop {
   background: var(--amber-soft);
 }
 
+.step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.step-why {
+  font-size: 12px;
+}
+
 .export-file {
   border: 1px solid var(--border);
   border-radius: 12px;

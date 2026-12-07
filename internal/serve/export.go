@@ -46,6 +46,12 @@ const (
 	TimeUnknown      = "collected_unknown"
 )
 
+// What an export's data is (previewSource.Label.Code).
+const (
+	LabelSnapshot = "snapshot"
+	LabelLiveScan = "live_scan"
+)
+
 // ErrNoFix is an Exporter's error for a fix the remediation does not have.
 var ErrNoFix = errors.New("no such fix")
 
@@ -145,6 +151,29 @@ type sourceNote struct {
 	Code string `json:"code"`
 }
 
+// previewStep is a step as a code and its values (export.Step), which the
+// page words: replace_inline_policy or delete_inline_policy (kind,
+// principal, policy, account; why: a manual step's reason), or todo (text:
+// the engine's words, shown as they are).
+type previewStep struct {
+	Code      string `json:"code"`
+	Kind      string `json:"kind,omitempty"`
+	Principal string `json:"principal,omitempty"`
+	Policy    string `json:"policy,omitempty"`
+	Account   string `json:"account,omitempty"`
+	Why       string `json:"why,omitempty"`
+	Text      string `json:"text,omitempty"`
+}
+
+func stepsOf(steps []export.Step) []previewStep {
+	out := make([]previewStep, 0, len(steps))
+	for i := range steps {
+		s := &steps[i]
+		out = append(out, previewStep{Code: s.Code, Kind: s.Kind, Principal: s.Principal, Policy: s.Policy, Account: s.Account, Why: s.Why, Text: s.Text})
+	}
+	return out
+}
+
 // previewBody: what the export does (its steps with commands and by
 // hand), the data it is built on, and its files whole; NeedsRevoke: the
 // fix removes a grant and the request did not confirm it (no files then).
@@ -158,8 +187,8 @@ type previewBody struct {
 	ModelOnly   bool          `json:"model_only"`
 	Revokes     bool          `json:"revokes"`
 	Scripted    bool          `json:"scripted"`
-	Commands    []string      `json:"commands"`
-	Manual      []string      `json:"manual"`
+	Commands    []previewStep `json:"commands"`
+	Manual      []previewStep `json:"manual"`
 	Files       []previewFile `json:"files"`
 	OutDir      string        `json:"out_dir"`
 }
@@ -222,7 +251,7 @@ func (s *Server) exportPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	body := previewBody{
 		Fingerprint: fp, Fix: req.Fix, Source: sourceOf(&in.Source, &x.origin), ModelOnly: in.Source.Live,
-		Revokes: o.Revokes, Scripted: o.Scripted, Commands: nonNil(o.Commands), Manual: nonNil(o.Manual),
+		Revokes: o.Revokes, Scripted: o.Scripted, Commands: stepsOf(o.Commands), Manual: stepsOf(o.Manual),
 		Files: []previewFile{}, OutDir: s.outPath,
 	}
 	if o.Revokes && !req.AllowRevoke {
@@ -269,9 +298,9 @@ func (s *Server) exportError(w http.ResponseWriter, fp string, err error) {
 func sourceOf(src *export.Source, o *ExportOrigin) previewSource {
 	p := previewSource{Live: src.Live, Note: sourceNote{Code: o.Time}}
 	if src.Live {
-		p.Label = sourceLabel{Code: "live_scan", Profile: o.Profile, Regions: o.Regions, Contexts: o.Contexts}
+		p.Label = sourceLabel{Code: LabelLiveScan, Profile: o.Profile, Regions: o.Regions, Contexts: o.Contexts}
 	} else {
-		p.Label = sourceLabel{Code: "snapshot", Dir: o.Snapshot}
+		p.Label = sourceLabel{Code: LabelSnapshot, Dir: o.Snapshot}
 	}
 	if src.Collected.IsZero() {
 		p.Note.Code = TimeUnknown

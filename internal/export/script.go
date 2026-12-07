@@ -150,9 +150,6 @@ func undo(s step) *command {
 
 // describe: a step in words (names quoted, for a comment or a list).
 func describe(s step) string {
-	what := "replace"
-	if s.p.After == "" {
-		what = "delete"
-	}
-	return fmt.Sprintf("%s the inline policy %s of %s %s (account %s)", what, Quote(s.p.Name), s.p.OwnerKind, Quote(s.p.OwnerName), Quote(s.p.Account))
+	st := stepOf(s)
+	return st.Words()
 }
