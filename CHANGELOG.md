@@ -5,6 +5,20 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
+## v0.3.0 (not released yet)
+
+### Security
+
+- The Claude provider (`--llm anthropic`) no longer follows HTTP
+  redirects. Go's HTTP client re-sends custom headers to a redirect's
+  target, even on another host, so a redirect from the API address would
+  have sent the `X-Api-Key` header (and, for a 307 or 308, the prepared
+  evidence) to that target. The likelihood was low: the address is fixed
+  to `api.anthropic.com`, which would itself have had to redirect. A
+  redirect is now refused before anything reaches its target, and the
+  explanation falls back to the template with a note. Every provider
+  shares this rule.
+
 ## v0.2.0 (dated at the tag; not released yet)
 
 Everything since `v0.1.0` (2026-12-05): PRs #38 to #58 and the release

@@ -228,3 +228,29 @@ func TestReplies(t *testing.T) {
 		t.Errorf("unreachable: %+v", got)
 	}
 }
+
+// A redirect (302, 307, 308) is refused and not retried: the redirect's
+// target receives no request, so neither the X-Api-Key header nor the
+// evidence; the explanation is the template with a note.
+func TestRedirectIsRefused(t *testing.T) {
+	for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		var reached, asked atomic.Int32
+		other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+		t.Cleanup(other.Close)
+		front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			asked.Add(1)
+			http.Redirect(w, r, other.URL+"/v1/messages", code)
+		}))
+		t.Cleanup(front.Close)
+		got := llm.Explain(t.Context(), client(t, front.URL, 10*time.Second, 2), request(), nil)
+		if got.AIGenerated || !strings.Contains(got.Note, "redirect") || !strings.Contains(got.Summary, "DARB-PATH-001") {
+			t.Errorf("%d: %+v", code, got)
+		}
+		if reached.Load() != 0 || asked.Load() != 1 {
+			t.Errorf("%d: target reached %d times, API asked %d times", code, reached.Load(), asked.Load())
+		}
+		if strings.Contains(got.Note, "test-key-not-a-secret") || strings.Contains(got.Note, other.URL) {
+			t.Errorf("%d: note %q", code, got.Note)
+		}
+	}
+}

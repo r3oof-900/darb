@@ -1133,6 +1133,27 @@ linters:
           allow:
             - "$gostd"
             - "github.com/r3oof-900/darb/internal/llm$"
+            - "github.com/r3oof-900/darb/internal/llm/llmhttp$"
+          deny:
+            - pkg: "os/exec"
+              desc: "forbidden in the io layer (docs/DESIGN.md section 3)"
+            - pkg: "syscall"
+              desc: "forbidden in the io layer (docs/DESIGN.md section 3)"
+            - pkg: "plugin"
+              desc: "forbidden in the io layer (docs/DESIGN.md section 3)"
+            - pkg: "unsafe"
+              desc: "forbidden in the io layer (docs/DESIGN.md section 3)"
+            - pkg: "text/template"
+              desc: "forbidden in the io layer (docs/DESIGN.md section 3)"
+            - pkg: "testing"
+              desc: "forbidden in the io layer (docs/DESIGN.md section 3)"
+        internal-llm-llmhttp:
+          list-mode: strict
+          files:
+            - "**/internal/llm/llmhttp/*.go"
+            - "!$test"
+          allow:
+            - "$gostd"
           deny:
             - pkg: "os/exec"
               desc: "forbidden in the io layer (docs/DESIGN.md section 3)"

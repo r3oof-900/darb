@@ -158,7 +158,8 @@ generates. Rules for reading the table:
 | `internal/graph` | core | `internal/model`, `internal/eval` | — | — |
 | `internal/iampolicy` | core | `internal/model`, `internal/arn` | — | — |
 | `internal/llm` | pure | `pkg/schema`, `internal/redact`, `internal/llm/pseudonymize` | — | — |
-| `internal/llm/claude` | io | `internal/llm` | — | tests: `internal/llm/pseudonymize` |
+| `internal/llm/claude` | io | `internal/llm`, `internal/llm/llmhttp` | — | tests: `internal/llm/pseudonymize` |
+| `internal/llm/llmhttp` | io | — (leaf) | — | — |
 | `internal/llm/pseudonymize` | pure | — (leaf) | — | — |
 | `internal/managedpolicies` | pure | — (leaf) | — | — |
 | `internal/model` | core | `internal/arn` | — | — |

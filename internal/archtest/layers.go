@@ -188,7 +188,9 @@ func pureRules() []*Rule {
 		{Package: "internal/report/markdown", Layer: LayerPure, Internal: []string{"internal/report", "pkg/schema"}},
 		{Package: "internal/llm", Layer: LayerPure, Internal: []string{"pkg/schema", "internal/redact", "internal/llm/pseudonymize"}},
 		// The only package that sends anything to an LLM provider (--llm).
-		{Package: "internal/llm/claude", Layer: LayerIO, Internal: []string{"internal/llm"}, TestInternal: []string{"internal/llm/pseudonymize"}},
+		{Package: "internal/llm/claude", Layer: LayerIO, Internal: []string{"internal/llm", "internal/llm/llmhttp"}, TestInternal: []string{"internal/llm/pseudonymize"}},
+		// The HTTP rules every provider shares (no redirects).
+		{Package: "internal/llm/llmhttp", Layer: LayerIO},
 		{Package: "internal/llm/pseudonymize", Layer: LayerPure},
 	}
 }

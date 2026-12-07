@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/r3oof-900/darb/internal/llm"
+	"github.com/r3oof-900/darb/internal/llm/llmhttp"
 )
 
 // DefaultModel is the model used unless --llm-model names another.
@@ -45,7 +46,7 @@ type Options struct {
 	MaxTokens  int64         // the answer's token cap; default 4000
 	MaxRetries int           // default 2 (429, 5xx, connection errors); negative: none
 	BaseURL    string        // tests only: a local fake of the API
-	HTTP       *http.Client  // default: a client with the default transport
+	HTTP       *http.Client  // default: a client with the default transport; never follows a redirect
 }
 
 // Client explains with Claude.
@@ -80,9 +81,8 @@ func New(o *Options) (*Client, error) {
 	if opts.BaseURL == "" {
 		opts.BaseURL = defaultBaseURL
 	}
-	if opts.HTTP == nil {
-		opts.HTTP = &http.Client{}
-	}
+	// A redirect is refused before the key or the body reach its target.
+	opts.HTTP = llmhttp.NoRedirects(opts.HTTP)
 	return &Client{opts: opts}, nil
 }
 
@@ -252,6 +252,10 @@ func (c *Client) post(ctx context.Context, body []byte) (*apiResponse, error) {
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
+		}
+		if r := llmhttp.Refused(err); r != nil {
+			// Not retried: the configured address would redirect again.
+			return nil, r
 		}
 		// The key is a header, never part of an error.
 		return nil, &retryable{err: errors.New("the request did not reach the API")}
