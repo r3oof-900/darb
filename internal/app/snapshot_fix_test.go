@@ -37,7 +37,8 @@ func snapshotPolicies(t *testing.T, variant string) (notes map[string]string, to
 			if x.Patch == nil {
 				continue
 			}
-			for _, p := range x.Patch.Policies {
+			for i := range x.Patch.Policies {
+				p := &x.Patch.Policies[i]
 				notes[p.ID] = p.Note
 			}
 			todos = append(todos, x.Patch.TODO...)

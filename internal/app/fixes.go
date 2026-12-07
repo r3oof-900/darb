@@ -60,7 +60,8 @@ func remediationOf(r *Remediation) *schema.Remediation {
 		}
 		if fix.Patch != nil {
 			sf.Diff, sf.TODO = fix.Patch.Diff(), fix.Patch.TODO
-			for _, p := range fix.Patch.Policies {
+			for i := range fix.Patch.Policies {
+				p := &fix.Patch.Policies[i]
 				sf.Policies = append(sf.Policies, schema.Policy{ID: p.ID, Note: p.Note, Document: p.Document})
 			}
 		}

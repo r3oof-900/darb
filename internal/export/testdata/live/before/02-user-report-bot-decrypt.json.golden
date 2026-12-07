@@ -1,0 +1,1 @@
+{"Statement":[{"Action":["kms:Decrypt"],"Effect":"Allow","Resource":["*"]}],"Version":"2012-10-17"}

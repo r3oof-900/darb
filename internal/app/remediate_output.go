@@ -94,7 +94,8 @@ func writeFix(w io.Writer, r *Remediation) {
 		p("patch:")
 		_, _ = io.WriteString(w, d)
 	}
-	for _, pol := range r.Patch.Policies {
+	for i := range r.Patch.Policies {
+		pol := &r.Patch.Policies[i]
 		p("policy", pol.ID+":", pol.Note)
 		if pol.Document != "" {
 			p(pol.Document)

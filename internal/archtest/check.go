@@ -57,6 +57,8 @@ func TestExternal() []string {
 	return []string{
 		"pgregory.net/rapid", "github.com/stretchr/testify",
 		"sigs.k8s.io/yaml", "github.com/santhosh-tekuri/jsonschema",
+		// mvdan.cc/sh: internal/export parses the aws.sh it writes.
+		"mvdan.cc/sh",
 	}
 }
 

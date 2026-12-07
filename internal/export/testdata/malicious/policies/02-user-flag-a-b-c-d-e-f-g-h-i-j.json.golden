@@ -1,0 +1,1 @@
+{"Statement":[{"Action":["s3:GetObject"],"Effect":"Allow","Resource":["arn:aws:s3:::reports-bucket/*"]}],"Version":"2012-10-17"}

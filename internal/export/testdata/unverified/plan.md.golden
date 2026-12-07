@@ -1,0 +1,37 @@
+# darb fix: `PATH-001 Workload identity reaches a restricted bucket`
+
+- Finding: `a1b2c3d4e5f60718` (`high`)
+- Path: `arn:aws:iam::111122223333:role/ci-runner` → `arn:aws:s3:::reports-bucket`
+- Fix: `root-cause`
+
+## The data it is built on
+
+```text
+darb fix export: PATH-001, finding a1b2c3d4e5f60718.
+Built on data from a snapshot, snapshot/aws, collected 2026-11-30T09:15:00Z (the modification time of manifest.json).
+Check that the current state matches before/ before running: each step
+below reads the account's document first and stops if it differs.
+Verified in darb's model and on the patched snapshot, rescanned.
+darb ran nothing: you run this, with credentials allowed to change IAM.
+```
+
+**Check that the current state matches `before/` before running anything.**
+
+## Verification
+
+- In darb's model: yes
+- On the patched snapshot, rescanned: no
+  - `finding a1b2c3d4e5f60718 still present after the rescan`
+
+## What the fix changes
+
+1. `role/ci-runner -> s3:GetObject reports-bucket`, `identity` side, `narrow`: `Resource * covers the bucket`
+2. `user/report-bot -> kms:Decrypt`, `identity` side, `narrow`: `Resource * covers the key`
+
+## No script
+
+darb writes commands only for a fix it verified on both levels and could write in full. This one is to do by hand, as below.
+
+## What darb did not do
+
+darb ran no command and changed nothing in your account. It wrote these files only.

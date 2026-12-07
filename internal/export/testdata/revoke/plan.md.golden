@@ -1,0 +1,51 @@
+# darb fix: `PATH-001 Workload identity reaches a restricted bucket`
+
+- Finding: `a1b2c3d4e5f60718` (`high`)
+- Path: `arn:aws:iam::111122223333:role/ci-runner` → `arn:aws:s3:::reports-bucket`
+- Fix: `root-cause`
+
+## The data it is built on
+
+```text
+darb fix export: PATH-001, finding a1b2c3d4e5f60718.
+Built on data from a snapshot, snapshot/aws, collected 2026-11-30T09:15:00Z (the modification time of manifest.json).
+Check that the current state matches before/ before running: each step
+below reads the account's document first and stops if it differs.
+Verified in darb's model and on the patched snapshot, rescanned.
+darb ran nothing: you run this, with credentials allowed to change IAM.
+```
+
+**Check that the current state matches `before/` before running anything.**
+
+## Verification
+
+- In darb's model: yes
+- On the patched snapshot, rescanned: yes
+
+## What the fix changes
+
+1. `role/ci-runner -> s3:GetObject reports-bucket`, `identity` side, `narrow`: `Resource * covers the bucket`
+2. `user/report-bot -> kms:Decrypt`, `identity` side, `revoke`: `Resource * covers the key`
+
+## Steps (aws.sh)
+
+Each step reads the account's document first and stops, changing nothing, if it differs from `before/`.
+
+1. `replace the inline policy 'reports-access' of role 'ci-runner' (account '111122223333')`, with `policies/01-role-ci-runner-reports-access.json` (checked against `before/01-role-ci-runner-reports-access.json`)
+2. `delete the inline policy 'decrypt' of user 'report-bot' (account '111122223333')` (checked against `before/02-user-report-bot-decrypt.json`)
+
+## Undo
+
+Each step puts back the document of `before/`. Run in this folder, last step first:
+
+```bash
+PROFILE='audit-admin'
+# Undo step 2.
+aws iam put-user-policy --profile="$PROFILE" --user-name='report-bot' --policy-name='decrypt' --policy-document='file://before/02-user-report-bot-decrypt.json'
+# Undo step 1.
+aws iam put-role-policy --profile="$PROFILE" --role-name='ci-runner' --policy-name='reports-access' --policy-document='file://before/01-role-ci-runner-reports-access.json'
+```
+
+## What darb did not do
+
+darb ran no command and changed nothing in your account. It wrote these files only.

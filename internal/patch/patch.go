@@ -43,6 +43,13 @@ type Policy struct {
 	ID       string
 	Document string // IAM JSON; empty when the policy is to be deleted
 	Note     string
+	// Before is the document as darb read it, rendered as Document is: what
+	// an export checks the account still holds before replacing it.
+	Before string
+	// Owner is the role, user or group whose inline policy this is
+	// (OwnerKind: "role", "user" or "group", as the IAM API names it), in
+	// Account; Name is the policy's name.
+	OwnerKind, OwnerName, Account, Name string
 }
 
 // Result is a rendered patch.
