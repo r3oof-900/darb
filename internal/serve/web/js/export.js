@@ -177,7 +177,7 @@ function source(p) {
   return el(
     "div",
     { cls: "export-source" },
-    el("span", { cls: "export-label", text: s.live ? t("exportLive") : t("exportSnapshot") }),
+    el("span", { cls: "export-label", text: t("exportSrc_" + (s.label && s.label.code === "live_scan" ? "live_scan" : "snapshot")) }),
     el("p", {}, ...tx("exportCollected", { time: ltr(when(s.collected_at), "mono") })),
     el("p", {}, ...label(s.label || {})),
     el("p", { cls: "hint", text: t("exportNote_" + note) }),
@@ -209,6 +209,35 @@ function warn(text) {
   return el("p", { cls: "export-warn" }, icon("warn", 15), text);
 }
 
+// The steps the server words as codes (step.code), and why a step has no
+// command (step.why); the owner kinds of a policy.
+const STEPS = new Set(["replace_inline_policy", "delete_inline_policy"]);
+const WHYS = new Set(["not_verified_in_model", "not_verified_on_snapshot", "steps_not_written"]);
+const KINDS = new Set(["role", "user", "group"]);
+
+// step: one step in the page's words, its names left to right; a TODO is
+// the engine's own words, a left-to-right block under the page's.
+function step(s) {
+  if (STEPS.has(s.code)) {
+    const kind = KINDS.has(s.kind) ? t("exportKind_" + s.kind) : ltr(s.kind || "", "mono");
+    const parts = [el("span", {}, ...tx("exportStep_" + s.code, {
+      policy: ltr(s.policy || "", "mono"),
+      kind,
+      principal: ltr(s.principal || "", "mono"),
+      account: ltr(s.account || "", "mono"),
+    }))];
+    if (WHYS.has(s.why)) {
+      parts.push(el("span", { cls: "hint step-why", text: t("exportWhy_" + s.why) }));
+    }
+    return parts;
+  }
+  if (s.code === "todo") {
+    return [el("span", { cls: "hint", text: t("exportStep_todo") }), free(s.text || "", "mono")];
+  }
+  // A code this page does not know: shown as it is.
+  return [ltr(s.code || "", "mono")];
+}
+
 // steps: the steps aws.sh runs (with commands) apart from those plan.md
 // leaves to you (by hand).
 function steps(p) {
@@ -217,7 +246,9 @@ function steps(p) {
       ? el(
           "ol",
           { cls: "export-steps " + kind },
-          ...items.map((s) => el("li", {}, el("span", { cls: "step-tag " + kind, text: t(kind === "cmd" ? "exportTagCmd" : "exportTagManual") }), free(s, "mono"))),
+          ...items.map((s) =>
+            el("li", {}, el("span", { cls: "step-tag " + kind, text: t(kind === "cmd" ? "exportTagCmd" : "exportTagManual") }), el("div", { cls: "step-body" }, ...step(s))),
+          ),
         )
       : el("p", { cls: "hint", text: t("exportNone") });
   return el(

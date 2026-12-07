@@ -2,10 +2,11 @@
 
 `darb serve` runs a web server on your machine and opens it in your
 browser. The interface calls the same engine the command line runs; it has
-no analysis of its own. This page is its security design (PR 8.1, the
-server; PR 8.3, live scans; PR 8.4, the overview screen; PR 8.5, the
-findings and the fixes; PR 8.6, remediation and exported fixes; the
-other screens come in later PRs).
+no analysis of its own. This page is its security design as of v0.2.0:
+the server, live scans, the overview, the findings and the fixes,
+remediation on demand and exported fixes. The Scans screen, "Compare with
+earlier scan" and "Export report" are shown disabled ("Coming soon"): they
+are not in v0.2.0.
 
 ```sh
 darb serve                       # a free port; opens the browser
@@ -110,12 +111,13 @@ server writes a small HTML file and opens that instead:
   printed instead and the server runs on.
 
 **Nothing is stored on disk except the launch file described above** (and
-what you ask for: fixes written to the output directory you choose, in a
-later PR). A live scan's report and events stay in memory.
+what you ask for: a fix's files, written into a new folder of the
+directory you chose with `--out`). A live scan's report and events stay in
+memory.
 
 ## The page
 
-The overview (PR 8.4) shows the loaded report and the live scan:
+The overview shows the loaded report and the live scan:
 
 - the live scan, from its events only: the radar, a card per service, the
   progress and the activity log. "Pause" pauses the view (the scan goes
@@ -129,7 +131,7 @@ The overview (PR 8.4) shows the loaded report and the live scan:
   intended access is dashed;
 - the most dangerous paths, and the fix of the one chosen (`/fixes`).
 
-The findings (PR 8.5, `#/findings`) list every finding of the report
+The findings (`#/findings`) list every finding of the report
 (`/findings`): a filter by severity, the coverage (`/coverage`; its gaps
 open into a list, also from the overview's gaps card), a search and a
 sort; each row shows the path's names and its fix in a few words. A
@@ -148,14 +150,13 @@ paths with no fix within the constraints. A decision closes nothing: it
 decides a path (intended, the path goes; not, it is confirmed and needs a
 change), so the summary, the overview's changes card and a finding's
 page count decided paths apart from closed ones. The server remediates a
-path on demand (`/fixes/{fingerprint}/remediation`, PR 8.6a): the same
+path on demand (`/fixes/{fingerprint}/remediation`): the same
 plans, patch and verifications as `darb remediate`, as text. On a live scan
 a fix is verified in darb's model only (no files to rescan), and
 remediating calls neither AWS nor the cluster. "Preview & export fix" (on
 the overview and on a finding's page) opens the export dialog below; it is
 disabled, with why, without `--out` or for a path with no fix. darb never
-runs a command, and AWS commands are only ever shown. "Compare with
-earlier scan" and "Export report" are shown disabled ("Coming soon").
+runs a command, and AWS commands are only ever shown.
 
 Arabic and English (`dir="rtl"` for Arabic), dark and light: the choice is
 kept in the browser's `localStorage`. With `prefers-reduced-motion`, nothing
@@ -169,9 +170,8 @@ under the page's own words.
 
 ## Exported fixes
 
-PR 8.6b builds the files of a fix; PR 8.6c adds the dialog that exports
-them and `--out`. `internal/export` builds them in memory and runs
-nothing; the server writes them, only when you confirm.
+`internal/export` builds a fix's files in memory and runs nothing; the
+server writes them, only into `--out` and only when you confirm.
 
 - `plan.md`: the data the fix is built on (source, label, collection time
   and how it is known), the finding, both verifications, the changes, the
@@ -219,7 +219,6 @@ expired preview (10 minutes) is previewed again.
 
 ## API
 
-docs/API.md: the session, the status, the read API of PR 8.2 (findings,
-paths, graph, fixes; coverage with PR 8.5), and the live scans of PR 8.3 (sources, scans,
-cancel, the event stream), remediation on demand (PR 8.6a) and exports
-(PR 8.6c: preview, write).
+docs/API.md: the session, the status, the read API (findings, coverage,
+paths, graph, fixes), live scans (sources, scans, cancel, the event
+stream), remediation on demand and exports (preview, write).

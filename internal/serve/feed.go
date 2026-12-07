@@ -38,7 +38,15 @@ const (
 	LogCrit = "crit"
 )
 
-// Log codes: what a log line says.
+// A scan's phases (Feed.Phase), in order.
+const (
+	PhaseConnect = "connect"
+	PhaseCollect = "collect"
+	PhaseAnalyze = "analyze"
+	PhaseReport  = "report"
+)
+
+// Log codes: what a log line says (and an error event's code).
 const (
 	CodeServiceDone        = "service_done"         // ok: service, region
 	CodeServiceFailedCalls = "service_failed_calls" // warn: service, region

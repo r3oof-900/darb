@@ -13,6 +13,7 @@ import (
 	"github.com/r3oof-900/darb/internal/app"
 	"github.com/r3oof-900/darb/internal/config"
 	"github.com/r3oof-900/darb/internal/rules/catalog"
+	"github.com/r3oof-900/darb/internal/serve"
 	"github.com/r3oof-900/darb/internal/version"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
@@ -207,7 +208,7 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		return nil, nil, ExitUsage
 	}
 	in := inputs(f, cfg)
-	f.observe.phase("connect")
+	f.observe.phase(serve.PhaseConnect)
 	if f.aws.live {
 		if in.AWSLive, err = f.aws.options(ctx, env); err != nil {
 			_, _ = fmt.Fprintln(stderr, "darb:", err)
@@ -219,14 +220,14 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		return nil, nil, ExitUsage
 	}
 	in.Progress = f.observe.collected()
-	f.observe.phase("collect")
+	f.observe.phase(serve.PhaseCollect)
 	l, err := app.Load(ctx, in)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		return nil, nil, loadExit(err)
 	}
 	logLoaded(env.logger(), f, l)
-	f.observe.phase("analyze")
+	f.observe.phase(serve.PhaseAnalyze)
 	start := time.Now()
 	a, err := app.Analyze(l, cfg, f.failOn)
 	if err != nil {
@@ -240,7 +241,7 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		return nil, nil, ExitUsage
 	}
 	app.ApplyTriage(a, t, f.failOn)
-	f.observe.phase("report")
+	f.observe.phase(serve.PhaseReport)
 	rep := app.Report(a, cfg, f.failOn)
 	if f.fixes {
 		if err := app.AttachFixes(ctx, in, l, a, rep); err != nil {

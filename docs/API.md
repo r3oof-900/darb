@@ -184,7 +184,8 @@ Nothing is written and nothing is run; the patch is text.
  "source": {"live": false, "label": {"code": "snapshot", "dir": "…"},
             "collected_at": "2026-11-29T17:25:05Z", "note": {"code": "collected_from_mtime"}},
  "model_only": false, "revokes": true, "scripted": true,
- "commands": ["replace the inline policy 'inline' of user 'reports' (account '111122223333')"],
+ "commands": [{"code": "replace_inline_policy", "kind": "user", "principal": "reports",
+               "policy": "inline", "account": "111122223333"}],
  "manual": [],
  "files": [{"path": "plan.md", "content": "…"}, {"path": "aws.sh", "content": "…"}, …],
  "out_dir": "/home/you/darb-fixes"}
@@ -203,7 +204,15 @@ fixes"), and keeps them in memory to write. Nothing is written or run.
   `live_scan_started`, or `collected_unknown`.
   `model_only`: a live scan's fix, verified in darb's model only.
 - `commands`: the steps `aws.sh` runs; `manual`: those `plan.md` leaves to
-  you, each with why. `scripted` is false when there is no `aws.sh`.
+  you. `scripted` is false when there is no `aws.sh`. A step is a code and
+  its values, which the page words in its language (`plan.md` and `aws.sh`
+  say them in English):
+  - `replace_inline_policy` or `delete_inline_policy`: `kind` (`role`,
+    `user`, `group`), `principal`, `policy`, `account`; in `manual`, also
+    `why` there is no command: `not_verified_in_model`,
+    `not_verified_on_snapshot` or `steps_not_written`;
+  - `todo`: `text`, what is left to do by hand in the engine's words
+    (English), shown as they are.
 - `revokes`: the fix removes a grant (a revoke or a policy deleted).
   Without `allow_revoke: true` the answer says `needs_revoke: true` and
   holds no files and no `hash`: ask again with it.

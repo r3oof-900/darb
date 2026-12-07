@@ -315,26 +315,46 @@ func TestDescribe(t *testing.T) {
 	if !o.Scripted || len(o.Commands) != 2 || len(o.Manual) != 0 || o.Revokes {
 		t.Errorf("realistic: %+v", o)
 	}
+	// Each command as a code and its names, worded as aws.sh says it.
+	in := realistic()
+	for i, c := range o.Commands {
+		p := in.Fix.Policies[i]
+		if c.Code != StepReplace || c.Kind != p.OwnerKind || c.Principal != p.OwnerName || c.Policy != p.Name ||
+			c.Account != p.Account || c.Why != "" || c.Text != "" {
+			t.Errorf("command %d: %+v", i, c)
+		}
+	}
 	todo := realistic()
 	todo.Fix.TODO = []string{"the trust policy of role ci-runner: replace it by hand"}
 	if o, err = Describe(todo); err != nil {
 		t.Fatal(err)
 	}
-	if o.Scripted || len(o.Commands) != 0 || len(o.Manual) != 3 || o.Manual[0] != todo.Fix.TODO[0] {
+	if o.Scripted || len(o.Commands) != 0 || len(o.Manual) != 3 ||
+		o.Manual[0] != (Step{Code: StepTodo, Text: todo.Fix.TODO[0]}) ||
+		o.Manual[1].Code != StepReplace || o.Manual[1].Why != WhyNotWritten || o.Manual[2].Why != WhyNotWritten {
 		t.Errorf("a TODO: %+v", o)
 	}
 	files, err := Build(todo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range o.Manual {
-		if !strings.Contains(string(files[0].Data), m) {
-			t.Errorf("plan.md lacks the manual step %q", m)
+	for i := range o.Manual {
+		if w := o.Manual[i].Words(); !strings.Contains(string(files[0].Data), w) {
+			t.Errorf("plan.md lacks the manual step %q", w)
 		}
+	}
+	unverified := realistic()
+	unverified.Fix.VerifiedOnFiles = false
+	if o, err = Describe(unverified); err != nil || len(o.Manual) != 2 || o.Manual[0].Why != WhyNotOnSnapshot {
+		t.Errorf("not verified on the snapshot: %+v, %v", o, err)
+	}
+	unverified.Fix.VerifiedInMemory = false
+	if o, err = Describe(unverified); err != nil || len(o.Manual) != 2 || o.Manual[0].Why != WhyNotInModel {
+		t.Errorf("not verified in the model: %+v, %v", o, err)
 	}
 	revoke := realistic()
 	revoke.Fix.Policies[1].After = ""
-	if o, err = Describe(revoke); err != nil || !o.Revokes {
+	if o, err = Describe(revoke); err != nil || !o.Revokes || len(o.Commands) != 2 || o.Commands[1].Code != StepDelete {
 		t.Errorf("a delete: %+v, %v (Describe outlines a revoke, it does not refuse it)", o, err)
 	}
 }

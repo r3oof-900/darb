@@ -49,6 +49,14 @@ archives:
         info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
       - src: docs/*.md
         info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
+      - src: docs/images/*.png
+        info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
+      # The fonts darb serve embeds are under the SIL Open Font License,
+      # which goes with them: their licences and README, at their paths.
+      - src: internal/serve/web/fonts/README.md
+        info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
+      - src: internal/serve/web/fonts/*/OFL.txt
+        info: {owner: root, group: root, mtime: "{{ .CommitDate }}"}
 
 # One SPDX SBOM per archive (syft).
 sboms:

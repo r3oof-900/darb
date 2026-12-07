@@ -89,7 +89,17 @@ var (
 	ErrNothing = errors.New("export: the fix changes nothing")
 )
 
-var ownerKinds = map[string]bool{"role": true, "user": true, "group": true}
+// OwnerKinds are the owners of the inline policies an export scripts
+// (Step.Kind).
+var OwnerKinds = []string{"role", "user", "group"}
+
+var ownerKinds = func() map[string]bool {
+	m := map[string]bool{}
+	for _, k := range OwnerKinds {
+		m[k] = true
+	}
+	return m
+}()
 
 // Build makes the export's files. A fix that is not verified (level 1,
 // and level 2 unless the scan is live) or that holds a TODO gets plan.md
@@ -111,7 +121,7 @@ func Build(in *Input) ([]File, error) {
 		steps = append(steps, s)
 	}
 	scripted := verified(in) && len(f.TODO) == 0 && len(steps) > 0
-	files := []File{{Path: "plan.md", Data: []byte(plan(in, steps, scripted, manual(in, steps, scripted)))}}
+	files := []File{{Path: "plan.md", Data: []byte(plan(in, steps, scripted, wordsOf(manual(in, steps, scripted))))}}
 	if !scripted {
 		return files, nil
 	}
@@ -130,13 +140,80 @@ func Build(in *Input) ([]File, error) {
 }
 
 // Outline is what an export holds, for its preview: the steps aws.sh
-// runs (Commands, in order) and those left to do by hand (Manual, as
-// plan.md lists them), and whether the fix removes a grant.
+// runs (Commands, in order) and those left to do by hand (Manual, in
+// plan.md's order), and whether the fix removes a grant.
 type Outline struct {
 	Scripted bool
-	Commands []string
-	Manual   []string
+	Commands []Step
+	Manual   []Step
 	Revokes  bool
+}
+
+// Step is a step of an export as a code and its values, for a page to
+// word in its language; plan.md and aws.sh word it in English (Words).
+type Step struct {
+	// Code: StepReplace, StepDelete (a policy, by Kind, Principal, Policy
+	// and Account), or StepTodo (Text, the engine's own words).
+	Code                             string
+	Kind, Principal, Policy, Account string
+	// Why a policy's step has no command (a manual step): WhyNotInModel,
+	// WhyNotOnSnapshot or WhyNotWritten; empty for a command.
+	Why  string
+	Text string
+}
+
+// The codes of a Step.
+const (
+	StepReplace = "replace_inline_policy"
+	StepDelete  = "delete_inline_policy"
+	StepTodo    = "todo"
+)
+
+// Why a policy's step has no command (Step.Why).
+const (
+	WhyNotInModel    = "not_verified_in_model"
+	WhyNotOnSnapshot = "not_verified_on_snapshot"
+	WhyNotWritten    = "steps_not_written"
+)
+
+var whyWords = map[string]string{
+	WhyNotInModel:    "darb did not verify this fix in its model",
+	WhyNotOnSnapshot: "darb did not verify this fix on the patched snapshot",
+	WhyNotWritten:    "the fix holds steps darb could not write",
+}
+
+// Words is the step in English, as plan.md and aws.sh say it (names
+// quoted).
+func (s *Step) Words() string {
+	if s.Code == StepTodo {
+		return s.Text
+	}
+	what := "replace"
+	if s.Code == StepDelete {
+		what = "delete"
+	}
+	w := fmt.Sprintf("%s the inline policy %s of %s %s (account %s)", what, Quote(s.Policy), s.Kind, Quote(s.Principal), Quote(s.Account))
+	if s.Why != "" {
+		w += ": no command written, " + whyWords[s.Why]
+	}
+	return w
+}
+
+func wordsOf(steps []Step) []string {
+	out := make([]string, 0, len(steps))
+	for i := range steps {
+		out = append(out, steps[i].Words())
+	}
+	return out
+}
+
+// stepOf: a policy step as an outline's Step (a command: no Why).
+func stepOf(s step) Step {
+	code := StepReplace
+	if s.p.After == "" {
+		code = StepDelete
+	}
+	return Step{Code: code, Kind: s.p.OwnerKind, Principal: s.p.OwnerName, Policy: s.p.Name, Account: s.p.Account}
 }
 
 // Describe outlines the export of in (the errors of Build, ErrRevoke
@@ -158,7 +235,7 @@ func Describe(in *Input) (*Outline, error) {
 	o.Scripted = verified(in) && len(f.TODO) == 0 && len(steps) > 0
 	if o.Scripted {
 		for _, s := range steps {
-			o.Commands = append(o.Commands, describe(s))
+			o.Commands = append(o.Commands, stepOf(s))
 		}
 	}
 	o.Manual = manual(in, steps, o.Scripted)
@@ -167,20 +244,25 @@ func Describe(in *Input) (*Outline, error) {
 
 // manual: what is left to do by hand: each TODO, and each policy change
 // when there is no script, with why there is none.
-func manual(in *Input, steps []step, scripted bool) []string {
-	out := append([]string{}, in.Fix.TODO...)
+func manual(in *Input, steps []step, scripted bool) []Step {
+	out := make([]Step, 0, len(in.Fix.TODO)+len(steps))
+	for _, t := range in.Fix.TODO {
+		out = append(out, Step{Code: StepTodo, Text: t})
+	}
 	if scripted {
 		return out
 	}
-	why := "the fix holds steps darb could not write"
+	why := WhyNotWritten
 	switch {
 	case !in.Fix.VerifiedInMemory:
-		why = "darb did not verify this fix in its model"
+		why = WhyNotInModel
 	case !in.Fix.VerifiedOnFiles && !in.Source.Live:
-		why = "darb did not verify this fix on the patched snapshot"
+		why = WhyNotOnSnapshot
 	}
 	for _, s := range steps {
-		out = append(out, describe(s)+": no command written, "+why)
+		st := stepOf(s)
+		st.Why = why
+		out = append(out, st)
 	}
 	return out
 }
