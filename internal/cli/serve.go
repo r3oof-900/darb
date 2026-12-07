@@ -89,18 +89,21 @@ func snapshotReport(ctx context.Context, dir string, stderr io.Writer, env *Env)
 	}
 	rep, fix, code := buildReport(ctx, f, stderr, env)
 	if fix != nil {
-		fix.src = snapshotSource(dir)
+		fix.src, fix.origin = snapshotSource(dir)
 	}
 	return rep, fix, code
 }
 
-// snapshotSource: what an export of a snapshot's fix is built on. The
-// bundle records no collection time: its manifest.json's modification
-// time stands in, said to be that.
-func snapshotSource(dir string) export.Source {
-	src := export.Source{Label: dir, CollectedNote: "the snapshot records no collection time: this is when its manifest.json was last modified"}
+// snapshotSource: what an export of a snapshot's fix is built on, for its
+// files and for the page. The bundle records no collection time: its
+// manifest.json's modification time stands in, said to be that.
+func snapshotSource(dir string) (export.Source, serve.ExportOrigin) {
+	src := export.Source{Label: dir}
+	o := serve.ExportOrigin{Snapshot: dir, Time: serve.TimeUnknown}
 	if fi, err := os.Stat(filepath.Join(dir, "manifest.json")); err == nil {
 		src.Collected = fi.ModTime().UTC()
+		src.CollectedNote = "the snapshot records no collection time: this is when its manifest.json was last modified"
+		o.Time = serve.TimeFromManifest
 	}
-	return src
+	return src, o
 }

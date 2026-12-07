@@ -181,8 +181,8 @@ Nothing is written and nothing is run; the patch is text.
 ```json
 {"fingerprint": "…", "fix": 0, "needs_revoke": false,
  "hash": "…", "expires_at": "2026-12-07T09:35:07Z",
- "source": {"live": false, "label": "…", "collected_at": "2026-11-29T17:25:05Z",
-            "collected_note": "…"},
+ "source": {"live": false, "label": {"code": "snapshot", "dir": "…"},
+            "collected_at": "2026-11-29T17:25:05Z", "note": {"code": "collected_from_mtime"}},
  "model_only": false, "revokes": true, "scripted": true,
  "commands": ["replace the inline policy 'inline' of user 'reports' (account '111122223333')"],
  "manual": [],
@@ -194,8 +194,13 @@ Builds the files of fix `fix` (its index in `remediation.fixes`) of one
 path finding, as `internal/export` writes them (docs/SERVE.md, "Exported
 fixes"), and keeps them in memory to write. Nothing is written or run.
 
-- `source`: what the files are built on: a snapshot or a live scan, its
-  label, `collected_at` (UTC, or `null`) and how that time is known.
+- `source`: what the files are built on, in codes the page words in its
+  language (the files themselves say it in English). `label` is
+  `{"code": "snapshot", "dir"}` or `{"code": "live_scan", "profile",
+  "regions", "contexts"}` (names). `collected_at` is UTC, or `null`.
+  `note.code` says how that time is known: `collected_from_mtime` (the
+  snapshot records none: its `manifest.json`'s modification time),
+  `live_scan_started`, or `collected_unknown`.
   `model_only`: a live scan's fix, verified in darb's model only.
 - `commands`: the steps `aws.sh` runs; `manual`: those `plan.md` leaves to
   you, each with why. `scripted` is false when there is no `aws.sh`.

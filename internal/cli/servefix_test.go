@@ -108,6 +108,9 @@ func TestServeSnapshotFixToExport(t *testing.T) {
 	if rep == nil {
 		t.Fatalf("exit %d", code)
 	}
+	if o := x.ExportOrigin(); o.Snapshot != dir || o.Time != serve.TimeFromManifest || o.Profile != "" {
+		t.Errorf("origin: %+v", o)
+	}
 	fp := firstPath(t, rep)
 	in, err := x.ExportInput(t.Context(), fp, 0)
 	if err != nil {
@@ -136,7 +139,11 @@ func TestServeSnapshotFixToExport(t *testing.T) {
 func TestLiveSource(t *testing.T) {
 	t.Parallel()
 	start := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
-	src := liveSource(&serve.ScanRequest{AWSProfile: "audit", Regions: []string{"us-east-1", "us-west-2"}, K8sContexts: []string{"kind-a"}}, start)
+	src, o := liveSource(&serve.ScanRequest{AWSProfile: "audit", Regions: []string{"us-east-1", "us-west-2"}, K8sContexts: []string{"kind-a"}}, start)
+	if o.Snapshot != "" || o.Profile != "audit" || strings.Join(o.Regions, ",") != "us-east-1,us-west-2" ||
+		strings.Join(o.Contexts, ",") != "kind-a" || o.Time != serve.TimeLiveStart {
+		t.Errorf("origin: %+v", o)
+	}
 	if !src.Live || src.Profile != "audit" || src.Region != "us-east-1" || !src.Collected.Equal(start) ||
 		src.Label != "live scan: AWS profile audit; regions us-east-1, us-west-2; Kubernetes contexts kind-a" {
 		t.Errorf("%+v", src)

@@ -21,7 +21,30 @@ import (
 // server sets the revoke confirmation; nothing is written or run.
 type Exporter interface {
 	ExportInput(ctx context.Context, fingerprint string, fix int) (*export.Input, error)
+	// ExportOrigin: what the scan's data is, for the page to say.
+	ExportOrigin() ExportOrigin
 }
+
+// ExportOrigin is what an export's data is, in parts the page words in
+// its language (export.Source's Label and CollectedNote are the files'
+// own English): a snapshot's directory, or a live scan's profile, regions
+// and contexts (names), and how the data's time is known (Time).
+type ExportOrigin struct {
+	Snapshot string
+	Profile  string
+	Regions  []string
+	Contexts []string
+	Time     string
+}
+
+// How an export's data time is known (ExportOrigin.Time): a snapshot's
+// manifest.json's modification time (it records none), when a live scan
+// started, or not at all.
+const (
+	TimeFromManifest = "collected_from_mtime"
+	TimeLiveStart    = "live_scan_started"
+	TimeUnknown      = "collected_unknown"
+)
 
 // ErrNoFix is an Exporter's error for a fix the remediation does not have.
 var ErrNoFix = errors.New("no such fix")
@@ -36,13 +59,11 @@ const (
 
 // preview is an export shown to the person, waiting to be written.
 type preview struct {
-	hash                 string
-	fingerprint          string
-	files                []export.File
-	live, revokes        bool
-	expires              time.Time
-	collected            time.Time
-	collectedNote, label string
+	hash          string
+	fingerprint   string
+	files         []export.File
+	live, revokes bool
+	expires       time.Time
 }
 
 // previews: the previews kept, oldest first.
@@ -100,11 +121,28 @@ type previewFile struct {
 	Content string `json:"content"`
 }
 
+// previewSource: what an export is built on, in codes the page
+// translates (as a scan's log lines): label {"code": "snapshot", "dir"}
+// or {"code": "live_scan", "profile", "regions", "contexts"}; note
+// {"code": "collected_from_mtime" | "live_scan_started" |
+// "collected_unknown"}.
 type previewSource struct {
-	Live          bool    `json:"live"`
-	Label         string  `json:"label"`
-	CollectedAt   *string `json:"collected_at"`
-	CollectedNote string  `json:"collected_note"`
+	Live        bool        `json:"live"`
+	Label       sourceLabel `json:"label"`
+	CollectedAt *string     `json:"collected_at"`
+	Note        sourceNote  `json:"note"`
+}
+
+type sourceLabel struct {
+	Code     string   `json:"code"`
+	Dir      string   `json:"dir,omitempty"`
+	Profile  string   `json:"profile,omitempty"`
+	Regions  []string `json:"regions,omitempty"`
+	Contexts []string `json:"contexts,omitempty"`
+}
+
+type sourceNote struct {
+	Code string `json:"code"`
 }
 
 // previewBody: what the export does (its steps with commands and by
@@ -128,46 +166,54 @@ type previewBody struct {
 
 const noOut = "exports are off: start darb serve with --out DIR"
 
+// toExport: a preview request, its fix to export and what its data is.
+type toExport struct {
+	req    previewRequest
+	in     *export.Input
+	origin ExportOrigin
+}
+
 // exportInput reads a preview request and gives its fix to export; on
 // false, the response is written.
-func (s *Server) exportInput(w http.ResponseWriter, r *http.Request) (*export.Input, *previewRequest, bool) {
+func (s *Server) exportInput(w http.ResponseWriter, r *http.Request) (*toExport, bool) {
 	if s.out == nil {
 		fail(w, http.StatusConflict, noOut)
-		return nil, nil, false
+		return nil, false
 	}
 	var req previewRequest
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil || dec.More() || req.Fix < 0 {
 		fail(w, http.StatusBadRequest, "the body is {\"fix\": 0, \"allow_revoke\": false}")
-		return nil, nil, false
+		return nil, false
 	}
 	fp := r.PathValue("fingerprint")
 	l := s.cur.Load()
 	if l == nil || l.exp == nil || !isPath(l.rep, fp) {
 		fail(w, http.StatusNotFound, "no path finding with this fingerprint has a fix to export")
-		return nil, nil, false
+		return nil, false
 	}
 	in, err := l.exp.ExportInput(r.Context(), fp, req.Fix)
 	switch {
 	case errors.Is(err, ErrNoFinding), errors.Is(err, ErrNoFix):
 		fail(w, http.StatusNotFound, "this finding has no such fix to export")
-		return nil, nil, false
+		return nil, false
 	case err != nil:
 		s.log.Warn("export failed", "fingerprint", fp, "error", err)
 		fail(w, http.StatusInternalServerError, "the fix could not be exported")
-		return nil, nil, false
+		return nil, false
 	}
-	return in, &req, true
+	return &toExport{req: req, in: in, origin: l.exp.ExportOrigin()}, true
 }
 
 // exportPreview builds a fix's export and keeps it to write: what it
 // does, the data it is built on, and every file whole.
 func (s *Server) exportPreview(w http.ResponseWriter, r *http.Request) {
-	in, req, ok := s.exportInput(w, r)
+	x, ok := s.exportInput(w, r)
 	if !ok {
 		return
 	}
+	in, req := x.in, &x.req
 	fp := r.PathValue("fingerprint")
 	o, err := export.Describe(in)
 	if err != nil {
@@ -175,7 +221,7 @@ func (s *Server) exportPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := previewBody{
-		Fingerprint: fp, Fix: req.Fix, Source: sourceOf(&in.Source), ModelOnly: in.Source.Live,
+		Fingerprint: fp, Fix: req.Fix, Source: sourceOf(&in.Source, &x.origin), ModelOnly: in.Source.Live,
 		Revokes: o.Revokes, Scripted: o.Scripted, Commands: nonNil(o.Commands), Manual: nonNil(o.Manual),
 		Files: []previewFile{}, OutDir: s.outPath,
 	}
@@ -202,7 +248,7 @@ func (s *Server) exportPreview(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	p := &preview{
 		hash: hashOf(fp, req.Fix, files), fingerprint: fp, files: files, live: in.Source.Live, revokes: o.Revokes,
-		expires: now.Add(previewTTL), collected: in.Source.Collected, collectedNote: in.Source.CollectedNote, label: in.Source.Label,
+		expires: now.Add(previewTTL),
 	}
 	s.previews.put(now, p)
 	body.Hash, body.ExpiresAt = p.hash, p.expires.UTC().Format(time.RFC3339)
@@ -218,9 +264,18 @@ func (s *Server) exportError(w http.ResponseWriter, fp string, err error) {
 	fail(w, http.StatusInternalServerError, "the fix could not be exported")
 }
 
-func sourceOf(src *export.Source) previewSource {
-	p := previewSource{Live: src.Live, Label: src.Label, CollectedNote: src.CollectedNote}
-	if !src.Collected.IsZero() {
+// sourceOf: the data an export is built on, as codes and names (o); its
+// time from src.
+func sourceOf(src *export.Source, o *ExportOrigin) previewSource {
+	p := previewSource{Live: src.Live, Note: sourceNote{Code: o.Time}}
+	if src.Live {
+		p.Label = sourceLabel{Code: "live_scan", Profile: o.Profile, Regions: o.Regions, Contexts: o.Contexts}
+	} else {
+		p.Label = sourceLabel{Code: "snapshot", Dir: o.Snapshot}
+	}
+	if src.Collected.IsZero() {
+		p.Note.Code = TimeUnknown
+	} else {
 		at := src.Collected.UTC().Format(time.RFC3339)
 		p.CollectedAt = &at
 	}

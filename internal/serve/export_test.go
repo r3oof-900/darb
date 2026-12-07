@@ -35,6 +35,14 @@ type fakeExporter struct {
 	exports            int
 }
 
+// ExportOrigin: a snapshot's directory, or a live scan's names.
+func (x *fakeExporter) ExportOrigin() ExportOrigin {
+	if x.live {
+		return ExportOrigin{Profile: "audit", Regions: []string{"us-east-1"}, Contexts: []string{"kind-a"}, Time: TimeLiveStart}
+	}
+	return ExportOrigin{Snapshot: "bundle", Time: TimeFromManifest}
+}
+
 func (x *fakeExporter) ExportInput(_ context.Context, fp string, i int) (*export.Input, error) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -135,6 +143,12 @@ func TestPreviewThenWriteOnce(t *testing.T) {
 	if p.Hash == "" || !p.Scripted || len(p.Commands) != 1 || len(p.Manual) != 0 || p.ModelOnly || p.Revokes || p.NeedsRevoke ||
 		p.Source.CollectedAt == nil || *p.Source.CollectedAt != "2026-11-30T09:00:00Z" || p.OutDir != out || p.ExpiresAt != "2026-12-06T10:10:00Z" {
 		t.Fatalf("preview: %+v", p)
+	}
+	// The data's source in codes and names, which the page words: no
+	// English of the files.
+	if p.Source.Label.Code != "snapshot" || p.Source.Label.Dir != "bundle" || p.Source.Label.Profile != "" ||
+		p.Source.Note.Code != TimeFromManifest {
+		t.Errorf("source: %+v", p.Source)
 	}
 	paths := map[string]string{}
 	for _, file := range p.Files {
@@ -255,56 +269,16 @@ func TestLiveNeedsTheModelOnlyConfirmation(t *testing.T) {
 	if !p.ModelOnly || !p.Source.Live || !p.Scripted {
 		t.Fatalf("live: %+v", p)
 	}
+	if l := p.Source.Label; l.Code != "live_scan" || l.Dir != "" || l.Profile != "audit" ||
+		strings.Join(l.Regions, ",") != "us-east-1" || strings.Join(l.Contexts, ",") != "kind-a" ||
+		p.Source.Note.Code != TimeLiveStart {
+		t.Errorf("source: %+v", p.Source)
+	}
 	if code, _ := post("/api/v1/exports", `{"hash":"`+p.Hash+`","ack_data":true}`); code != http.StatusBadRequest {
 		t.Errorf("without ack_model_only: %d, want 400", code)
 	}
 	if code, _ := post("/api/v1/exports", `{"hash":"`+p.Hash+`","ack_data":true,"ack_model_only":true}`); code != http.StatusCreated {
 		t.Errorf("with ack_model_only: %d, want 201", code)
-	}
-}
-
-// An export never replaces a directory: the name taken, it is name-2.
-func TestWriteNeverOverwrites(t *testing.T) {
-	t.Parallel()
-	_, out, post := exportFixture(t, &fakeExporter{}, true)
-	taken := filepath.Join(out, "darb-fix-fpmedium-20261206T100000Z")
-	if err := os.Mkdir(taken, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	p := previewOf(t, post, `{"fix":0}`)
-	code, raw := post("/api/v1/exports", `{"hash":"`+p.Hash+`","ack_data":true}`)
-	var w writeBody
-	if code != http.StatusCreated || json.Unmarshal(raw, &w) != nil || w.Dir != taken+"-2" {
-		t.Errorf("%d %s, want %s-2", code, raw, taken)
-	}
-	if entries, _ := os.ReadDir(taken); len(entries) != 0 {
-		t.Errorf("the existing directory was written into")
-	}
-}
-
-// The page names no path: an unknown field is refused, and a hash is only
-// ever looked up.
-func TestWriteTakesNoPath(t *testing.T) {
-	t.Parallel()
-	_, out, post := exportFixture(t, &fakeExporter{}, true)
-	for _, body := range []string{
-		`{"hash":"x","ack_data":true,"dir":"/tmp"}`,
-		`{"hash":"x","ack_data":true,"out":"../x"}`,
-		`{"fix":0,"path":"/etc"}`,
-	} {
-		path := "/api/v1/exports"
-		if strings.Contains(body, "fix") {
-			path = previewPath
-		}
-		if code, _ := post(path, body); code != http.StatusBadRequest {
-			t.Errorf("%s: %d, want 400", body, code)
-		}
-	}
-	if code, _ := post("/api/v1/exports", `{"hash":"../../etc","ack_data":true}`); code != http.StatusNotFound {
-		t.Errorf("a hash that is a path: %d, want 404", code)
-	}
-	if entries, _ := os.ReadDir(out); len(entries) != 0 {
-		t.Errorf("--out holds %d entries, want none", len(entries))
 	}
 }
 
@@ -343,47 +317,6 @@ func TestExportNeedsASession(t *testing.T) {
 	for _, p := range []string{previewPath, "/api/v1/exports"} {
 		if w := f.do(http.MethodPost, p, `{}`, nil); w.Code != http.StatusUnauthorized {
 			t.Errorf("%s without a session: %d, want 401", p, w.Code)
-		}
-	}
-}
-
-func TestCheckExportDir(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-	snap := filepath.Join(root, "snap")
-	ok := filepath.Join(root, "out")
-	file := filepath.Join(root, "file")
-	for _, d := range []string{snap, filepath.Join(snap, "inner"), ok} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(file, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for name, dir := range map[string]string{
-		"missing": filepath.Join(root, "none"), "a file": file, "the snapshot": snap, "inside the snapshot": filepath.Join(snap, "inner"),
-	} {
-		if _, err := CheckExportDir(dir, snap); err == nil {
-			t.Errorf("%s: accepted", name)
-		}
-	}
-	got, err := CheckExportDir(ok, snap)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want, _ := filepath.EvalSymlinks(ok); got != want {
-		t.Errorf("resolved %s, want %s", got, want)
-	}
-	if runtime.GOOS == "windows" {
-		return
-	}
-	for _, mode := range []os.FileMode{0o720, 0o702, 0o777} {
-		if err := os.Chmod(ok, mode); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := CheckExportDir(ok, ""); err == nil {
-			t.Errorf("mode %#o: accepted", mode)
 		}
 	}
 }

@@ -164,19 +164,45 @@ export function open(fp) {
   load(false);
 }
 
+// How the data's time is known (source.note.code), each a sentence of the
+// page's own.
+const NOTES = new Set(["collected_from_mtime", "live_scan_started", "collected_unknown"]);
+
 // source: what the export is built on: a snapshot or a live scan, its
-// label, when it was collected and how that is known.
+// label, when it was collected and how that is known. The server sends
+// codes and names; the page words them (names kept left to right).
 function source(p) {
   const s = p.source;
+  const note = s.note && NOTES.has(s.note.code) ? s.note.code : "collected_unknown";
   return el(
     "div",
     { cls: "export-source" },
     el("span", { cls: "export-label", text: s.live ? t("exportLive") : t("exportSnapshot") }),
     el("p", {}, ...tx("exportCollected", { time: ltr(when(s.collected_at), "mono") })),
-    free(s.label, "mono"),
-    s.collected_note ? free(s.collected_note) : null,
+    el("p", {}, ...label(s.label || {})),
+    el("p", { cls: "hint", text: t("exportNote_" + note) }),
     el("p", { cls: "hint", text: t("exportCheckBefore") }),
   );
+}
+
+// label: a snapshot's directory, or a live scan's profile, regions and
+// contexts, as parts.
+function label(l) {
+  if (l.code !== "live_scan") {
+    return tx("exportSrcDir", { dir: ltr(l.dir || "", "mono") });
+  }
+  const parts = [];
+  const list = (xs) => ltr(xs.join(", "), "mono");
+  if (l.profile) {
+    parts.push(tx("exportSrcProfile", { name: ltr(l.profile, "mono") }));
+    if (l.regions && l.regions.length) {
+      parts.push(tx("exportSrcRegions", { list: list(l.regions) }));
+    }
+  }
+  if (l.contexts && l.contexts.length) {
+    parts.push(tx("exportSrcContexts", { list: list(l.contexts) }));
+  }
+  return parts.flatMap((x, i) => (i ? [t("exportSrcSep"), ...x] : x));
 }
 
 function warn(text) {

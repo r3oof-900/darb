@@ -15,13 +15,14 @@ import (
 // on demand, from that scan's inputs, load and analysis (scan --fixes's
 // remediation of one finding), and gives a fix to export. One at a time:
 // they are shared. Each remediation is kept: a finding is remediated once.
-// src is the data the scan read (export.Source): what an export says it is
-// built on.
+// src is the data the scan read (export.Source): what an export's files
+// say it is built on; origin is the same for the page, which words it.
 type fixer struct {
-	in  *app.Inputs
-	l   *app.Loaded
-	a   *app.Analysis
-	src export.Source
+	in     *app.Inputs
+	l      *app.Loaded
+	a      *app.Analysis
+	src    export.Source
+	origin serve.ExportOrigin
 
 	mu     sync.Mutex
 	done   map[string]*app.Remediation
@@ -82,3 +83,6 @@ func (x *fixer) ExportInput(ctx context.Context, fp string, i int) (*export.Inpu
 	}
 	return in, nil
 }
+
+// ExportOrigin: what the scan's data is, for the page.
+func (x *fixer) ExportOrigin() serve.ExportOrigin { return x.origin }
