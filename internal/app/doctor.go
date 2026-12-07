@@ -159,7 +159,7 @@ func (o *DoctorOptions) llm() DoctorCheck {
 		}
 		return DoctorCheck{"LLM", status, strings.Join(parts, "; ") + "; --llm is off by default"}
 	}
-	r, err := ResolveLLM(o.LLM, o.LLMConfig, o.Getenv)
+	r, err := ResolveLLM(&o.LLM, o.LLMConfig, o.Getenv)
 	if err != nil {
 		return DoctorCheck{"LLM", DoctorFail, err.Error()}
 	}
