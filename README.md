@@ -13,8 +13,9 @@ ARN), every path its **cheapest fix** (a weighted minimum cut), and
 Principles: no number without evidence; anything that cannot be evaluated is
 **UNKNOWN**, never safe; scanning is read-only and never modifies your files.
 
-> **Status: under development, before 1.0.** One pre-release is published,
-> [v0.1.0-rc.1](https://github.com/r3oof-900/darb/releases/tag/v0.1.0-rc.1).
+> **Status: under development, before 1.0.** The latest release is
+> [v0.1.0](https://github.com/r3oof-900/darb/releases/tag/v0.1.0)
+> (2026-12-05).
 > Not yet tested against a real AWS account or cluster: only fixtures, fakes,
 > LocalStack and kind. The bundled AWS managed-policy snapshot holds every AWS
 > managed policy at its default version as of 2026-11-23 (1622 policies); one
