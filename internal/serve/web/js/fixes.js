@@ -9,7 +9,7 @@
 
 import { get } from "./api.js";
 import { $, el, free } from "./dom.js";
-import { num, ruleTitle, t } from "./i18n.js";
+import { ruleTitle, t } from "./i18n.js";
 import { ensure, kicker, pills, present, sevChip, step } from "./findings.js";
 import { isDecision, pathsText, stepKey } from "./overview.js";
 
@@ -60,10 +60,9 @@ export async function draw(loadedAt) {
 // summaryText: "N changes close M of P attack paths · cost C", and the
 // decisions apart: "· D decisions decide K paths".
 export function summaryText(s) {
-  const parts = [t("fixesSub", { n: num(s.changes), m: num(s.closed), p: num(s.paths), c: num(s.cost) })];
+  const parts = [t("fixesSub", { n: s.changes, m: s.closed, p: s.paths, c: s.cost })];
   if (s.decisions) {
-    const key = s.decisions === 1 ? "decidesSubOne" : s.decisions === 2 ? "decidesSubTwo" : "decidesSubN";
-    parts.push(t(key, { d: num(s.decisions), paths: pathsText(s.decided) }));
+    parts.push(t("decidesSub", { n: s.decisions, paths: pathsText(s.decided) }));
   }
   return parts.join(" · ");
 }
@@ -91,7 +90,7 @@ function change(c, n) {
   const li = step(c.step, n);
   const count = c.paths.length;
   li.querySelector(".step-body").append(
-    el("span", { cls: "step-label", text: count === 1 ? t("inFixOfOne") : t("inFixOfN", { n: num(count) }) }),
+    el("span", { cls: "step-label", text: t("inFixOf", { n: count }) }),
     el(
       "div",
       { cls: "fix-paths" },
@@ -113,7 +112,7 @@ function closing(f, key) {
   }
   const note = [];
   if (others) {
-    note.push(others === 1 ? t("withOther") : t("withOthers", { n: num(others) }));
+    note.push(t("withOthers", { n: others }));
   }
   if (decided) {
     note.push(t("afterDecision"));

@@ -5,7 +5,7 @@
 
 import { APIError, post, stream } from "./api.js";
 import { $, chain, el, free, icon, ltr, setVars, shown } from "./dom.js";
-import { num, t, tx } from "./i18n.js";
+import { t, tx } from "./i18n.js";
 import { pathName } from "./overview.js";
 
 const SERVICES = {
@@ -138,12 +138,15 @@ function apply(type, data) {
     case "service_started": {
       const key = [data.source, data.service, data.region].join("|");
       view.services.set(key, { ...data, state: "running" });
-      view.current = data.service;
+      view.current = key;
       break;
     }
     case "service_done": {
       const key = [data.source, data.service, data.region].join("|");
-      view.services.set(key, { ...data, state: data.failed ? "gaps" : "done" });
+      view.services.set(key, { ...data, state: data.cancelled ? "cancelled" : data.failed ? "gaps" : "done" });
+      if (view.current === key) {
+        view.current = runningService();
+      }
       blip(false);
       break;
     }
@@ -152,8 +155,8 @@ function apply(type, data) {
         where: data.service ? where(data) : "",
         api: data.api || "",
         detail: data.detail || "",
-        count: num(data.count || 0),
-        kept: num(data.kept || 0),
+        n: data.count || 0,
+        kept: data.kept || 0,
       });
       break;
     case "path_found":
@@ -165,15 +168,36 @@ function apply(type, data) {
       view.state = "done";
       view.phase = "done";
       view.paths = data.paths;
-      addLog("ok", "logComplete", { n: num(data.paths) });
+      addLog("ok", "logComplete", { n: data.paths });
       finish(true);
       break;
     case "error":
       // The scan_cancelled or scan_failed log line (with the error) came just before.
       view.state = data.cancelled ? "cancelled" : "failed";
+      if (data.cancelled) {
+        // A service that never ended was cut short: cancelled, not done.
+        for (const s of view.services.values()) {
+          if (s.state === "running") {
+            s.state = "cancelled";
+          }
+        }
+      }
+      view.current = "";
       finish(false);
       break;
   }
+}
+
+// runningService: the key of the last service started that has not ended
+// ("" for none): the headline's service.
+function runningService() {
+  let last = "";
+  for (const [key, s] of view.services) {
+    if (s.state === "running") {
+      last = key;
+    }
+  }
+  return last;
 }
 
 function finish(ok) {
@@ -273,7 +297,7 @@ export function render() {
   $("pause-label").textContent = view.paused ? t("resume") : t("pause");
   const started = view.state !== "idle";
   shown($("progress"), started);
-  $("progress-text").textContent = t("calls", { calls: num(view.progress.calls), failed: num(view.progress.failed) });
+  $("progress-text").textContent = t("calls", { n: view.progress.calls, failed: view.progress.failed });
   const p = pct();
   $("progress-pct").textContent = p + "%";
   setVars($("bar-fill"), { "--pct": p + "%" });
@@ -295,12 +319,13 @@ function head(run) {
   } else if (run) {
     tagText = t("live");
     tagCls = "live-tag";
-    const svc = SERVICES[view.current];
+    const cur = view.services.get(view.current);
+    const svc = cur && cur.state === "running" ? SERVICES[cur.service] : null;
     headline = view.phase === "collect" && svc ? t("scanning") + " " + svc[0] + "…" : t("phase_" + (view.phase || "connect")) + "…";
   } else if (view.state === "done") {
     tagText = t("done");
     tagCls = "done-tag";
-    headline = t("complete", { n: num(view.paths) });
+    headline = t("complete", { n: view.paths });
   } else if (view.state === "failed") {
     tagText = t("failedTag");
     tagCls = "failed-tag";
@@ -323,8 +348,11 @@ function head(run) {
 
 function serviceCard(s) {
   const [name, ic] = SERVICES[s.service] || [s.service, "findings"];
-  const state = s.state === "running" ? t("scanningNow") : s.state === "gaps" ? t("svcGaps") : t("svcDone");
-  const stIcon = s.state === "running" ? "spinner" : s.state === "gaps" ? "warn" : "check";
+  const [state, stIcon] = {
+    running: [t("scanningNow"), "spinner"],
+    gaps: [t("svcGaps"), "warn"],
+    cancelled: [t("svcCancelled"), "stop"],
+  }[s.state] || [t("svcDone"), "check"];
   return el(
     "div",
     { cls: "service " + s.state, attrs: { title: where(s) } },

@@ -62,7 +62,7 @@ func awsScript(in *Input, steps []step) (string, error) {
 	}
 	var b strings.Builder
 	b.WriteString("#!/usr/bin/env bash\n")
-	comment(&b, header(in))
+	comment(&b, header(in, true))
 	b.WriteString("\nset -euo pipefail\n\n")
 	comment(&b, "The tools this script needs; it stops before any step without one.")
 	for _, tool := range []struct{ name, why string }{
@@ -99,8 +99,10 @@ func awsScript(in *Input, steps []step) (string, error) {
 	return b.String(), nil
 }
 
-// header: what the files are built on, said first in each of them.
-func header(in *Input) string {
+// header: what the files are built on, said first in each of them. A fix
+// with no script (scripted false) has no before/ and nothing to run: its
+// header says so, and leaves how it was verified to plan.md.
+func header(in *Input, scripted bool) string {
 	src := "snapshot"
 	if in.Source.Live {
 		src = "live scan"
@@ -113,17 +115,21 @@ func header(in *Input) string {
 	if in.Source.CollectedNote != "" {
 		note = " (" + in.Source.CollectedNote + ")"
 	}
+	head := fmt.Sprintf("darb fix export: %s, finding %s.\n"+
+		"Built on data from a %s, %s, collected %s%s.\n",
+		commentText(in.Finding.Rule), commentText(in.Finding.Fingerprint), src, commentText(in.Source.Label), when, commentText(note))
+	if !scripted {
+		return head + "Check that the account still matches this data before changing anything by hand.\n" +
+			"darb ran nothing: the steps in plan.md are yours to do by hand."
+	}
 	verified := "Verified in darb's model and on the patched snapshot, rescanned."
 	if in.Source.Live {
 		verified = "Verified in darb's model only: a live scan has no files to rescan."
 	}
-	return fmt.Sprintf("darb fix export: %s, finding %s.\n"+
-		"Built on data from a %s, %s, collected %s%s.\n"+
-		"Check that the current state matches before/ before running: each step\n"+
-		"below reads the account's document first and stops if it differs.\n"+
-		"%s\n"+
-		"darb ran nothing: you run this, with credentials allowed to change IAM.",
-		commentText(in.Finding.Rule), commentText(in.Finding.Fingerprint), src, commentText(in.Source.Label), when, commentText(note), verified)
+	return head + "Check that the current state matches before/ before running: each step\n" +
+		"below reads the account's document first and stops if it differs.\n" +
+		verified + "\n" +
+		"darb ran nothing: you run this, with credentials allowed to change IAM."
 }
 
 // commands: the read command of a step's policy, and the replace (or the

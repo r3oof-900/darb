@@ -61,7 +61,7 @@ func (f *fakeScanner) Scan(ctx context.Context, req *ScanRequest, feed *Feed) (*
 	}
 	feed.Log(&LogLine{Level: LogWarn, Code: CodeCallFailed, Service: "kms", Region: "us-east-1", API: "ListKeys", Detail: secretText()})
 	feed.ServiceStarted("k8s-live", "kubernetes", "kind-a")
-	feed.ServiceDone("aws-live", "iam", "", false)
+	feed.ServiceDone("aws-live", "iam", "", false, false)
 	feed.Log(&LogLine{Level: LogOK, Code: CodeServiceDone, Service: "iam"})
 	if f.started != nil {
 		close(f.started)

@@ -6,7 +6,7 @@
 
 import { APIError, post } from "./api.js";
 import { el, free, icon, ltr } from "./dom.js";
-import { num, t, tx } from "./i18n.js";
+import { t, tx } from "./i18n.js";
 
 let exportDir = null; // GET /api/v1/status's export_dir: null when --out is not set
 
@@ -26,7 +26,8 @@ export function configure(btn, fp, hasFix) {
     btn.title = t("exportNoFix");
   } else {
     btn.disabled = false;
-    btn.title = t("exportHint", { dir: exportDir });
+    // A title is text only: the folder is isolated by FSI … PDI.
+    btn.title = t("exportHint", { dir: "\u2068" + exportDir + "\u2069" });
   }
 }
 
@@ -53,10 +54,13 @@ export function open(fp) {
   const close = el("button", { cls: "ghost pressable", attrs: { type: "button" }, text: t("exportClose") });
   const write = el("button", { cls: "primary pressable", attrs: { type: "button", disabled: true } }, icon("lock", 15), t("exportWrite"));
   const foot = el("div", { cls: "actions" }, close, write);
+  // What the export asks of you: set once the preview says whether it has
+  // an aws.sh (steps with commands) or only plan.md (steps by hand).
+  const runs = el("p", { cls: "hint" });
   const dialog = el(
     "dialog",
     { cls: "export", attrs: { "aria-label": t("exportTitle") } },
-    el("div", { cls: "export-head" }, el("h2", { text: t("exportTitle") }), el("p", { cls: "hint", text: t("exportNothingRuns") })),
+    el("div", { cls: "export-head" }, el("h2", { text: t("exportTitle") }), runs),
     body,
     error,
     foot,
@@ -78,6 +82,7 @@ export function open(fp) {
     }
   };
   const show = (p) => {
+    runs.replaceChildren(...(scripted(p) ? tx("exportNothingRuns", { script: file("aws.sh") }) : tx("exportNothingRunsManual", { plan: file("plan.md") })));
     const kids = [source(p)];
     if (p.model_only) {
       kids.push(warn(t("exportModelOnly")));
@@ -101,8 +106,8 @@ export function open(fp) {
       body.replaceChildren(...kids);
       return;
     }
-    kids.push(el("h3", { cls: "export-sub", text: t("exportFiles", { n: num(p.files.length) }) }));
-    kids.push(...p.files.map(file));
+    kids.push(el("h3", { cls: "export-sub" }, el("span", {}, ...tx("exportFiles", { n: p.files.length }))));
+    kids.push(...p.files.map(section));
     const acks = [tick(null, false, tx("exportAckData", { time: ltr(when(p.source.collected_at), "mono") }))];
     if (p.model_only) {
       acks.push(tick(t("exportAckModelOnly"), false));
@@ -138,7 +143,7 @@ export function open(fp) {
       };
       try {
         const w = await post("/api/v1/exports", req);
-        done(w);
+        done(w, scripted(p));
       } catch (e) {
         if (e instanceof APIError && e.status === 404) {
           const again = el("button", { cls: "ghost pressable", attrs: { type: "button" }, text: t("exportAgain") });
@@ -151,17 +156,32 @@ export function open(fp) {
       }
     };
   };
-  const done = (w) => {
+  const done = (w, withScript) => {
     write.hidden = true;
     body.replaceChildren(
       el("p", { cls: "export-done" }, icon("check", 16), t("exportDone")),
       ltr(w.dir, "mono export-dir"),
-      el("ul", { cls: "export-list" }, ...w.files.map((f) => el("li", {}, ltr(f, "mono")))),
-      el("p", { cls: "hint", text: t("exportRunHint") }),
+      el("ul", { cls: "export-list" }, ...w.files.map((f) => el("li", {}, file(f)))),
+      el(
+        "p",
+        { cls: "hint" },
+        ...(withScript ? tx("exportRunHint", { plan: file("plan.md"), script: file("aws.sh") }) : tx("exportRunHintManual", { plan: file("plan.md") })),
+      ),
     );
   };
   dialog.showModal();
   load(false);
+}
+
+// scripted: the export has an aws.sh, so steps with commands; without
+// one it is plan.md alone, and nothing it says names aws.sh or before/.
+function scripted(p) {
+  return p.commands.length > 0;
+}
+
+// file: a file or folder name in a sentence, isolated left to right.
+function file(name) {
+  return ltr(name, "mono");
 }
 
 // How the data's time is known (source.note.code), each a sentence of the
@@ -181,7 +201,7 @@ function source(p) {
     el("p", {}, ...tx("exportCollected", { time: ltr(when(s.collected_at), "mono") })),
     el("p", {}, ...label(s.label || {})),
     el("p", { cls: "hint", text: t("exportNote_" + note) }),
-    el("p", { cls: "hint", text: t("exportCheckBefore") }),
+    el("p", { cls: "hint" }, ...(scripted(p) ? tx("exportCheckBefore", { before: file("before/") }) : [t("exportCheckManual")])),
   );
 }
 
@@ -239,7 +259,7 @@ function step(s) {
 }
 
 // steps: the steps aws.sh runs (with commands) apart from those plan.md
-// leaves to you (by hand).
+// leaves to you (by hand). With no aws.sh, the steps by hand alone.
 function steps(p) {
   const list = (items, kind) =>
     items.length
@@ -251,22 +271,20 @@ function steps(p) {
           ),
         )
       : el("p", { cls: "hint", text: t("exportNone") });
-  return el(
-    "div",
-    { cls: "export-plan" },
-    el("h3", { cls: "export-sub" }, icon("check", 14), t("exportWithCommands", { n: num(p.commands.length) })),
-    list(p.commands, "cmd"),
-    el("h3", { cls: "export-sub" }, icon("wrench", 14), t("exportByHand", { n: num(p.manual.length) })),
-    list(p.manual, "manual"),
-  );
+  const kids = [];
+  if (scripted(p)) {
+    kids.push(el("h3", { cls: "export-sub" }, icon("check", 14), el("span", {}, ...tx("exportWithCommands", { script: file("aws.sh"), n: p.commands.length }))), list(p.commands, "cmd"));
+  }
+  kids.push(el("h3", { cls: "export-sub" }, icon("wrench", 14), el("span", {}, ...tx("exportByHand", { plan: file("plan.md"), n: p.manual.length }))), list(p.manual, "manual"));
+  return el("div", { cls: "export-plan" }, ...kids);
 }
 
-// file: one file, whole, left to right.
-function file(f) {
+// section: one file, whole, left to right.
+function section(f) {
   return el(
     "section",
     { cls: "export-file" },
-    el("div", { cls: "export-file-head" }, ltr(f.path, "mono"), el("span", { cls: "hint", text: t("exportLines", { n: num(f.content.split("\n").length - 1) }) })),
+    el("div", { cls: "export-file-head" }, file(f.path), el("span", { cls: "hint" }, ...tx("exportLines", { n: f.content.split("\n").length - 1 }))),
     el("pre", { cls: "mono", attrs: { dir: "ltr", tabindex: 0 }, text: f.content }),
   );
 }

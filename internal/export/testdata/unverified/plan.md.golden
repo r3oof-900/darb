@@ -9,13 +9,11 @@
 ```text
 darb fix export: PATH-001, finding a1b2c3d4e5f60718.
 Built on data from a snapshot, snapshot/aws, collected 2026-11-30T09:15:00Z (the modification time of manifest.json).
-Check that the current state matches before/ before running: each step
-below reads the account's document first and stops if it differs.
-Verified in darb's model and on the patched snapshot, rescanned.
-darb ran nothing: you run this, with credentials allowed to change IAM.
+Check that the account still matches this data before changing anything by hand.
+darb ran nothing: the steps in plan.md are yours to do by hand.
 ```
 
-**Check that the current state matches `before/` before running anything.**
+**Check that the account still matches this data before changing anything by hand.**
 
 ## Verification
 

@@ -189,6 +189,7 @@ generates. Rules for reading the table:
 | `internal/serve/browser` | entry | — (leaf) | — | std: `os/exec` |
 | `internal/verify` | core | `internal/model`, `internal/eval`, `internal/graph`, `internal/access`, `internal/paths`, `internal/rules`, `internal/remediate`, `internal/findings` | — | — |
 | `internal/version` | pure | — (leaf) | — | std: `runtime/debug` |
+| `internal/webrun` | tooling | — (leaf) | — | std: `os/exec` |
 | `pkg/schema` | pure | — (leaf) | — | — |
 | `tools/archgen` | tooling | `internal/archtest` | — | — |
 | `tools/benchgate` | tooling | — (leaf) | — | — |

@@ -112,6 +112,23 @@ These change `darb remediate` and `darb scan --fixes` output.
 - **A Kubernetes object read from a live cluster**: a change to it made the
   remediation fail. It is now a TODO naming the change to make in the
   cluster.
+- **A bucket read from the account** (snapshot or live scan) whose fix
+  turns on `RestrictPublicBuckets` was said to be "not defined in
+  Terraform". Its TODO now says the bucket is read from the account and
+  names the command (`aws s3api put-public-access-block --bucket …`,
+  keeping its other three settings). A bucket of a Terraform plan keeps
+  the old text.
+
+### Known limitations
+
+- In the Arabic interface, the engine's own text is English: a finding's
+  explanation, its evidence, what decides it and a fix's TODO. darb writes
+  that text once, for every output (#60).
+- `aws.sh` has commands for the inline policies of roles, users and groups
+  only. Every other change (a trust policy; a bucket, key, secret or
+  parameter policy; a managed policy; a Kubernetes object) is a step by
+  hand in `plan.md`, and an export with no command step is `plan.md`
+  alone.
 
 ## v0.1.0 (2026-12-05)
 

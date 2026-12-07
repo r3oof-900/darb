@@ -226,6 +226,12 @@ func TestUnverifiedIsPlanOnly(t *testing.T) {
 		if len(files) != 1 || files[0].Path != "plan.md" {
 			t.Errorf("%s: %d files, want plan.md only", name, len(files))
 		}
+		// No aws.sh and no before/: plan.md names neither.
+		for _, s := range []string{"aws.sh", "before/", "Verified in darb's model and on the patched snapshot"} {
+			if strings.Contains(string(files[0].Data), s) {
+				t.Errorf("%s: plan.md says %q:\n%s", name, s, files[0].Data)
+			}
+		}
 	}
 	live := realistic()
 	live.Source.Live, live.Fix.VerifiedOnFiles = true, false
