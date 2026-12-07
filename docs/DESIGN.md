@@ -1969,10 +1969,16 @@ every edge they grant).
   module names the module call's input (file:line) in a TODO; a statement
   added to, or removed from, an instance of `count`/`for_each`, or added in a
   module used by several calls, is a TODO (it would change every instance).
-- **Snapshots and live accounts**: the complete JSON policy document, ready
-  for `aws iam put-role-policy` (or `delete-role-policy` when no statement
-  remains), never a Terraform diff; level 2 writes it into a copy of the
-  snapshot.
+- **Snapshots and live accounts**: an inline policy of a role, user or
+  group gets the complete JSON policy document, ready for `aws iam
+  put-role-policy`, `put-user-policy` or `put-group-policy` (or the matching
+  `delete-…-policy` when no statement remains), never a Terraform diff;
+  level 2 writes it into a copy of the snapshot (every change to one file
+  in one copy). Any other policy of an account is a TODO that says what it
+  is and the API that replaces it: a managed policy (a new policy version),
+  a trust policy (`update-assume-role-policy`), a bucket policy
+  (`put-bucket-policy`), a key policy (`put-key-policy`), a secret's or a
+  parameter's resource policy (`put-resource-policy`).
 - **Kubernetes manifests**: line edits at the lines a YAML parser locates
   (remove `hostNetwork`, `type: ClusterIP`).
 - **UNKNOWN paths are not patched**: the remediation lists what would decide

@@ -31,7 +31,7 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	logs := &bytes.Buffer{}
 	c := &clock{t: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)}
-	s, err := newServer(testPort, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})), c.now, nil)
+	s, err := newServer(testPort, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})), c.now, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

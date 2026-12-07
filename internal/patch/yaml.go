@@ -106,7 +106,7 @@ func lineOffset(src []byte, n int) int {
 // removeHostNetwork deletes the `hostNetwork: true` line of the workload.
 func (p *patcher) removeHostNetwork(e *remediate.Edit) error {
 	src := e.Workload.Source()
-	t, err := p.text(src.File())
+	t, err := p.manifest(src, "remove hostNetwork from its pod spec in the cluster")
 	if err != nil {
 		return err
 	}
@@ -133,7 +133,7 @@ func (p *patcher) removeHostNetwork(e *remediate.Edit) error {
 // key, at its indentation.
 func (p *patcher) disableTokenMount(e *remediate.Edit) error {
 	src := e.Workload.Source()
-	t, err := p.text(src.File())
+	t, err := p.manifest(src, "set automountServiceAccountToken: false in its pod spec in the cluster")
 	if err != nil {
 		return err
 	}
@@ -164,7 +164,7 @@ func (p *patcher) disableTokenMount(e *remediate.Edit) error {
 // type is not on a line of its own, is changed by hand.
 func (p *patcher) removeExposure(e *remediate.Edit) error {
 	src := e.Exposure.Source()
-	t, err := p.text(src.File())
+	t, err := p.manifest(src, "make it type ClusterIP in the cluster")
 	if err != nil {
 		return err
 	}

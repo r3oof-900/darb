@@ -190,39 +190,40 @@ func scan(ctx context.Context, args []string, stdout, stderr io.Writer, env *Env
 	if !ok {
 		return ExitUsage
 	}
-	rep, code := buildReport(ctx, f, stderr, env)
+	rep, _, code := buildReport(ctx, f, stderr, env)
 	if rep == nil {
 		return code
 	}
 	return write(rep, f.format, f.output, stdout, stderr)
 }
 
-// buildReport runs the scan f describes and returns its report, or nil and
-// the exit code. darb scan writes it; darb serve --snapshot serves it.
-func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) (*schema.Report, ExitCode) {
+// buildReport runs the scan f describes and returns its report and the
+// fixer of its path findings, or nil and the exit code. darb scan writes
+// the report; darb serve serves both.
+func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) (*schema.Report, *fixer, ExitCode) {
 	cfg, err := app.LoadConfig(f.root, f.cfg, f.cfg != "")
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
-		return nil, ExitUsage
+		return nil, nil, ExitUsage
 	}
 	in := inputs(f, cfg)
 	f.observe.phase("connect")
 	if f.aws.live {
 		if in.AWSLive, err = f.aws.options(ctx, env); err != nil {
 			_, _ = fmt.Fprintln(stderr, "darb:", err)
-			return nil, ExitUsage
+			return nil, nil, ExitUsage
 		}
 	}
 	if in.K8sLive, err = f.k8s.clusters(ctx, env, &f.aws, stderr); err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
-		return nil, ExitUsage
+		return nil, nil, ExitUsage
 	}
 	in.Progress = f.observe.collected()
 	f.observe.phase("collect")
 	l, err := app.Load(ctx, in)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
-		return nil, loadExit(err)
+		return nil, nil, loadExit(err)
 	}
 	logLoaded(env.logger(), f, l)
 	f.observe.phase("analyze")
@@ -230,13 +231,13 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 	a, err := app.Analyze(l, cfg, f.failOn)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
-		return nil, ExitInternal
+		return nil, nil, ExitInternal
 	}
 	logAnalysis(env.logger(), a, time.Since(start))
 	t, err := triage(f)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
-		return nil, ExitUsage
+		return nil, nil, ExitUsage
 	}
 	app.ApplyTriage(a, t, f.failOn)
 	f.observe.phase("report")
@@ -244,14 +245,14 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 	if f.fixes {
 		if err := app.AttachFixes(ctx, in, l, a, rep); err != nil {
 			_, _ = fmt.Fprintln(stderr, "darb:", err)
-			return nil, ExitInternal
+			return nil, nil, ExitInternal
 		}
 	}
 	if f.llm.provider != "" {
 		p, opts, err := f.llm.explainer(env)
 		if err != nil {
 			_, _ = fmt.Fprintln(stderr, "darb:", err)
-			return nil, ExitUsage
+			return nil, nil, ExitUsage
 		}
 		app.ExplainReport(ctx, rep, p, opts.RedactIdentifiers)
 	}
@@ -259,7 +260,7 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 	if f.timestamps {
 		rep.GeneratedAt = env.now().UTC().Format(time.RFC3339)
 	}
-	return rep, ExitOK
+	return rep, &fixer{in: in, l: l, a: a}, ExitOK
 }
 
 // triage reads the suppression file and the baseline report.

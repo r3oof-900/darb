@@ -116,6 +116,10 @@ func Remediate(ctx context.Context, in *Inputs, l *Loaded, a *Analysis, fp strin
 	return order(fixes), nil
 }
 
+// NoteLiveNotRescanned is why level 2 does not run on live data: the fix
+// is verified in darb's model only.
+const NoteLiveNotRescanned = "not run: a live scan has no files to patch and rescan; verified in darb's model only"
+
 // NoteIntended is the advice given with an unverified root cause.
 const NoteIntended = "declare intended_access to get a verified root-cause fix"
 
@@ -177,6 +181,10 @@ func finishFix(ctx context.Context, in *Inputs, l *Loaded, r *Remediation) error
 // parsing on.
 func rescan(ctx context.Context, in *Inputs, r *Remediation) verify.Outcome {
 	switch {
+	case in.AWSLive != nil || len(in.K8sLive) > 0:
+		// Rescanning would collect the account or cluster again, unchanged:
+		// a live scan has no files to patch.
+		return verify.Outcome{Reasons: []string{NoteLiveNotRescanned}}
 	case !r.Patch.Complete():
 		return verify.Outcome{Reasons: append([]string{"the patch is incomplete (TODO)"}, r.Patch.TODO...)}
 	case len(in.TerraformPlans) > 0 && slices.ContainsFunc(r.Patch.Files, func(f patch.FileChange) bool { return strings.HasSuffix(f.Path, ".tf") }):
@@ -187,16 +195,28 @@ func rescan(ctx context.Context, in *Inputs, r *Remediation) verify.Outcome {
 		return verify.Outcome{Reasons: []string{err.Error()}}
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if cerr := copyInputs(in, dir); cerr != nil {
+	snaps, cerr := copyInputs(in, dir)
+	if cerr != nil {
 		return verify.Outcome{Reasons: []string{"copying the inputs: " + cerr.Error()}}
 	}
 	for _, f := range slices.Concat(r.Patch.Files, r.Patch.Snapshot) {
-		if werr := os.WriteFile(filepath.Join(dir, filepath.FromSlash(f.Path)), f.After, 0o600); werr != nil {
+		target := f.Path
+		if s, rel, ok := snapshotOf(in, f.Path); ok {
+			target = path.Join(snaps[s], rel)
+		}
+		if !filepath.IsLocal(filepath.FromSlash(target)) {
+			return verify.Outcome{Reasons: []string{"not run: " + f.Path + " is outside the scan root"}}
+		}
+		if werr := os.WriteFile(filepath.Join(dir, filepath.FromSlash(target)), f.After, 0o600); werr != nil {
 			return verify.Outcome{Reasons: []string{werr.Error()}}
 		}
 	}
 	copied := *in
 	copied.Root = dir
+	copied.AWSSnapshots = nil
+	for _, s := range in.AWSSnapshots {
+		copied.AWSSnapshots = append(copied.AWSSnapshots, snaps[s])
+	}
 	l, err := Load(ctx, &copied)
 	if err != nil {
 		return verify.Outcome{Reasons: []string{"rescan: " + err.Error()}}
@@ -211,8 +231,11 @@ func rescan(ctx context.Context, in *Inputs, r *Remediation) verify.Outcome {
 }
 
 // copyInputs copies the scanned inputs (and only them) to dir, keeping
-// their paths relative to the root.
-func copyInputs(in *Inputs, dir string) error {
+// their paths relative to the root. A snapshot is named by the user and
+// may be anywhere (safeio.ResolveNamed): each is copied to a directory of
+// its own in dir, whose name copyInputs returns by the snapshot's path as
+// given.
+func copyInputs(in *Inputs, dir string) (map[string]string, error) {
 	for _, p := range inputPaths(in) {
 		err := filepath.WalkDir(filepath.Join(in.Root, filepath.FromSlash(p)), func(file string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -221,10 +244,41 @@ func copyInputs(in *Inputs, dir string) error {
 			return copyEntry(in.Root, dir, file, d)
 		})
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	snaps := map[string]string{}
+	for i, s := range in.AWSSnapshots {
+		base, err := safeio.ResolveNamed(in.Root, s)
+		if err != nil {
+			return nil, err
+		}
+		name := fmt.Sprintf("darb-snapshot-%d", i)
+		into := filepath.Join(dir, name)
+		err = filepath.WalkDir(base, func(file string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			return copyEntry(base, into, file, d)
+		})
+		if err != nil {
+			return nil, err
+		}
+		snaps[s] = name
+	}
+	return snaps, nil
+}
+
+// snapshotOf: the snapshot of the input a path of the patch is in (the
+// patch names a snapshot's file by the snapshot's path as given, then the
+// file's within it), and the file's path within it.
+func snapshotOf(in *Inputs, p string) (snap, rel string, ok bool) {
+	for _, s := range in.AWSSnapshots {
+		if r, found := strings.CutPrefix(p, path.Clean(s)+"/"); found {
+			return s, r, true
+		}
+	}
+	return "", "", false
 }
 
 func inputPaths(in *Inputs) []string {
@@ -239,7 +293,7 @@ func inputPaths(in *Inputs) []string {
 	for _, k := range in.K8sDirs {
 		paths = append(paths, k.Path)
 	}
-	return append(paths, in.AWSSnapshots...)
+	return paths // snapshots: copyInputs copies them apart
 }
 
 // copyEntry copies one walked entry of root into dir.
@@ -269,6 +323,13 @@ func copyEntry(root, dir, file string, d fs.DirEntry) error {
 type rootSource struct{ in *Inputs }
 
 func (s *rootSource) Read(p string) ([]byte, error) {
+	if snap, rel, ok := snapshotOf(s.in, p); ok {
+		base, err := safeio.ResolveNamed(s.in.Root, snap)
+		if err != nil {
+			return nil, err
+		}
+		return safeio.ReadFile(base, rel, s.in.Limits)
+	}
 	return safeio.ReadFile(s.in.Root, path.Clean(p), s.in.Limits)
 }
 

@@ -131,7 +131,7 @@ func TestServeMatchesScanOnScenario01(t *testing.T) {
 	if !ok {
 		t.Fatal("flags")
 	}
-	rep, code := buildReport(t.Context(), f, io.Discard, &Env{log: newLogger(io.Discard, globals{logFormat: "text"})})
+	rep, _, code := buildReport(t.Context(), f, io.Discard, &Env{log: newLogger(io.Discard, globals{logFormat: "text"})})
 	if rep == nil {
 		t.Fatalf("report: %d", code)
 	}

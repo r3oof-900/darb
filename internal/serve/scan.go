@@ -46,8 +46,9 @@ type Scanner interface {
 	// Sources reads the names, never a credential.
 	Sources() (*Sources, error)
 	// Scan runs one scan, read only, telling feed as it goes. It returns
-	// the report, or an error (ctx's, when cancelled).
-	Scan(ctx context.Context, req *ScanRequest, feed *Feed) (*schema.Report, error)
+	// the report and the fixer of its path findings, or an error (ctx's,
+	// when cancelled).
+	Scan(ctx context.Context, req *ScanRequest, feed *Feed) (*schema.Report, Fixer, error)
 }
 
 // Scan states.
@@ -209,7 +210,7 @@ func scanID() (string, error) {
 func (s *Server) run(ctx context.Context, ls *liveScan, req *ScanRequest) {
 	defer s.scans.wg.Done()
 	defer ls.cancel()
-	rep, err := s.scanner.Scan(ctx, req, ls.feed)
+	rep, fix, err := s.scanner.Scan(ctx, req, ls.feed)
 	state := stateDone
 	switch {
 	case ctx.Err() != nil:
@@ -217,7 +218,7 @@ func (s *Server) run(ctx context.Context, ls *liveScan, req *ScanRequest) {
 	case err != nil || rep == nil:
 		state = stateFailed
 	default:
-		s.load(rep)
+		s.load(rep, fix)
 	}
 	s.scans.mu.Lock()
 	ls.state = state

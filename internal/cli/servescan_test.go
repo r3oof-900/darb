@@ -44,7 +44,7 @@ func TestProgressChangesNoReport(t *testing.T) {
 			t.Fatal(stderr.String())
 		}
 		f.observe = observe
-		rep, code := buildReport(context.Background(), f, &stderr, liveEnv(&fakeEnv{fake: &awsfake.Factory{}}, &fakeK8s{}))
+		rep, _, code := buildReport(context.Background(), f, &stderr, liveEnv(&fakeEnv{fake: &awsfake.Factory{}}, &fakeK8s{}))
 		if rep == nil {
 			t.Fatalf("exit %d: %s", code, stderr.String())
 		}
@@ -83,7 +83,7 @@ func TestProgressChangesNoReport(t *testing.T) {
 func TestLiveScannerScan(t *testing.T) {
 	aws := &fakeEnv{fake: &awsfake.Factory{}}
 	l := &liveScanner{env: aws.env()}
-	rep, err := l.Scan(context.Background(), &serve.ScanRequest{AWSProfile: "audit", Regions: []string{"ap-southeast-2"}}, &serve.Feed{})
+	rep, _, err := l.Scan(context.Background(), &serve.ScanRequest{AWSProfile: "audit", Regions: []string{"ap-southeast-2"}}, &serve.Feed{})
 	if err != nil || rep == nil || len(rep.Inputs) != 1 || rep.Inputs[0].Kind != "aws-live" {
 		t.Fatalf("scan: %v %+v", err, rep)
 	}
@@ -91,14 +91,14 @@ func TestLiveScannerScan(t *testing.T) {
 		t.Fatalf("connected with %q %v", aws.profile, aws.regions)
 	}
 	l = &liveScanner{env: (&fakeEnv{err: errors.New("failed to get shared config profile, audit")}).env()}
-	if _, err := l.Scan(context.Background(), &serve.ScanRequest{AWSProfile: "audit"}, &serve.Feed{}); err == nil ||
+	if _, _, err := l.Scan(context.Background(), &serve.ScanRequest{AWSProfile: "audit"}, &serve.Feed{}); err == nil ||
 		!strings.Contains(err.Error(), "failed to get shared config profile") || !strings.Contains(err.Error(), "(exit 2)") {
 		t.Fatalf("a failed connection: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	l = &liveScanner{env: aws.env()}
-	if _, err := l.Scan(ctx, &serve.ScanRequest{AWSProfile: "audit"}, &serve.Feed{}); !errors.Is(err, context.Canceled) {
+	if _, _, err := l.Scan(ctx, &serve.ScanRequest{AWSProfile: "audit"}, &serve.Feed{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a cancelled scan: %v", err)
 	}
 	// A name is joined to its flag: never read as a flag.
