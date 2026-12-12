@@ -28,6 +28,8 @@ func Word(lang, group, value string) string {
 	return value
 }
 
+// The isolates below are intended, not Trojan Source (see SECURITY.md, Scope).
+
 // Isolate keeps s left to right inside a sentence of either direction:
 // a path "a → b", an identifier (first-strong isolate ... pop directional
 // isolate, U+2068 ... U+2069). It is invisible.

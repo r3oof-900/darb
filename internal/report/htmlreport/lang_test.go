@@ -126,3 +126,19 @@ func TestArabicRoutesStayLeftToRight(t *testing.T) {
 		t.Error("the stylesheet does not keep .route left to right")
 	}
 }
+
+// A patch (a unified diff) reads left to right in the Arabic report too: in
+// a right-to-left block its lines were drawn mirrored ("a/role.tf ---").
+func TestArabicPatchStaysLeftToRight(t *testing.T) {
+	var a bytes.Buffer
+	if err := (Reporter{Lang: "ar"}).Write(&a, hostileReport()); err != nil {
+		t.Fatal(err)
+	}
+	out := a.String()
+	if !strings.Contains(out, `<pre class="diff">`) {
+		t.Fatal("no patch in the report: the fixture changed")
+	}
+	if !regexp.MustCompile(`(^|[,}\n])code,pre,[^{]*\{direction:ltr;unicode-bidi:isolate\}`).MatchString(out) || !strings.Contains(out, "pre{text-align:left}") {
+		t.Error("the stylesheet does not keep pre left to right")
+	}
+}
