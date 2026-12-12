@@ -146,13 +146,18 @@ func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	s.startJob(w, func(ctx context.Context, ls *liveScan) { s.run(ctx, ls, req) }) //nolint:contextcheck // the scan outlives the request; Run's ctx cancels it
+}
+
+// startJob starts a scan or a collection in the one slot: 202 and its id,
+// or 409 while another runs. The job outlives the request (it runs until
+// it ends or is cancelled): its context is the server's.
+func (s *Server) startJob(w http.ResponseWriter, job func(ctx context.Context, ls *liveScan)) {
 	id, err := scanID()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "no scan id")
 		return
 	}
-	// The scan outlives this request (it runs until it ends or is
-	// cancelled): its context is the server's, not the request's.
 	ctx, cancel := context.WithCancel(s.base)
 	ls := &liveScan{id: id, cancel: cancel, feed: newFeed(), state: stateRunning}
 	s.scans.mu.Lock()
@@ -165,7 +170,11 @@ func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
 	s.scans.current = ls
 	s.scans.wg.Add(1)
 	s.scans.mu.Unlock()
-	go s.run(ctx, ls, req) //nolint:contextcheck // the scan outlives the request; Run's ctx cancels it
+	go func() {
+		defer s.scans.wg.Done()
+		defer ls.cancel()
+		job(ctx, ls)
+	}()
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": id, "events": "/api/v1/scans/" + id + "/events"})
 }
 
@@ -292,8 +301,6 @@ func scanID() (string, error) {
 // serves from then on. The state changes before the last event is sent: a
 // page that reads done may start the next scan at once.
 func (s *Server) run(ctx context.Context, ls *liveScan, req *ScanRequest) {
-	defer s.scans.wg.Done()
-	defer ls.cancel()
 	rep, fix, err := s.scanner.Scan(ctx, req, ls.feed)
 	state := stateDone
 	switch {
@@ -303,6 +310,7 @@ func (s *Server) run(ctx context.Context, ls *liveScan, req *ScanRequest) {
 		state = stateFailed
 	default:
 		s.load(rep, fix)
+		s.hist.add(scanLabel(req), s.cur.Load())
 	}
 	s.scans.mu.Lock()
 	ls.state = state

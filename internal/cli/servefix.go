@@ -23,6 +23,9 @@ type fixer struct {
 	a      *app.Analysis
 	src    export.Source
 	origin serve.ExportOrigin
+	// local: the scan read local files only (darb serve's page, below an
+	// --allow-dir root): its patches may be written to them.
+	local bool
 
 	mu     sync.Mutex
 	done   map[string]*app.Remediation

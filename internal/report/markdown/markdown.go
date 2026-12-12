@@ -20,6 +20,8 @@ const MaxBytes = 60000
 type Reporter struct {
 	// Limit overrides MaxBytes (tests).
 	Limit int
+	// Lang is en (the default, "") or ar.
+	Lang string
 }
 
 var severities = []string{"critical", "high", "medium", "low", "info"}

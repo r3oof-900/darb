@@ -91,6 +91,8 @@ type Server struct {
 	// allow: --allow-dir, resolved; keys: each session's AWS keys.
 	allow []string
 	keys  awsKeys
+	// hist: this server's scans (tools.go).
+	hist history
 }
 
 // loaded is the report the read API serves, when this server loaded it,
@@ -128,6 +130,9 @@ func (s *Server) Addr() string { return net.JoinHostPort(loopback, strconv.Itoa(
 func newServer(port int, log *slog.Logger, now func() time.Time, rep *schema.Report, fix Fixer) (*Server, error) {
 	s := &Server{port: port, log: log, launch: &launchFile{}, base: context.Background(), heartbeat: heartbeat, now: now, llm: newLLMState(LLM{}), keys: awsKeys{now: now}}
 	s.load(rep, fix)
+	if rep != nil {
+		s.hist.add("snapshot at start", s.cur.Load())
+	}
 	s.sessions = newSessions(now, s.launch.remove)
 	h, err := s.routes()
 	if err != nil {

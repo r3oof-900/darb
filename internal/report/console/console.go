@@ -12,7 +12,14 @@ import (
 )
 
 // Reporter writes plain text.
-type Reporter struct{}
+type Reporter struct {
+	// Color: ANSI colours (a terminal, not NO_COLOR, not --no-color).
+	Color bool
+	// Verbose: every finding's full evidence (--verbose).
+	Verbose bool
+	// Width: the terminal's columns (COLUMNS); 0 is 100.
+	Width int
+}
 
 type printer struct {
 	w   io.Writer

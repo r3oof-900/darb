@@ -24,7 +24,10 @@ import (
 var assets embed.FS
 
 // Reporter writes the HTML report.
-type Reporter struct{}
+type Reporter struct {
+	// Lang is en (the default, "") or ar (right to left).
+	Lang string
+}
 
 // Severities in report order.
 var severities = []string{"critical", "high", "medium", "low", "info"}

@@ -47,6 +47,7 @@ func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *se
 	rep, fix, code := buildReport(ctx, f, &stderr, l.env)
 	if fix != nil {
 		fix.src, fix.origin = liveSource(req, start)
+		fix.local = req.Local != nil && !req.Local.Empty() && req.AWSProfile == "" && !req.AWSKeys && len(req.K8sContexts) == 0
 	}
 	if rep == nil {
 		if ctx.Err() != nil {

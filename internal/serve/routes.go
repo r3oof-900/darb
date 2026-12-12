@@ -75,6 +75,12 @@ func (s *Server) routes() (http.Handler, error) {
 			_, _ = w.Write(data)
 		})
 	}
+	s.apiRoutes(mux)
+	return mux, nil
+}
+
+// apiRoutes: the session exchange, and the API behind a session.
+func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/session", s.exchangeToken)
 	mux.HandleFunc("GET /api/v1/status", s.authed(s.status))
 	mux.HandleFunc("GET /api/v1/findings", s.authed(s.findings))
@@ -90,6 +96,16 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("POST /api/v1/scans/{id}/cancel", s.authed(s.cancelScan))
 	mux.HandleFunc("GET /api/v1/scans/{id}/events", s.authed(s.scanEvents))
 	mux.HandleFunc("GET /api/v1/fs", s.authed(s.browse))
+	mux.HandleFunc("GET /api/v1/rules", s.authed(s.rules))
+	mux.HandleFunc("GET /api/v1/doctor", s.authed(s.doctor))
+	mux.HandleFunc("GET /api/v1/report", s.authed(s.download))
+	mux.HandleFunc("GET /api/v1/history", s.authed(s.historyList))
+	mux.HandleFunc("POST /api/v1/history/{id}/select", s.authed(s.historySelect))
+	mux.HandleFunc("GET /api/v1/history/{id}/compare", s.authed(s.historyCompare))
+	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/patch", s.authed(s.patchPreview))
+	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/patch/copy", s.authed(s.patchCopy))
+	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/patch/apply", s.authed(s.patchApply))
+	mux.HandleFunc("POST /api/v1/snapshots", s.authed(s.startCollect))
 	mux.HandleFunc("GET /api/v1/aws/credentials", s.authed(s.awsKeysStatus))
 	mux.HandleFunc("POST /api/v1/aws/credentials", s.authed(s.awsKeysSet))
 	mux.HandleFunc("DELETE /api/v1/aws/credentials", s.authed(s.awsKeysForget))
@@ -100,7 +116,6 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("POST /api/v1/llm/test", s.authed(s.llmTest))
 	mux.HandleFunc("POST /api/v1/llm/previews", s.authed(s.llmPreview))
 	mux.HandleFunc("POST /api/v1/llm/explanations", s.authed(s.llmExplain))
-	return mux, nil
 }
 
 // statusBody is GET /api/v1/status: what this build is, whether a scan

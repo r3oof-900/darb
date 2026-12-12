@@ -46,20 +46,44 @@ func Report(a *Analysis, cfg *config.Config, failOn string) *schema.Report {
 	return r
 }
 
-// Write renders a report in a format.
+// Write renders a report in a format, with the default options.
 func Write(w io.Writer, format string, r *schema.Report) error {
+	return WriteWith(w, format, r, &WriteOptions{})
+}
+
+// WriteLang is Write in a language (html and markdown; "" is en).
+func WriteLang(w io.Writer, format, lang string, r *schema.Report) error {
+	return WriteWith(w, format, r, &WriteOptions{Lang: lang})
+}
+
+// WriteOptions change how a report reads, never what it says: the
+// language of html and markdown (--lang), and the console's colour,
+// detail and width (--no-color, --verbose, COLUMNS). json, sarif and
+// junit ignore them.
+type WriteOptions struct {
+	Lang    string
+	Color   bool
+	Verbose bool
+	Width   int
+}
+
+// Languages are --lang's values.
+func Languages() []string { return []string{"en", "ar"} }
+
+// WriteWith renders a report in a format with options.
+func WriteWith(w io.Writer, format string, r *schema.Report, o *WriteOptions) error {
 	var rep report.Reporter
 	switch format {
 	case "console":
-		rep = console.Reporter{}
+		rep = console.Reporter{Color: o.Color, Verbose: o.Verbose, Width: o.Width}
 	case "json":
 		rep = jsonreport.Reporter{}
 	case "sarif":
 		rep = sarif.Reporter{}
 	case "html":
-		rep = htmlreport.Reporter{}
+		rep = htmlreport.Reporter{Lang: o.Lang}
 	case "markdown":
-		rep = markdown.Reporter{}
+		rep = markdown.Reporter{Lang: o.Lang}
 	case "junit":
 		rep = junit.Reporter{}
 	default:
