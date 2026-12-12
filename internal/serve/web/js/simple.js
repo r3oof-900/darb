@@ -166,6 +166,11 @@ export function glossed(text) {
   return out.filter((x) => x !== "");
 }
 
+// pathTerms: "Path" and "Cut", each with its explanation (10.2.3).
+export function pathTerms() {
+  return el("p", { cls: "hint terms" }, term(t("termPath"), "gPath"), " · ", term(t("termCut"), "gCut"));
+}
+
 // term: a word with its explanation on hover and focus.
 export function term(word, key) {
   return el("abbr", { cls: "term", text: word, attrs: { title: t(key), tabindex: "0" } });

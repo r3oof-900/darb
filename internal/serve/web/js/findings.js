@@ -14,7 +14,7 @@ import { costText, decision, engineWords, isDecision, verb } from "./overview.js
 import { shortName } from "./pathmap.js";
 import { HIDE } from "./newscan.js";
 import { gapsPlain, graphBlock, patchButtons } from "./pages.js";
-import { badge, glossed, mode, sentence, toggle as viewToggle } from "./simple.js";
+import { badge, glossed, mode, pathTerms, sentence, toggle as viewToggle } from "./simple.js";
 
 const PAGE = 25;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
@@ -434,7 +434,7 @@ export async function detail(fp) {
     // The evidence, the names and the scores are folded under Technical details.
     const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f), graphBlock()));
     const fix = f.kind === "path" ? fixPanel(f) : posturePanel(f);
-    root.replaceChildren(...present(back, head, el("div", { cls: "detail-grid" }, fix, el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null)), tech));
+    root.replaceChildren(...present(back, head, f.kind === "path" ? pathTerms() : null, el("div", { cls: "detail-grid" }, fix, el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null)), tech));
     return;
   }
   const grid = el(

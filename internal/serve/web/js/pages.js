@@ -10,7 +10,7 @@ import { currentLang, num, ruleTitle, t, tx } from "./i18n.js";
 import { ask } from "./newscan.js";
 import { verb } from "./overview.js";
 import { shortName } from "./pathmap.js";
-import { badge, copyButton, gapText, problem, sentence, term } from "./simple.js";
+import { badge, copyButton, gapText, pathTerms, problem, sentence, term } from "./simple.js";
 
 function page(titleKey, subText, ...kids) {
   return el(
@@ -59,6 +59,7 @@ export async function summary(box, data) {
       "sumTitle",
       "",
       line,
+      data.total ? pathTerms() : null,
       posture ? el("p", { cls: "hint", text: t("sumPosture", { n: posture }) }) : null,
       el(
         "div",
@@ -178,7 +179,7 @@ export async function doctor(box, probe = {}) {
         el("dd", { text: d.exports ? t("yes") : t("no") }),
       ),
       el("div", { cls: "probe" }, el("label", { cls: "field" }, el("span", { text: t("docProbeAWS") }), awsSel), el("label", { cls: "field" }, el("span", { text: t("docProbeK8s") }), k8sSel), run),
-      el("p", { cls: "hint" }, term("IRSA", "gIRSA"), " · ", term("KMS", "gKMS"), " · ", term("RBAC", "gRBAC"), " · ", term("IMDS", "gIMDS")),
+      el("p", { cls: "hint" }, term("IRSA", "gIRSA"), " · ", term("KMS", "gKMS"), " · ", term("RBAC", "gRBAC"), " · ", term("IMDS", "gIMDS"), " · ", term(t("termPath"), "gPath"), " · ", term(t("termCut"), "gCut")),
     ),
   );
 }
