@@ -10,6 +10,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/r3oof-900/darb/internal/arn"
+	"github.com/r3oof-900/darb/internal/llm/target"
 	"github.com/r3oof-900/darb/internal/model"
 )
 
@@ -28,6 +29,19 @@ type Config struct {
 	Remediation    Remediation         `json:"remediation"`
 	Coverage       Coverage            `json:"coverage"`
 	Paths          Paths               `json:"paths"`
+	LLM            LLM                 `json:"llm"`
+}
+
+// LLM holds the settings of the explanation provider (docs/CONFIG.md). They
+// apply when --llm names the same provider: darb.yaml never turns the
+// provider on by itself. The key is never here: key_env names the
+// environment variable that holds it.
+type LLM struct {
+	Provider          string `json:"provider"`
+	Model             string `json:"model"`
+	BaseURL           string `json:"base_url"`
+	KeyEnv            string `json:"key_env"`
+	RedactIdentifiers bool   `json:"redact_identifiers"`
 }
 
 // Paths bound the listing of each (entry, jewel) pair's paths (item 18):
@@ -129,6 +143,9 @@ func Parse(data []byte) (*Config, error) {
 	if line, found := reservedLine(data); found {
 		return nil, fmt.Errorf("%w: darb.yaml:%d contains the reserved text %s...}", ErrInvalid, line, model.UnresolvedPrefix)
 	}
+	if line, field, found := keyField(data); found {
+		return nil, fmt.Errorf("%w: darb.yaml:%d: llm.%s: do not put keys in the configuration file; set llm.key_env to the name of the environment variable that holds the key", ErrInvalid, line, field)
+	}
 	if err := yaml.UnmarshalStrict(data, c); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -156,6 +173,7 @@ func (c *Config) validate() error {
 	}
 	c.validateClusters(add)
 	c.validateAccess(add)
+	c.validateLLM(add)
 	for k, v := range c.Coverage.Tolerance {
 		if v < 0 {
 			add("coverage.tolerance.%s must be >= 0", k)
@@ -208,6 +226,55 @@ func (c *Config) validateClusters(add func(string, ...any)) {
 			add("clusters[%d]: oidc_issuer must start with https://", i)
 		}
 	}
+}
+
+// validateLLM checks the llm section. No message repeats base_url or
+// key_env: either could hold a credential put there by mistake.
+func (c *Config) validateLLM(add func(string, ...any)) {
+	l := c.LLM
+	switch {
+	case l.Provider == "" && (l.Model != "" || l.BaseURL != "" || l.KeyEnv != "" || l.RedactIdentifiers):
+		add("llm.provider is required when the llm section sets anything (%s)", strings.Join(target.Providers(), " or "))
+	case l.Provider != "" && !slices.Contains(target.Providers(), l.Provider):
+		add("llm.provider must be %s, got %q", strings.Join(target.Providers(), " or "), l.Provider)
+	case l.Provider == target.Anthropic && l.BaseURL != "":
+		add("llm.base_url is for openai-compatible; anthropic's address is fixed")
+	}
+	if l.BaseURL != "" {
+		if _, err := target.ParseURL(l.BaseURL); err != nil {
+			add("llm.base_url: %v", err)
+		}
+	}
+	if l.KeyEnv != "" {
+		if err := target.CheckKeyEnv(l.KeyEnv); err != nil {
+			add("llm.key_env: %v", err)
+		}
+	}
+}
+
+// keyFields are the names a key would be given; the llm section refuses
+// them with a message of its own rather than "unknown field".
+var keyFields = []string{"key", "api_key", "apikey", "api-key", "token", "secret"}
+
+// keyField finds a key-like field in the llm section (its line and name).
+func keyField(data []byte) (line int, field string, found bool) {
+	var doc yamlv3.Node
+	if yamlv3.Unmarshal(data, &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yamlv3.MappingNode {
+		return 0, "", false
+	}
+	top := doc.Content[0].Content
+	for i := 0; i+1 < len(top); i += 2 {
+		if top[i].Value != "llm" || top[i+1].Kind != yamlv3.MappingNode {
+			continue
+		}
+		section := top[i+1].Content
+		for j := 0; j+1 < len(section); j += 2 {
+			if name := strings.ToLower(section[j].Value); slices.Contains(keyFields, name) {
+				return section[j].Line, section[j].Value, true
+			}
+		}
+	}
+	return 0, "", false
 }
 
 // Key is the cluster's identity (model.ClusterKey): its ARN when the

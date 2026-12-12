@@ -11,40 +11,58 @@ import (
 	"strings"
 
 	"github.com/r3oof-900/darb/internal/app"
+	"github.com/r3oof-900/darb/internal/config"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
-// llmFlags are the explanation flags of scan and explain (DESIGN.md §10).
-// The API key is read from the environment only: never a flag (it would be
-// in the shell history and the process list), never printed.
+// llmFlags are the explanation flags of scan, explain and doctor
+// (DESIGN.md §10). The API key is read from the environment only, from the
+// variable --llm-key-env names: never a flag (it would be in the shell
+// history and the process list), never printed.
 type llmFlags struct {
-	provider, model string
-	redactIDs       bool
+	provider, model, baseURL, keyEnv string
+	redactIDs                        bool
 }
 
 func (l *llmFlags) on(fs *flag.FlagSet) {
-	fs.StringVar(&l.provider, "llm", "", "explain findings in plain words with this LLM provider ("+strings.Join(app.LLMProviders(), ", ")+"; key in "+app.LLMKeyVariable+"); off by default")
-	fs.StringVar(&l.model, "llm-model", "", "with --llm: the model (default claude-opus-5-5)")
+	fs.StringVar(&l.provider, "llm", "", "explain findings in plain words with this LLM provider ("+strings.Join(app.LLMProviders(), ", ")+"); off by default")
+	fs.StringVar(&l.model, "llm-model", "", "with --llm: the model (anthropic: default claude-opus-5-5; openai-compatible: required)")
+	fs.StringVar(&l.baseURL, "llm-base-url", "", "with --llm openai-compatible: the API's base URL, e.g. https://api.example.com/v1 or http://localhost:11434/v1 (https unless the host is 127.0.0.1, localhost or ::1)")
+	fs.StringVar(&l.keyEnv, "llm-key-env", "", "with --llm: the environment variable that holds the API key (default "+strings.Join(app.LLMKeyVariables(), " or ")+"); the key itself is never a flag")
 	fs.BoolVar(&l.redactIDs, "llm-redact-identifiers", false, "with --llm: send account IDs, ARNs and names as tokens, put back locally")
 }
 
+func (l *llmFlags) settings() app.LLMSettings {
+	return app.LLMSettings{Provider: l.provider, Model: l.model, BaseURL: l.baseURL, KeyEnv: l.keyEnv, RedactIdentifiers: l.redactIDs}
+}
+
+// check: the other flags need --llm, and --llm a known provider (the rest
+// is checked once darb.yaml is read).
 func (l *llmFlags) check() error {
-	if l.provider == "" && (l.model != "" || l.redactIDs) {
-		return errors.New("--llm-model and --llm-redact-identifiers need --llm")
+	if l.provider == "" && (l.model != "" || l.baseURL != "" || l.keyEnv != "" || l.redactIDs) {
+		return errors.New("--llm-model, --llm-base-url, --llm-key-env and --llm-redact-identifiers need --llm")
+	}
+	if l.provider != "" && !slices.Contains(app.LLMProviders(), l.provider) {
+		return fmt.Errorf("unknown --llm provider %q (known: %s)", l.provider, strings.Join(app.LLMProviders(), ", "))
 	}
 	return nil
 }
 
-// explainer makes the provider of the flags.
-func (l *llmFlags) explainer(env *Env) (app.Explainer, app.LLMOptions, error) {
-	if err := l.check(); err != nil {
+// explainer makes the provider of the flags and darb.yaml's llm section,
+// and says on stderr where the evidence will go.
+func (l *llmFlags) explainer(env *Env, cfg *config.Config, stderr io.Writer) (app.Explainer, app.LLMOptions, error) {
+	var section *config.LLM
+	if cfg != nil {
+		section = &cfg.LLM
+	}
+	o, err := app.ResolveLLM(l.settings(), section, env.getenv)
+	if err != nil {
 		return nil, app.LLMOptions{}, err
 	}
-	o := app.LLMOptions{Provider: l.provider, Model: l.model, RedactIdentifiers: l.redactIDs}
-	if l.provider != "" {
-		o.APIKey = env.getenv(app.LLMKeyVariable)
+	p, err := env.explainer(&o)
+	if err == nil && o.Provider != "" {
+		_, _ = fmt.Fprintln(stderr, "darb:", o.Destination())
 	}
-	p, err := env.explainer(o)
 	return p, o, err
 }
 
@@ -73,7 +91,12 @@ func explainCmd(ctx context.Context, args []string, stdout, stderr io.Writer, en
 		_, _ = fmt.Fprintln(stderr, "darb: explain prints console or json, and reads files and snapshots (collect-snapshot first for live data)")
 		return ExitUsage
 	}
-	p, opts, err := f.llm.explainer(env)
+	cfg, err := app.LoadConfig(f.root, f.cfg, f.cfg != "")
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "darb:", err)
+		return ExitUsage
+	}
+	p, opts, err := f.llm.explainer(env, cfg, stderr)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		return ExitUsage

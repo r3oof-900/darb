@@ -27,7 +27,7 @@ type Env struct {
 	Getenv func(string) string
 	// Explainer makes the --llm provider (tests pass a fake); nil:
 	// app.NewExplainer.
-	Explainer func(app.LLMOptions) (app.Explainer, error)
+	Explainer func(*app.LLMOptions) (app.Explainer, error)
 	// Exists says whether a file exists (darb doctor); nil: os.Stat.
 	Exists func(string) bool
 	// NewLinks is what darb serve reads Enter from, to print a new link:
@@ -60,7 +60,7 @@ func (e *Env) getenv(k string) string {
 	return e.Getenv(k)
 }
 
-func (e *Env) explainer(o app.LLMOptions) (app.Explainer, error) {
+func (e *Env) explainer(o *app.LLMOptions) (app.Explainer, error) {
 	if e == nil || e.Explainer == nil {
 		return app.NewExplainer(o)
 	}

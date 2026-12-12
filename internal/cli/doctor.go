@@ -29,8 +29,25 @@ func doctorCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env
 	fs.StringVar(&probeK8s, "probe-k8s", "", "ask this kubeconfig context's API server for its version")
 	fs.StringVar(&kubeconfig, "kubeconfig", "", "kubeconfig file (default: KUBECONFIG, then ~/.kube/config)")
 	aws.on(fs, false)
+	var llmf llmFlags
+	var cfgFile string
+	llmf.on(fs)
+	fs.StringVar(&cfgFile, "config", "", "darb.yaml whose llm section --llm uses (doctor reads no darb.yaml otherwise)")
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
+	}
+	if err := llmf.check(); err != nil {
+		_, _ = fmt.Fprintln(stderr, "darb:", err)
+		return ExitUsage
+	}
+	var section *config.LLM
+	if cfgFile != "" {
+		cfg, err := app.LoadConfig(".", cfgFile, true)
+		if err != nil {
+			_, _ = fmt.Fprintln(stderr, "darb:", err)
+			return ExitUsage
+		}
+		section = &cfg.LLM
 	}
 	if fs.NArg() > 0 {
 		_, _ = fmt.Fprintf(stderr, "darb: doctor takes no arguments, got %q (darb doctor -h)\n", fs.Args())
@@ -44,6 +61,7 @@ func doctorCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env
 		Getenv: env.getenv, Exists: env.exists, Home: home,
 		ProbeAWS: probeAWS, AWSProfile: aws.profile, AWSRegions: aws.regions, AWS: env.AWS,
 		ProbeK8s: probeK8s, Kubeconfig: kubeconfig, K8s: env.K8s.Kubeconfig,
+		LLM: llmf.settings(), LLMConfig: section,
 	})
 	code := ExitOK
 	for _, c := range checks {
