@@ -83,6 +83,11 @@ these.
 
 ### Security
 
+- `golang.org/x/net` is v0.64.0, which fixes GO-2026-7051 (excessive CPU
+  use in IDNA processing); with it, `golang.org/x/sys` v0.50.0,
+  `golang.org/x/term` v0.48.0 and `golang.org/x/text` v0.44.0. v0.64.0 is
+  younger than the two-week rule, so it has an exception that ends on
+  2026-12-22 (SECURITY.md).
 - The Claude provider (`--llm anthropic`) no longer follows HTTP
   redirects. Go's HTTP client re-sends custom headers to a redirect's
   target, even on another host, so a redirect from the API address would
