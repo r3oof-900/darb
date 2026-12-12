@@ -54,6 +54,33 @@ these.
   labelled as AI-generated with its model, beside darb's own results,
   which it never changes.
 
+### New: the web interface runs every command, and reports are easier to read
+
+- `darb serve --allow-dir DIR` (repeatable; default the current
+  directory) lets the page scan local files below DIR. The page also
+  takes AWS keys (kept in memory for the session), assume-roles, `--fixes`
+  and a baseline; collects a snapshot into `--out`; copies or applies a
+  fix's patch; shows the rules and `doctor`'s checks; downloads every
+  report format and the access graph; keeps this server's scan history
+  and compares a scan with the one before. New API routes: docs/API.md.
+- The page opens on a summary in plain words, with a switch to the
+  technical view that it remembers, a glossary, and empty and error
+  states that say what to do next.
+- `--lang en|ar` writes the HTML and Markdown reports in English (the
+  default) or Arabic, right to left. The HTML report has a new first page
+  (summary, indicators, severity table, first actions), a findings table,
+  and prints on A4 with page numbers. The Markdown report starts with
+  tables.
+- The console report has a header, tables (findings by severity, the
+  findings, the coverage gaps), each path as a tree, and a last line with
+  the exit code and its reason. `--no-color` (and `NO_COLOR`) turn the
+  colours off; there are none unless the output is a terminal.
+  `--verbose` prints every evidence line and every gap.
+- **The report contract does not change:** `darb-report/v1` JSON, SARIF
+  and JUnit are byte for byte what they were. Scripts that read the
+  console text should read `--format json` instead; the
+  `[SEVERITY SCORE] RULE` heading of each finding is kept.
+
 ### Security
 
 - The Claude provider (`--llm anthropic`) no longer follows HTTP

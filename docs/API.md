@@ -443,3 +443,121 @@ host changes) and the settings still send there. Tokens are put back in
 the answer. On a failure (timeout, refusal, an answer off its schema):
 `{"ai_generated": false, "note": "…"}`, `200`. The answer may take up to
 2 minutes (retries included).
+
+## Local files, AWS keys and the other commands
+
+These routes are behind the same session, Host, Origin and JSON checks as
+every other route (docs/SERVE.md).
+
+### `POST /api/v1/scans`: the new fields
+
+```json
+{"local": {"root": 0, "terraform": ["infra/tf"], "k8s": ["infra/k8s"], "plans": ["plan.json"],
+           "snapshots": [], "config": "darb.yaml", "baseline": "previous.json"},
+ "aws_keys": true, "regions": ["us-east-1"],
+ "aws_assume_roles": ["arn:aws:iam::111122223333:role/audit"], "aws_external_id": "…",
+ "fixes": true}
+```
+
+- `local`: paths relative to the `root`-th `--allow-dir` directory
+  (`darb scan --root ROOT --terraform … --k8s … --plan … --aws-snapshot …
+  --config … --baseline …`). Each must resolve, links followed, inside
+  that root and be of its kind (a directory; a JSON plan; YAML config;
+  JSON baseline), or `400`. A config or a baseline alone scans nothing.
+- `aws_keys: true` scans with this session's keys (below) instead of
+  `aws_profile`; `409` `aws_keys_unset` when there are none (or they
+  expired). Without `regions`, the keys' region is scanned.
+- `aws_assume_roles`: role ARNs (at most 64), assumed from the profile or
+  the keys, as `--aws-assume-role`; `aws_external_id` as
+  `--aws-external-id`.
+- `fixes`: `--fixes`.
+
+### `GET /api/v1/fs?root=N&path=P`
+
+```json
+{"roots": ["infra"], "root": 0, "path": "tf",
+ "entries": [{"name": "modules", "kind": "dir"}, {"name": "plan.json", "kind": "json"}],
+ "truncated": false}
+```
+
+`roots` are the allowed directories' base names (never an absolute path).
+`kind` is `dir`, `json` or `yaml`; other files, hidden entries and links
+that leave the root are left out; at most 2000 entries (`truncated`).
+`400` for a path outside the root or not a directory.
+
+### `POST`, `GET`, `DELETE /api/v1/aws/credentials`
+
+```json
+{"access_key_id": "AKIA…", "secret_access_key": "…", "session_token": "…", "region": "us-east-1"}
+```
+
+```json
+{"set": true, "key_id_last4": "WXYZ", "region": "us-east-1", "account": "111122223333",
+ "arn": "arn:aws:iam::111122223333:user/audit", "idle_minutes": 0}
+```
+
+`POST` checks the keys with `sts:GetCallerIdentity`, keeps them for this
+session, and answers as above (`root: true` for a root user). `400`
+`aws_keys_bad` for a malformed field, `400` `aws_keys_rejected` when AWS
+refuses them (the message never holds the keys). `GET` answers the same
+body, or `{"set": false, "idle_minutes": 0}`; `DELETE` forgets them. The
+keys are forgotten after 60 minutes unused and when the server stops; no
+answer ever holds the secret or the token.
+
+### `GET /api/v1/rules`
+
+`{"catalog": "2.3.0", "rules": [{"id", "version", "kind", "title",
+"rationale", "base", "attack_techniques"}]}`: `darb rules list`.
+
+### `GET /api/v1/doctor?probe_aws=PROFILE&probe_k8s=CONTEXT`
+
+`{"checks": [{"name", "status", "detail"}], "llm": {"ready", "provider",
+"host", "model", "local", "why"}, "aws_keys": bool, "allowed_dirs": N,
+"exports": bool}`: `darb doctor`'s checks (a probe names one of
+`/sources`; `400` otherwise). No value of a secret, a key or a variable
+is ever shown; a detail may name a configuration file.
+
+### `GET /api/v1/report?format=F&lang=L`
+
+The served report as a download (`Content-Disposition: attachment`),
+made in memory by the same writer as `darb scan --format F`: `html`,
+`markdown`, `json`, `sarif`, `junit`, or the access graph as `dot` or
+`graph` (JSON, `darb graph`). `lang` (`en`, `ar`) applies to `html` and
+`markdown`. `404` `no_report` when no report is served, `400` `bad_format` or `bad_lang`.
+
+### `GET /api/v1/history`, `POST /api/v1/history/{id}/select`, `GET /api/v1/history/{id}/compare`
+
+`{"scans": [{"id", "label", "at", "summary", "current"}]}`: this
+server's last 20 reports (the snapshot at start, then each successful
+scan). `select` serves that one again. `compare` answers `{"id", "with",
+"new", "unchanged", "resolved"}` against the scan before it, by the
+`--baseline` rule (a suppressed finding counts as still there); `404` `no_scan`
+when there is none before it.
+
+### `POST /api/v1/fixes/{fingerprint}/patch`, `…/patch/copy`, `…/patch/apply`
+
+`patch` answers `{"diff", "paths", "accepted", "refused", "hash",
+"can_copy"}`: the diff `darb remediate` makes for the finding.
+`copy` and `apply` take `{"hash": "<from patch>", "confirm": true}`; the
+hash binds the confirmation to the diff that was read (`409`
+`patch_changed` when it no longer does; `404` `no_fix`, `422` `no_patch`
+when there is no patch to make). `copy` writes
+`fix.diff` and the patched files into a new folder of `--out` (`409`
+`exports_off` without it) and answers `{"dir", "files"}`. `apply`
+writes the patched files over the scanned ones under `remediate
+--write`'s conditions (a fix it accepts, a clean git work tree, a scan of
+local files only) and answers `{"written": [...]}`; otherwise `409`
+`write_refused` with the reason.
+
+### `POST /api/v1/snapshots`
+
+```json
+{"aws_profile": "audit", "regions": ["us-east-1"], "aws_assume_roles": [], "confirm": true}
+```
+
+`darb collect-snapshot` (or `"aws_keys": true` instead of a profile) into
+a new folder `darb-snapshot-<UTC time>` of `--out`; `400`
+`confirm_required` without `confirm`, `409` `exports_off` without
+`--out`. It takes the scan slot (`409` while a scan runs) and answers
+`202` like a scan; its events end with `collected` (accounts, calls,
+failed calls, folder).
