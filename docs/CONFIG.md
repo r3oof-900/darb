@@ -44,6 +44,13 @@ remediation:
 
 coverage:
   tolerance: {unresolved: 2}   # gaps of a kind tolerated before exit code 3; default 0 each
+
+llm:                           # settings of --llm; never turns it on
+  provider: openai-compatible  # must be the provider --llm names
+  base_url: http://localhost:11434/v1   # openai-compatible only
+  model: llama3.1
+  key_env: DARB_LLM_API_KEY    # the variable that holds the key, never the key
+  redact_identifiers: true
 ```
 
 | Key | Meaning | Checked |
@@ -61,6 +68,10 @@ coverage:
 | `remediation.uncuttable_edges[]` | an edge (`kind`, `from` and `to` by canonical identity, exact match) no fix may cut | all four required |
 | `coverage.tolerance` | per gap kind (`unresolved`, `unknown-after-apply`, `parse-error`, `unsupported`, `not-modelled`, `access-denied`, `throttled`, `timeout`, `api-error`), how many gaps are tolerated; a plan attribute the provider computes is never counted | integers ≥ 0 |
 | `paths.max_per_pair`, `paths.max_depth` | the path listing of each (entry, jewel) pair: at most this many paths (default 100), of at most this many edges (default 10), shortest first. A pair past either gets a `paths-truncated` coverage note (not a gap: no finding is hidden, so it counts toward no tolerance and never makes the exit code 3, item 36). A finding is marked `paths_truncated` only when the paths it lists reach `max_per_pair`. The cut always covers every path, whatever the caps | 1 to 10000; 1 to 30 |
+
+| `llm.provider` | `anthropic` or `openai-compatible`. The section applies only when `--llm` names this provider; `--llm` naming another one is an error (exit 2). darb.yaml never turns the LLM on: a darb.yaml can come with the code being scanned, and sending evidence somewhere is the person's choice on the command line | one of the two; required when the section sets anything |
+| `llm.model`, `llm.base_url`, `llm.key_env`, `llm.redact_identifiers` | what `--llm-model`, `--llm-base-url`, `--llm-key-env` and `--llm-redact-identifiers` set; a flag wins over the file, and `redact_identifiers: true` cannot be turned off by the command line | `base_url`: `https://`, or `http://` only when the host is literally `127.0.0.1`, `localhost` or `::1`; no user, query or fragment; anthropic's address is fixed. `key_env`: a variable name, not `AWS_…`. No message repeats either |
+| `llm.key`, `llm.api_key`, `llm.token`, … | refused, with the line: a key never goes into a file. Fields named `key`, `api_key`, `apikey`, `api-key`, `token` or `secret` | always an error |
 
 Suppressions are a separate file, `.darb-ignore.yaml` (or `--ignore FILE`):
 each entry needs `fingerprint`, `reason`, `owner` and `expires` (docs/FAQ.md).

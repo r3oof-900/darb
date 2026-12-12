@@ -2063,6 +2063,35 @@ explanation" and HTML-escaped like any other untrusted string.
 - Tests use a fake provider (an `httptest` server for the SDK client, a stub
   `Explainer` for the CLI); no test calls the real API.
 
+**Bring your own model (Phase 9, v0.3.0).**
+
+- `internal/llm/llmhttp` (io): the one HTTP path of both providers.
+  `NoRedirects` refuses every redirect (9.0); `Post` retries connection
+  errors, 429 and 5xx (`Retry-After` honoured, at most 30 s), never a
+  redirect; `ServerText` puts `[key]` for the key in a server's error.
+- `internal/llm/target` (pure): providers `anthropic` and
+  `openai-compatible`, their default key variables (`ANTHROPIC_API_KEY`,
+  `DARB_LLM_API_KEY`), `ParseURL` (https, or http for a host that is
+  literally `127.0.0.1`, `localhost` or `::1`; no user, query or fragment;
+  no error repeats the URL) and `CheckKeyEnv` (a variable name, not
+  `AWS_…`).
+- `internal/llm/openaicompat` (io): `POST {base}/chat/completions`, Bearer
+  key only when set; asks for `response_format` `json_schema` (strict) and,
+  when a server refuses it (400 or 422), once for `json_object` with the
+  schema in the prompt, then keeps that for the client. A refusal,
+  `finish_reason: length`, or a reply over 1 MiB is a failure.
+- `--llm-lang ar|en` (`ExplainRequest.Language`, not sent as evidence)
+  chooses the system prompt: the English one is unchanged; the Arabic one
+  keeps rule IDs, ARNs, names, actions and tokens as they are. The answer
+  is parsed strictly (`ParseAnswer`) for both providers.
+- darb.yaml `llm:` (docs/CONFIG.md) fills what the flags leave empty, for
+  the provider `--llm` names only; `app.ResolveLLM` merges and checks, and
+  `doctor --llm` shows the result without the key.
+- `darb serve` (docs/SERVE.md, docs/API.md): Settings, a key in memory
+  bound to its provider and host, a preview of exactly what is sent, and
+  consent checked by the server; `llm.ExplainPrepared` sends a request
+  prepared (and shown) before.
+
 ---
 
 ## 11. CLI and output
@@ -2440,6 +2469,7 @@ grants were listed, and a bucket with ACLs disabled, are not named.
 | 3 | **Real console output** of scenarios 01, 04b and 10, shown in review as the CLI prints it (not reconstructed). | Done: the three outputs captured from `darb scan` on the fixtures, after Phase 5's fields are final. |
 | 4 | **`.darb-ignore.yaml` and `--baseline` in the CLI** — **done** (Phase 6, 92e5612): both wired, with the config errors of §8, expired suppressions re-firing, and tests through the CLI (§8). | — |
 | 5 | **Secrets Manager, SSM SecureString and Kubernetes Secrets as targets** — **done** (Phase 6, d3b6405 then 5bff8d3): collectors, normalizers and read semantics (§7.3, §7.2); scenarios 19–21 with their expected files committed by hand before the engine read them. | — |
+| 6 | **The LLM key in the operating system's keychain** (recorded at Phase 9.3, v0.3.0): `darb serve` keeps the key in memory only, so it is entered again after each start. Analysis: **Windows** can store it in Credential Manager (`CredWriteW`, `CredReadW`, `CredDeleteW` of `advapi32.dll`) through the standard library's `syscall`, with no new module and no key on a command line; **macOS** needs the Security framework through cgo (releases are built with `CGO_ENABLED=0`), or the `security` program, which takes the key as an argument and needs `os/exec`; **Linux** needs the Secret Service over D-Bus: a new module (`godbus`), `secret-tool` through `os/exec`, or a D-Bus client written for darb. | Not built: a security feature on one system only would make darb behave differently between platforms and complicate its documentation. Done means: one design for the three systems, within the dependency and `os/exec` rules, or a decision not to. |
 
 ## 13. Test fixtures
 
