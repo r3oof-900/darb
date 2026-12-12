@@ -428,20 +428,21 @@ export async function detail(fp) {
     el("h2", { cls: "detail-title" }, ...(simple && f.kind === "path" ? sentence(f) : glossed(ruleTitle(f.rule, f.title)))),
     simple ? null : el("p", { cls: "detail-sub" }, ...join(sub, " · ")),
   );
+
+  const pathStrip = f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null;
+  if (simple) {
+    // The evidence, the names and the scores are folded under Technical details.
+    const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f), graphBlock()));
+    const fix = f.kind === "path" ? fixPanel(f) : posturePanel(f);
+    root.replaceChildren(...present(back, head, el("div", { cls: "detail-grid" }, fix, el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null)), tech));
+    return;
+  }
   const grid = el(
     "div",
     { cls: "detail-grid" },
     f.kind === "path" ? fixPanel(f) : posturePanel(f),
     el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null, facts(f), explanation(f), graphBlock()),
   );
-  const pathStrip = f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null;
-  if (simple) {
-    // The evidence, the names and the scores are folded under Technical details.
-    const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f)));
-    const fix = f.kind === "path" ? fixPanel(f) : posturePanel(f);
-    root.replaceChildren(...present(back, head, el("div", { cls: "detail-grid" }, fix, el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null)), tech));
-    return;
-  }
   root.replaceChildren(...present(back, head, pathStrip, grid));
 }
 
@@ -637,11 +638,21 @@ function aiBlock(f) {
   return el("section", { cls: "panel aside-block ai-block" }, ai.button("finding", f.fingerprint, out), out);
 }
 
+// explanation: the report's explanation of f or, when it has none, the
+// template (darb explain without --llm), asked in the page's language.
 function explanation(f) {
   const x = f.explanation;
   if (!x) {
-    return null;
+    const box = el("section", { cls: "panel aside-block" }, el("h2", { cls: "section-title", text: t("explanation") }), el("p", { cls: "hint", text: t("explLoading") }));
+    get("/api/v1/findings/" + encodeURIComponent(f.fingerprint) + "/explanation?lang=" + currentLang())
+      .then((e) => box.replaceWith(explained(e)))
+      .catch(() => box.replaceChildren(el("h2", { cls: "section-title", text: t("explanation") }), el("p", { cls: "hint", text: t("explFailed") })));
+    return box;
   }
+  return explained(x);
+}
+
+function explained(x) {
   return el(
     "section",
     { cls: "panel aside-block" },

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"slices"
 
 	"github.com/r3oof-900/darb/internal/app"
 	"github.com/r3oof-900/darb/internal/export"
@@ -34,6 +35,18 @@ func (l *liveScanner) Doctor(ctx context.Context, probeAWS bool, profile, probeK
 // WriteReport is darb scan --format F --lang L's writer.
 func (l *liveScanner) WriteReport(w io.Writer, format, lang string, rep *schema.Report) error {
 	return app.WriteLang(w, format, lang, rep)
+}
+
+// ExplainTemplate is darb explain FINGERPRINT without --llm: the template
+// explanation, in lang, of a copy of the finding (rep stays as it is).
+func (l *liveScanner) ExplainTemplate(rep *schema.Report, fingerprint, lang string) (*schema.Explanation, error) {
+	cp := *rep
+	cp.Findings = slices.Clone(rep.Findings)
+	f, err := app.ExplainFinding(context.Background(), &cp, fingerprint, nil, app.ExplainSettings{Language: lang})
+	if err != nil {
+		return nil, err
+	}
+	return f.Explanation, nil
 }
 
 // Compare is darb scan --baseline's comparison.

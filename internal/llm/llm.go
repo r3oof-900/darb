@@ -210,8 +210,11 @@ func bidiControl(r rune) bool {
 }
 
 // Template is the explanation written without a provider, from the
-// evidence alone.
+// evidence alone, in req.Language (English unless it is LangArabic).
 func Template(req ExplainRequest) Explanation {
+	if req.Language == LangArabic {
+		return templateAR(req)
+	}
 	if req.Kind == KindSummary {
 		return summaryTemplate(req.Findings)
 	}

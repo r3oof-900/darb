@@ -561,3 +561,11 @@ a new folder `darb-snapshot-<UTC time>` of `--out`; `400`
 `--out`. It takes the scan slot (`409` while a scan runs) and answers
 `202` like a scan; its events end with `collected` (accounts, calls,
 failed calls, folder).
+
+### `GET /api/v1/findings/{fingerprint}/explanation?lang=L`
+
+`{"summary", "attack", "fix", "ai_generated": false, "note"}`: the
+template explanation of one finding of the served report, written by the
+same function as `darb explain FINGERPRINT` without `--llm`, in `en` (the
+default) or `ar`. The served report does not change. `404` `no_finding`
+or `no_report`, `400` `bad_lang`.

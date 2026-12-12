@@ -86,6 +86,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/findings", s.authed(s.findings))
 	mux.HandleFunc("GET /api/v1/paths", s.authed(s.paths))
 	mux.HandleFunc("GET /api/v1/graph", s.authed(s.graph))
+	mux.HandleFunc("GET /api/v1/findings/{fingerprint}/explanation", s.authed(s.explainTemplate))
 	mux.HandleFunc("GET /api/v1/fixes", s.authed(s.fixes))
 	mux.HandleFunc("GET /api/v1/fixes/{fingerprint}/remediation", s.authed(s.remediation))
 	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/export/preview", s.authed(s.exportPreview))
