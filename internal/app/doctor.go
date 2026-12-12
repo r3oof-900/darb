@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/r3oof-900/darb/internal/collect/awslive"
+	"github.com/r3oof-900/darb/internal/config"
+	"github.com/r3oof-900/darb/internal/llm/claude"
 	"github.com/r3oof-900/darb/internal/managedpolicies"
 	"github.com/r3oof-900/darb/internal/rules/catalog"
 	"github.com/r3oof-900/darb/internal/version"
@@ -28,9 +31,10 @@ type DoctorCheck struct {
 	Name, Status, Detail string
 }
 
-// DoctorOptions say what darb doctor looks at. It reads no file: it says
-// whether the AWS and Kubernetes configuration files exist, never what is in
-// them (DESIGN.md §11). It calls a cloud API only when asked to probe.
+// DoctorOptions say what darb doctor looks at. It reads no file (but a
+// darb.yaml given with --config): it says whether the AWS and Kubernetes
+// configuration files exist, never what is in them (DESIGN.md §11). It
+// calls a cloud API only when asked to probe, and never an LLM.
 type DoctorOptions struct {
 	Getenv func(string) string
 	Exists func(path string) bool
@@ -40,6 +44,11 @@ type DoctorOptions struct {
 	AWSProfile string
 	AWSRegions []string
 	AWS        AWSConnector
+
+	// LLM: the --llm flags given to doctor, and darb.yaml's llm section
+	// when --config was given (doctor reads no other file).
+	LLM       LLMSettings
+	LLMConfig *config.LLM
 
 	ProbeK8s   string // a kubeconfig context; "" for none
 	Kubeconfig string
@@ -58,7 +67,7 @@ func Doctor(ctx context.Context, o *DoctorOptions) []DoctorCheck {
 		{"go runtime", DoctorOK, fmt.Sprintf("%s %s/%s", runtime.Version(), runtime.GOOS, runtime.GOARCH)},
 		managedPolicyCheck(),
 	}
-	out = append(out, o.awsConfig(), o.kubeconfig(), o.llmKey(), o.probeAWS(ctx), o.probeK8s())
+	out = append(out, o.awsConfig(), o.kubeconfig(), o.llm(), o.probeAWS(ctx), o.probeK8s())
 	return out
 }
 
@@ -133,11 +142,40 @@ func (o *DoctorOptions) kubeconfig() DoctorCheck {
 	return DoctorCheck{"kubeconfig", status, strings.Join(parts, "; ") + " (contents not read)"}
 }
 
-func (o *DoctorOptions) llmKey() DoctorCheck {
-	if o.Getenv(LLMKeyVariable) != "" {
-		return DoctorCheck{"LLM key", DoctorOK, LLMKeyVariable + " set (value not shown); used only with --llm"}
+// llm: with --llm, the provider, where the evidence would go, the model
+// and whether the key is set (never its value); without, whether the
+// default key variables are set.
+func (o *DoctorOptions) llm() DoctorCheck {
+	if o.LLM.Provider == "" {
+		var parts []string
+		status := DoctorAbsent
+		for _, k := range LLMKeyVariables() {
+			if o.Getenv(k) != "" {
+				status = DoctorOK
+				parts = append(parts, k+" set (value not shown)")
+			} else {
+				parts = append(parts, k+" not set")
+			}
+		}
+		return DoctorCheck{"LLM", status, strings.Join(parts, "; ") + "; --llm is off by default"}
 	}
-	return DoctorCheck{"LLM key", DoctorAbsent, LLMKeyVariable + " not set; --llm is off by default"}
+	r, err := ResolveLLM(o.LLM, o.LLMConfig, o.Getenv)
+	if err != nil {
+		return DoctorCheck{"LLM", DoctorFail, err.Error()}
+	}
+	key := r.KeyEnv + " set (value not shown)"
+	if r.APIKey == "" {
+		key = r.KeyEnv + " not set (not needed: the model is on this machine)"
+	}
+	where := r.Host
+	if r.Local {
+		where += " (on this machine: the evidence does not leave it)"
+	}
+	d := fmt.Sprintf("provider %s; host %s; model %s; key %s", r.Provider, where, cmp.Or(r.Model, claude.DefaultModel), key)
+	if r.FromConfig {
+		d += "; settings from darb.yaml"
+	}
+	return DoctorCheck{"LLM", DoctorOK, d}
 }
 
 // probeAWS: sts:GetCallerIdentity with the configured credentials (the

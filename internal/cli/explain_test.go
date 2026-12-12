@@ -45,8 +45,8 @@ func runLLM(t *testing.T, fake *fakeLLM, key string, args ...string) (code ExitC
 			}
 			return ""
 		},
-		Explainer: func(o app.LLMOptions) (app.Explainer, error) {
-			got = o
+		Explainer: func(o *app.LLMOptions) (app.Explainer, error) {
+			got = *o
 			if o.Provider == "" {
 				return nil, nil
 			}

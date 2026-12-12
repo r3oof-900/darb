@@ -24,16 +24,19 @@ const usage = `usage:
              [--live-k8s CONTEXT[=CLUSTER]]... [--k8s-eks NAME]... [--kubeconfig FILE] [--insecure]
              [--format console|json|sarif|html|markdown|junit] [--output FILE] [--fail-on critical|high|medium|low|info]
              [--ignore FILE] [--baseline PREVIOUS.json] [--fixes] [--timestamps]
-             [--llm anthropic [--llm-model M] [--llm-redact-identifiers]]
+             [--llm anthropic|openai-compatible [LLM flags]]
+             LLM flags: [--llm-model M] [--llm-base-url URL] [--llm-key-env NAME] [--llm-redact-identifiers]
   darb collect-snapshot --out DIR [--force] [AWS flags]
              AWS flags: [--aws-profile P] [--aws-region R]... [--aws-assume-role ARN]...
              [--aws-external-id ID] [--aws-concurrency N] [--aws-call-timeout D per HTTP attempt]
              [--aws-max-attempts N] [--aws-timeout D overall]
   darb remediate [scan input flags] [--write [--allow-revoke] [--force]] FINGERPRINT
-  darb explain [scan input flags] [--llm anthropic [--llm-model M] [--llm-redact-identifiers]] FINGERPRINT
-             (the API key of --llm is read from ANTHROPIC_API_KEY only)
+  darb explain [scan input flags] [--llm anthropic|openai-compatible [LLM flags]] FINGERPRINT
+             (the API key of --llm is read from the environment only: ANTHROPIC_API_KEY,
+             DARB_LLM_API_KEY, or the variable --llm-key-env names)
   darb graph [PATHS...] [scan input flags] [--format dot|json] [--output FILE]
   darb doctor [--probe-aws [--aws-profile P] [--aws-region R]] [--probe-k8s CONTEXT [--kubeconfig FILE]]
+             [--config FILE] [--llm anthropic|openai-compatible [LLM flags]]
   darb rules list
   darb rules show RULE-ID
   darb serve [--snapshot DIR] [--port N] [--no-browser] [--aws-region R]...   (a local web interface on 127.0.0.1; docs/SERVE.md)
@@ -207,6 +210,14 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		return nil, nil, ExitUsage
 	}
+	var explainer app.Explainer
+	var llmOpts app.LLMOptions
+	if f.llm.provider != "" {
+		if explainer, llmOpts, err = f.llm.explainer(env, cfg, stderr); err != nil {
+			_, _ = fmt.Fprintln(stderr, "darb:", err)
+			return nil, nil, ExitUsage
+		}
+	}
 	in := inputs(f, cfg)
 	f.observe.phase(serve.PhaseConnect)
 	if f.aws.live {
@@ -250,12 +261,7 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		}
 	}
 	if f.llm.provider != "" {
-		p, opts, err := f.llm.explainer(env)
-		if err != nil {
-			_, _ = fmt.Fprintln(stderr, "darb:", err)
-			return nil, nil, ExitUsage
-		}
-		app.ExplainReport(ctx, rep, p, opts.RedactIdentifiers)
+		app.ExplainReport(ctx, rep, explainer, llmOpts.RedactIdentifiers)
 	}
 	logReport(env.logger(), rep)
 	if f.timestamps {

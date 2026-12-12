@@ -147,7 +147,7 @@ generates. Rules for reading the table:
 | `internal/collect/terraform/hclstatic` | io | `internal/collect`, `internal/coverage`, `internal/safeio`, `internal/collect/tfraw` | `github.com/hashicorp/hcl/v2`, `github.com/zclconf/go-cty` | — |
 | `internal/collect/terraform/plan` | io | `internal/collect`, `internal/coverage`, `internal/safeio`, `internal/collect/tfraw` | `github.com/hashicorp/terraform-json`, `github.com/hashicorp/hcl/v2` | std: `os/exec` |
 | `internal/collect/tfraw` | pure | — (leaf) | `github.com/hashicorp/hcl/v2`, `github.com/hashicorp/terraform-json`, `github.com/zclconf/go-cty` | — |
-| `internal/config` | pure | `internal/model`, `internal/arn`, `internal/classify` | `sigs.k8s.io/yaml`, `go.yaml.in/yaml/v3` | — |
+| `internal/config` | pure | `internal/model`, `internal/arn`, `internal/classify`, `internal/llm/target` | `sigs.k8s.io/yaml`, `go.yaml.in/yaml/v3` | — |
 | `internal/coverage` | core | — (leaf) | — | — |
 | `internal/eval` | core | `internal/model`, `internal/arn`, `internal/eval/match`, `internal/eval/condition` | — | tests: `internal/iampolicy` |
 | `internal/eval/condition` | core | `internal/model`, `internal/arn` | — | std: `net/netip` |
@@ -158,8 +158,11 @@ generates. Rules for reading the table:
 | `internal/graph` | core | `internal/model`, `internal/eval` | — | — |
 | `internal/iampolicy` | core | `internal/model`, `internal/arn` | — | — |
 | `internal/llm` | pure | `pkg/schema`, `internal/redact`, `internal/llm/pseudonymize` | — | — |
-| `internal/llm/claude` | io | `internal/llm` | — | tests: `internal/llm/pseudonymize` |
+| `internal/llm/claude` | io | `internal/llm`, `internal/llm/llmhttp` | — | tests: `internal/llm/pseudonymize` |
+| `internal/llm/llmhttp` | io | — (leaf) | — | — |
+| `internal/llm/openaicompat` | io | `internal/llm`, `internal/llm/llmhttp`, `internal/llm/target` | — | tests: `internal/llm/pseudonymize` |
 | `internal/llm/pseudonymize` | pure | — (leaf) | — | — |
+| `internal/llm/target` | pure | — (leaf) | — | std: `net/url` |
 | `internal/managedpolicies` | pure | — (leaf) | — | — |
 | `internal/model` | core | `internal/arn` | — | — |
 | `internal/normalize` | pure | `internal/model`, `internal/arn`, `internal/coverage` | — | — |

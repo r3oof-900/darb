@@ -5,6 +5,44 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
+## v0.3.0 (not released yet)
+
+### New: bring your own model
+
+- `--llm openai-compatible` explains findings with any server that speaks
+  the Chat Completions API: a hosted provider over https, or a model on
+  this machine (Ollama, llama.cpp, vLLM, LM Studio) over http. It needs
+  `--llm-base-url` and `--llm-model`; there is no default model. Its key
+  is read from `DARB_LLM_API_KEY`, and a model whose host is literally
+  `127.0.0.1`, `localhost` or `::1` needs none. Any other host must use
+  https.
+- `--llm-key-env NAME` names the environment variable that holds the key,
+  for either provider. The key is never a flag, and an `AWS_` variable is
+  refused.
+- darb.yaml has an `llm:` section (`provider`, `model`, `base_url`,
+  `key_env`, `redact_identifiers`). It applies only when `--llm` names the
+  same provider: darb.yaml never turns the LLM on by itself. A field named
+  `key`, `api_key` or `token` there is refused.
+- Before anything is sent, `scan` and `explain` print on standard error
+  where the redacted evidence goes, and whether it stays on this machine.
+- `darb doctor --llm P [--config darb.yaml]` shows the provider, host and
+  model, and whether the key is set (never its value).
+- Answers are checked against the answer schema: exactly `summary`,
+  `attack` and `fix`, all strings. Anything else falls back to the
+  template with a note. This now applies to `--llm anthropic` too.
+
+### Security
+
+- The Claude provider (`--llm anthropic`) no longer follows HTTP
+  redirects. Go's HTTP client re-sends custom headers to a redirect's
+  target, even on another host, so a redirect from the API address would
+  have sent the `X-Api-Key` header (and, for a 307 or 308, the prepared
+  evidence) to that target. The likelihood was low: the address is fixed
+  to `api.anthropic.com`, which would itself have had to redirect. A
+  redirect is now refused before anything reaches its target, and the
+  explanation falls back to the template with a note. Every provider
+  shares this rule.
+
 ## v0.2.0 (2026-12-07)
 
 Everything since `v0.1.0` (2026-12-05): PRs #38 to #61 and the release
