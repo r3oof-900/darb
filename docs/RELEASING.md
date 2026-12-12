@@ -32,7 +32,8 @@ times from the commit, and (from the release after v0.1.0) every archive
 member owned by `root:root`. This is how v0.1.0 was rebuilt, on Linux:
 
 1. The Go version the release was built with:
-   `go version -m darb` on its binary (v0.1.0: `go1.26.0`). Use exactly that
+   `go version -m darb` on its binary (v0.1.0 and v0.2.0: `go1.26.0`; from
+   v0.3.0, the version `release.yml` pins: `go1.27.5`). Use exactly that
    version, not the latest of its line; check its SHA256 against
    <https://go.dev/dl/> before unpacking.
 2. GoReleaser v2.19.0 (the version `release.yml` pins), its SHA256 checked
@@ -84,6 +85,10 @@ match.
   commit and the rule catalog. Release notes name pull requests, not internal
   item numbers. Mark it Latest (not a pre-release, unless the tag is
   `-rc.N`), then publish.
+- Before tagging: `release.yml` pins the Go that builds the release
+  (`go-version`, exact). Raise it to the latest patch release when Go
+  publishes a security fix; go.mod's `go` line stays the minimum for
+  building from source.
 - After publishing: the Go version (`go version -m`), a rebuild at the tag
   as above, and `checksums.txt` compared. **Next release (the first with
   archive members owned by root): all six archives, the `.tar.gz` included,
