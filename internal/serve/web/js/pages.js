@@ -135,7 +135,8 @@ export async function rules(box) {
 
 // baseWord: a posture rule's base severity (SCORING.md §2) as a word.
 function baseWord(b) {
-  return b >= 9 ? "critical" : b >= 7 ? "high" : b >= 4 ? "medium" : b >= 1 ? "low" : "info";
+  // The bands of scoring.Severity (SCORING.md): a base is a score out of 1000.
+  return b >= 700 ? "critical" : b >= 450 ? "high" : b >= 250 ? "medium" : b >= 100 ? "low" : "info";
 }
 
 // doctor: darb doctor, and the probes of a listed profile or context.
