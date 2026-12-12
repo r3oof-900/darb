@@ -25,7 +25,8 @@ const usage = `usage:
              [--format console|json|sarif|html|markdown|junit] [--output FILE] [--fail-on critical|high|medium|low|info]
              [--ignore FILE] [--baseline PREVIOUS.json] [--fixes] [--timestamps]
              [--llm anthropic|openai-compatible [LLM flags]]
-             LLM flags: [--llm-model M] [--llm-base-url URL] [--llm-key-env NAME] [--llm-redact-identifiers]
+             LLM flags: [--llm-model M] [--llm-base-url URL] [--llm-key-env NAME] [--llm-lang en|ar]
+             [--llm-redact-identifiers]
   darb collect-snapshot --out DIR [--force] [AWS flags]
              AWS flags: [--aws-profile P] [--aws-region R]... [--aws-assume-role ARN]...
              [--aws-external-id ID] [--aws-concurrency N] [--aws-call-timeout D per HTTP attempt]
@@ -261,7 +262,7 @@ func buildReport(ctx context.Context, f *scanFlags, stderr io.Writer, env *Env) 
 		}
 	}
 	if f.llm.provider != "" {
-		app.ExplainReport(ctx, rep, explainer, llmOpts.RedactIdentifiers)
+		app.ExplainReport(ctx, rep, explainer, llmOpts.Explain())
 	}
 	logReport(env.logger(), rep)
 	if f.timestamps {

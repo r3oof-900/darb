@@ -27,6 +27,13 @@ these.
   where the redacted evidence goes, and whether it stays on this machine.
 - `darb doctor --llm P [--config darb.yaml]` shows the provider, host and
   model, and whether the key is set (never its value).
+- `--llm-lang ar|en` (default `en`) asks for the explanation in Arabic or
+  English, for either provider. Technical names (rule IDs, ARNs, resource
+  and policy names, actions, tokens) stay exactly as they are. The
+  evidence sent is the same in both languages.
+- An answer's bidi embedding, override and isolate controls (U+202A to
+  U+202E, U+2066 to U+2069) are removed, like other control characters,
+  so an answer cannot change how an ARN or a name is displayed.
 - Answers are checked against the answer schema: exactly `summary`,
   `attack` and `fix`, all strings. Anything else falls back to the
   template with a note. This now applies to `--llm anthropic` too.

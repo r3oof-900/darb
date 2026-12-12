@@ -254,3 +254,20 @@ func TestRedirectIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// --llm-lang ar: the system prompt asks for Arabic, with technical names
+// as given; the evidence is the same.
+func TestArabicRequest(t *testing.T) {
+	f := &fake{reply: ok(`{"summary":"يستطيع arn-0001 قراءة البيانات.","attack":"","fix":""}`)}
+	c := client(t, f.server(t).URL, 10*time.Second, -1)
+	req := request()
+	req.Language = llm.LangArabic
+	got := llm.Explain(t.Context(), c, req, pseudonymize.New())
+	body := string(f.body)
+	if !strings.Contains(body, "in Arabic") || !strings.Contains(body, "untranslated") || strings.Contains(body, "in English") {
+		t.Errorf("the system prompt does not ask for Arabic: %.300s", body)
+	}
+	if !got.AIGenerated || !strings.Contains(got.Summary, "يستطيع arn:aws:s3:::acme-customer-pii") {
+		t.Errorf("%+v", got)
+	}
+}

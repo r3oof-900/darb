@@ -20,8 +20,8 @@ import (
 // variable --llm-key-env names: never a flag (it would be in the shell
 // history and the process list), never printed.
 type llmFlags struct {
-	provider, model, baseURL, keyEnv string
-	redactIDs                        bool
+	provider, model, baseURL, keyEnv, lang string
+	redactIDs                              bool
 }
 
 func (l *llmFlags) on(fs *flag.FlagSet) {
@@ -29,18 +29,22 @@ func (l *llmFlags) on(fs *flag.FlagSet) {
 	fs.StringVar(&l.model, "llm-model", "", "with --llm: the model (anthropic: default claude-opus-5-5; openai-compatible: required)")
 	fs.StringVar(&l.baseURL, "llm-base-url", "", "with --llm openai-compatible: the API's base URL, e.g. https://api.example.com/v1 or http://localhost:11434/v1 (https unless the host is 127.0.0.1, localhost or ::1)")
 	fs.StringVar(&l.keyEnv, "llm-key-env", "", "with --llm: the environment variable that holds the API key (default "+strings.Join(app.LLMKeyVariables(), " or ")+"); the key itself is never a flag")
+	fs.StringVar(&l.lang, "llm-lang", "", "with --llm: the language of the explanation, en or ar (default en); technical names stay as they are")
 	fs.BoolVar(&l.redactIDs, "llm-redact-identifiers", false, "with --llm: send account IDs, ARNs and names as tokens, put back locally")
 }
 
 func (l *llmFlags) settings() app.LLMSettings {
-	return app.LLMSettings{Provider: l.provider, Model: l.model, BaseURL: l.baseURL, KeyEnv: l.keyEnv, RedactIdentifiers: l.redactIDs}
+	return app.LLMSettings{Provider: l.provider, Model: l.model, BaseURL: l.baseURL, KeyEnv: l.keyEnv, RedactIdentifiers: l.redactIDs, Language: l.lang}
 }
 
 // check: the other flags need --llm, and --llm a known provider (the rest
 // is checked once darb.yaml is read).
 func (l *llmFlags) check() error {
-	if l.provider == "" && (l.model != "" || l.baseURL != "" || l.keyEnv != "" || l.redactIDs) {
-		return errors.New("--llm-model, --llm-base-url, --llm-key-env and --llm-redact-identifiers need --llm")
+	if l.provider == "" && (l.model != "" || l.baseURL != "" || l.keyEnv != "" || l.lang != "" || l.redactIDs) {
+		return errors.New("--llm-model, --llm-base-url, --llm-key-env, --llm-lang and --llm-redact-identifiers need --llm")
+	}
+	if l.lang != "" && !slices.Contains(app.LLMLanguages(), l.lang) {
+		return fmt.Errorf("--llm-lang must be %s, got %q", strings.Join(app.LLMLanguages(), " or "), l.lang)
 	}
 	if l.provider != "" && !slices.Contains(app.LLMProviders(), l.provider) {
 		return fmt.Errorf("unknown --llm provider %q (known: %s)", l.provider, strings.Join(app.LLMProviders(), ", "))
@@ -55,7 +59,8 @@ func (l *llmFlags) explainer(env *Env, cfg *config.Config, stderr io.Writer) (ap
 	if cfg != nil {
 		section = &cfg.LLM
 	}
-	o, err := app.ResolveLLM(l.settings(), section, env.getenv)
+	s := l.settings()
+	o, err := app.ResolveLLM(&s, section, env.getenv)
 	if err != nil {
 		return nil, app.LLMOptions{}, err
 	}
@@ -105,7 +110,7 @@ func explainCmd(ctx context.Context, args []string, stdout, stderr io.Writer, en
 	if a == nil {
 		return code
 	}
-	found, err := app.ExplainFinding(ctx, app.Report(a, cfg, f.failOn), fs.Arg(0), p, opts.RedactIdentifiers)
+	found, err := app.ExplainFinding(ctx, app.Report(a, cfg, f.failOn), fs.Arg(0), p, opts.Explain())
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		return ExitUsage

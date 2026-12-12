@@ -56,10 +56,12 @@ type Evidence struct {
 }
 
 // ExplainRequest is one request: a finding (one Evidence) or a summary
-// (every finding's).
+// (every finding's), and the language of the answer (not part of the
+// evidence: the system prompt asks for it).
 type ExplainRequest struct {
 	Kind     string     `json:"kind"`
 	Findings []Evidence `json:"findings"`
+	Language string     `json:"-"` // LangEnglish (also "") or LangArabic
 }
 
 // Explanation is what comes back, in three parts: what it is, how an
@@ -119,7 +121,7 @@ func Prepare(req ExplainRequest, m *pseudonymize.Mapping) ExplainRequest {
 		}
 		return out
 	}
-	out := ExplainRequest{Kind: req.Kind}
+	out := ExplainRequest{Kind: req.Kind, Language: req.Language}
 	for i := range req.Findings {
 		e := &req.Findings[i]
 		c := Evidence{
@@ -185,11 +187,19 @@ func valid(e *Explanation) error {
 // breaks and tabs.
 func printable(s string) string {
 	return strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' || !unicode.IsControl(r) {
-			return r
+		if bidiControl(r) || (unicode.IsControl(r) && r != '\n' && r != '\t') {
+			return -1
 		}
-		return -1
+		return r
 	}, s)
+}
+
+// bidiControl: the embeddings, overrides and isolates (U+202A..U+202E,
+// U+2066..U+2069) that reorder how text is shown, so an answer (in
+// Arabic, say) cannot make an ARN or a command read differently from what
+// it is. The marks U+200E and U+200F reorder nothing and stay.
+func bidiControl(r rune) bool {
+	return (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
 }
 
 // Template is the explanation written without a provider, from the

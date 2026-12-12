@@ -147,17 +147,17 @@ func (c *Client) Explain(ctx context.Context, req llm.ExplainRequest) (llm.Expla
 	ctx, cancel := context.WithTimeout(ctx, c.opts.Timeout)
 	defer cancel()
 	if !c.plainJSON.Load() {
-		out, err := c.ask(ctx, user, false)
+		out, err := c.ask(ctx, user, req.Language, false)
 		if !errors.Is(err, errSchemaRefused) {
 			return out, err
 		}
 		c.plainJSON.Store(true)
 	}
-	return c.ask(ctx, user, true)
+	return c.ask(ctx, user, req.Language, true)
 }
 
-func (c *Client) ask(ctx context.Context, user string, plain bool) (llm.Explanation, error) {
-	system := llm.SystemPrompt
+func (c *Client) ask(ctx context.Context, user, lang string, plain bool) (llm.Explanation, error) {
+	system := llm.System(lang)
 	format := responseFormat{Type: "json_schema", JSONSchema: &jsonSchema{Name: schemaName, Strict: true, Schema: llm.AnswerSchema()}}
 	if plain {
 		system += plainJSONNote

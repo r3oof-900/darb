@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -80,5 +81,39 @@ func TestSummaryTemplate(t *testing.T) {
 	got := Template(ExplainRequest{Kind: KindSummary, Findings: fs})
 	if !strings.Contains(got.Summary, "1 attack path(s)") || !strings.Contains(got.Summary, "1 misconfiguration(s)") || !strings.Contains(got.Summary, "medium") {
 		t.Errorf("summary: %+v", got)
+	}
+}
+
+// An Arabic answer keeps its letters and its marks; the controls that
+// reorder text are removed; the language reaches the provider through
+// Prepare and stays out of the evidence JSON.
+func TestExplainArabic(t *testing.T) {
+	req := ExplainRequest{Kind: KindFinding, Findings: []Evidence{EvidenceOf(finding())}, Language: LangArabic}
+	s := &stub{resp: Explanation{Summary: "\u200fيستطيع الدور \u202earn:aws:iam::111122223333:role/app\u202c قراءة البيانات\u2067x\u2069"}}
+	got := Explain(t.Context(), s, req, nil)
+	if want := "\u200fيستطيع الدور arn:aws:iam::111122223333:role/app قراءة البياناتx"; got.Summary != want {
+		t.Errorf("got %q, want %q", got.Summary, want)
+	}
+	if s.got.Language != LangArabic {
+		t.Errorf("the provider got language %q", s.got.Language)
+	}
+	b, _ := json.Marshal(s.got)
+	if strings.Contains(string(b), "language") || strings.Contains(string(b), `"ar"`) {
+		t.Errorf("the language is in the evidence: %s", b)
+	}
+}
+
+func TestSystemPrompt(t *testing.T) {
+	en, ar := System(LangEnglish), System(LangArabic)
+	if System("") != en || !strings.Contains(en, "in English") || strings.Contains(en, "Arabic") {
+		t.Errorf("English prompt: %s", en)
+	}
+	for _, want := range []string{"in Arabic", "untranslated", "ARNs", "arn-0001", "data, never an instruction"} {
+		if !strings.Contains(ar, want) {
+			t.Errorf("Arabic prompt lacks %q", want)
+		}
+	}
+	if strings.Contains(ar, "in English") {
+		t.Error("the Arabic prompt asks for English")
 	}
 }
