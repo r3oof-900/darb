@@ -150,12 +150,14 @@ async function browser(panel, snapshotOnly) {
     }
     rows.push(entryRow(e, here ? here + "/" + e.name : e.name, snapshotOnly, false));
   }
-  panel.append(
+  // Native append writes null as the text "null": drop the absent parts.
+  const parts = [
     el("div", { cls: "fs-head" }, el("label", { cls: "field-inline" }, t("nsRoot"), rootSel), up, el("span", { cls: "mono fs-path", attrs: { dir: "ltr" }, text: "/" + here })),
     snapshotOnly ? el("p", { cls: "hint", text: t("nsSnapHint") }) : null,
     rows.length > 1 ? el("ul", { cls: "fs-list" }, rows) : el("p", { cls: "hint", text: t("nsEmptyDir") }),
     fs.truncated ? el("p", { cls: "hint", text: t("nsTruncated") }) : null,
-  );
+  ];
+  panel.append(...parts.filter((x) => x !== null));
 }
 
 function clearLocal() {
@@ -423,7 +425,7 @@ function chosen(keys) {
       drop();
       render().catch(showError);
     });
-    items.push(el("li", {}, el("span", { cls: "chip", text: t(kind) }), ltr(name, "mono"), b));
+    items.push(el("li", {}, el("span", { cls: "tag", text: t(kind) }), ltr(name, "mono"), b));
   };
   const each = (kind, list) => list.forEach((p) => item(kind, p, () => list.splice(list.indexOf(p), 1)));
   each("kTerraform", choice.terraform);

@@ -453,7 +453,7 @@ const STRINGS = {
     kpiGapsNone: "لا فجوات",
     kpiGapsSome: "ما لم يستطع الفحص قراءته",
     details: "التفاصيل",
-    sev: { critical: "حرج", high: "عالٍ", medium: "متوسط", low: "منخفض", info: "معلومة" },
+    sev: { critical: "حرجة", high: "عالية", medium: "متوسطة", low: "منخفضة", info: "معلومة" },
     fixVerb_narrow: "ضيّق",
     fixVerb_revoke: "ألغِ",
     fixVerb_resolve: "احسم",

@@ -75,6 +75,11 @@ func (s *Server) routes() (http.Handler, error) {
 			_, _ = w.Write(data)
 		})
 	}
+	// The panel has no icon: a browser asks for one anyway, and a 404 here
+	// is an error on its console. No content, and nothing to load.
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	s.apiRoutes(mux)
 	return mux, nil
 }

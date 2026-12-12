@@ -131,8 +131,9 @@ export function placeIcons(root = document) {
 // detail) as a block of its own, left to right and aligned to the line's
 // start; it never shares a line with the page's own words. IDs in it
 // (ARNs, addresses) are code.
+// An edge's "->" is shown as "→": a line never breaks after its "-".
 export function free(text, cls = "") {
-  return el("span", { cls: ("free " + cls).trim(), attrs: { dir: "ltr" } }, ...withIDs(String(text)));
+  return el("span", { cls: ("free " + cls).trim(), attrs: { dir: "ltr" } }, ...withIDs(String(text).replaceAll(" -> ", " → ")));
 }
 
 // ltr: a name (a service, a resource, an ARN, a region) kept left to right

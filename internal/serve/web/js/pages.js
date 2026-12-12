@@ -72,6 +72,14 @@ export async function summary(box, data) {
   );
 }
 
+// actor: the name a change is made on, from the edge it breaks: its source
+// on the identity side, its target on the resource side (the policy's own
+// text is English prose: never shown in the summary).
+function actor(step) {
+  const m = /^[A-Z_]+(?:\[[^\]]*\])?\s+(\S+)\s+->\s+(\S+)/.exec(step.edge || "");
+  return m ? shortName(step.side === "resource" ? m[2] : m[1]) : "";
+}
+
 // actions: the three distinct first changes that close the most paths,
 // each with a Fix button (the path's detail, where the fix is).
 function actions(paths, fixes) {
@@ -96,7 +104,8 @@ function actions(paths, fixes) {
     top.map((a) => {
       const f = paths.find((p) => p.fingerprint === a.fps[0]);
       const go = el("a", { cls: "primary pressable small", attrs: { href: "#/findings/" + encodeURIComponent(a.fps[0]) }, text: t("fixIt") });
-      return el("li", {}, el("span", { text: verb(a.step.fix_kind) + (a.step.policy ? " · " + shortName(a.step.policy) : "") || (f ? f.title : "") }), " ", el("span", { cls: "hint", text: t("histPaths", { n: a.fps.length }) }), " ", go);
+      const on = actor(a.step);
+      return el("li", {}, el("span", { text: verb(a.step.fix_kind) + (on ? " · " : "") }), on ? ltr(on, "mono") : null, f && !on ? el("span", { text: f.title }) : null, " ", el("span", { cls: "hint", text: t("histPaths", { n: a.fps.length }) }), " ", go);
     }),
   );
 }
@@ -151,11 +160,11 @@ export async function doctor(box, probe = {}) {
   }
   const [d, src] = await Promise.all([get("/api/v1/doctor" + (q.size ? "?" + q : "")), get("/api/v1/sources").catch(() => null)]);
   const rows = d.checks.map((c) =>
-    el("tr", {}, el("td", {}, el("span", { cls: "chip st-" + c.status, text: t("st_" + c.status) })), el("td", { text: c.name }), el("td", {}, free(c.detail))),
+    el("tr", {}, el("td", {}, el("span", { cls: "tag st-" + c.status, text: t("st_" + c.status) })), el("td", { text: c.name }), el("td", {}, free(c.detail))),
   );
   const llm = d.llm.ready
     ? tx("docLLMReady", { provider: ltr(d.llm.provider, "mono"), host: ltr(d.llm.host, "mono"), model: ltr(d.llm.model, "mono") })
-    : tx("docLLMNot", { why: free(d.llm.why || "") });
+    : tx("docLLMNot", { why: d.llm.why ? t("llmCode_" + d.llm.why) : "" });
   const sel = (names) => el("select", {}, el("option", { attrs: { value: "" }, text: "—" }), (names || []).map((n) => el("option", { attrs: { value: n }, text: n })));
   const awsSel = sel(src && src.aws_profiles);
   const k8sSel = sel(src && src.k8s_contexts);
@@ -347,12 +356,15 @@ async function patchDialog(fp, how) {
       msg.replaceChildren(problem(e));
     }
   });
+  // Native replaceChildren writes null as the text "null": drop it.
   body.replaceChildren(
+    ...[
     el("p", { cls: "hint", text: t("patchReview") }),
     el("pre", { cls: "diff mono", attrs: { dir: "ltr" } }, diffLines(p.diff)),
     blocked ? el("p", { cls: "info-line", text: blocked }) : el("label", { cls: "choice" }, check, t(how === "copy" ? "patchConfirmCopy" : "patchConfirmApply")),
     blocked ? null : go,
     msg,
+    ].filter((x) => x !== null),
   );
 }
 

@@ -3170,6 +3170,7 @@ a.back {
 
 /* ---------- Phase 10: new scan, pages, simple view ---------- */
 
+.page, .panel.new-scan { padding: 20px 22px; }
 .page { display: flex; flex-direction: column; gap: 14px; }
 .page .sub, .new-scan .sub { color: var(--muted); font-size: 13px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); }
@@ -3191,13 +3192,18 @@ a.back {
 .fs-kind { color: var(--faint); font-size: 11px; text-transform: uppercase; }
 .fs-adds { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--faint); font-size: 12px; }
 .small { font-size: 12px; padding: 4px 8px; }
+a.primary, a.ghost { text-decoration: none; }
+.sum-list a, .sum-card a { color: var(--text); text-decoration: none; }
+.sum-list a:hover, .sum-card a:hover, .sum-list a:focus-visible, .sum-card a:focus-visible { text-decoration: underline; }
+.primary.small { min-height: 30px; padding: 0 12px; font-size: 12px; }
 .chosen .actions, .patch-actions, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chosen-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .chosen-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.chip { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
-.chip.st-ok { background: var(--good-soft); }
-.chip.st-warn { background: var(--amber-soft); }
-.chip.st-fail { background: var(--red-soft); color: var(--red-text); }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.6; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); white-space: nowrap; }
+.tag.st-ok { background: var(--good-soft); }
+.tag.st-warn { background: var(--amber-soft); }
+.tag.st-fail { background: var(--red-soft); color: var(--red-text); }
+.tag.st-absent, .tag.st-skipped, .tag.st-info { background: transparent; border: 1px solid var(--border); color: var(--muted); }
 .keys-form, .keys-set, .collect, .probe { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
 .info-line { border-inline-start: 3px solid var(--amber); padding: 6px 10px; background: var(--amber-soft); border-radius: 4px; font-size: 13px; }
 .sum-line { font-size: 18px; line-height: 1.5; margin: 0; }

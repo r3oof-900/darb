@@ -208,4 +208,8 @@ func TestAssetsAreServedWithTheirTypes(t *testing.T) {
 	if w := f.do(http.MethodGet, "/fonts/README.md", "", nil); w.Code != http.StatusNotFound {
 		t.Errorf("/fonts/README.md: %d", w.Code)
 	}
+	// The icon a browser asks for: nothing, and no 404 on its console.
+	if w := f.do(http.MethodGet, "/favicon.ico", "", nil); w.Code != http.StatusNoContent || w.Body.Len() != 0 {
+		t.Errorf("/favicon.ico: %d, %d bytes", w.Code, w.Body.Len())
+	}
 }
