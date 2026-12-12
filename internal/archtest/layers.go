@@ -292,6 +292,9 @@ func entryRules() []*Rule {
 				"internal/serve/browser", "internal/version", "internal/rules/catalog", "internal/redact", "internal/export", "pkg/schema",
 				"internal/llm", "internal/llm/pseudonymize", "internal/llm/target",
 			},
+			// The real providers against a fake API: the bytes sent are the
+			// preview's payload.
+			TestInternal: []string{"internal/llm/claude", "internal/llm/openaicompat"},
 		},
 		{
 			// os/exec only to open the launch file in the default browser:
