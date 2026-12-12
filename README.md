@@ -14,10 +14,11 @@ Principles: no number without evidence; anything that cannot be evaluated is
 **UNKNOWN**, never safe; scanning is read-only and never modifies your files.
 
 > **Status: under development, before 1.0.** The latest release is
-> [v0.1.0](https://github.com/r3oof-900/darb/releases/tag/v0.1.0)
-> (2026-12-05).
-> Not yet tested against a real AWS account or cluster: only fixtures, fakes,
-> LocalStack and kind. The bundled AWS managed-policy snapshot holds every AWS
+> [v0.2.0](https://github.com/r3oof-900/darb/releases/tag/v0.2.0)
+> (2026-12-07).
+> Tested read-only against one lab AWS account and its EKS cluster (live
+> scan, snapshot, and fix export); not yet tested on large production
+> accounts. The bundled AWS managed-policy snapshot holds every AWS
 > managed policy at its default version as of 2026-11-23 (1622 policies); one
 > published later is reported as UNKNOWN until the snapshot is refreshed. Read
 > [Known limits](#known-limits) before trusting a scan of a real account.
@@ -35,7 +36,7 @@ cosign verify-blob checksums.txt \
   --certificate-identity-regexp '^https://github.com/r3oof-900/darb/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --ignore-missing -c checksums.txt
-gh attestation verify darb_0.1.0_linux_amd64.tar.gz --repo r3oof-900/darb --signer-workflow r3oof-900/darb/.github/workflows/release.yml
+gh attestation verify darb_0.2.0_linux_amd64.tar.gz --repo r3oof-900/darb --signer-workflow r3oof-900/darb/.github/workflows/release.yml
 ```
 
 To rebuild a release at its tag and compare it with the published archives,
