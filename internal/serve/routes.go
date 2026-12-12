@@ -89,6 +89,13 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("POST /api/v1/scans", s.authed(s.startScan))
 	mux.HandleFunc("POST /api/v1/scans/{id}/cancel", s.authed(s.cancelScan))
 	mux.HandleFunc("GET /api/v1/scans/{id}/events", s.authed(s.scanEvents))
+	mux.HandleFunc("GET /api/v1/llm", s.authed(s.llmStatus))
+	mux.HandleFunc("POST /api/v1/llm/settings", s.authed(s.llmSettings))
+	mux.HandleFunc("POST /api/v1/llm/key", s.authed(s.llmKey))
+	mux.HandleFunc("DELETE /api/v1/llm/key", s.authed(s.llmForget))
+	mux.HandleFunc("POST /api/v1/llm/test", s.authed(s.llmTest))
+	mux.HandleFunc("POST /api/v1/llm/previews", s.authed(s.llmPreview))
+	mux.HandleFunc("POST /api/v1/llm/explanations", s.authed(s.llmExplain))
 	return mux, nil
 }
 

@@ -27,6 +27,7 @@ var codeKeys = []struct {
 }{
 	{".", "Phase", "phase_", false},
 	{".", "Code", "log_", false},
+	{".", "LLM", "llmCode_", false},
 	{".", "Time", "exportNote_", true},
 	{".", "Label", "exportSrc_", true},
 	{"../export", "Step", "exportStep_", true},

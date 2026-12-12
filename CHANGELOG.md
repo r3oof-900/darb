@@ -37,6 +37,22 @@ these.
 - Answers are checked against the answer schema: exactly `summary`,
   `attack` and `fix`, all strings. Anything else falls back to the
   template with a note. This now applies to `--llm anthropic` too.
+- `darb serve` has a Settings page for the AI explanation: provider, API
+  URL, model, key, and whether identifiers are replaced with tokens. The
+  key is kept in darb serve's memory only. It is never written to disk,
+  never logged and never sent back to the page, which sees only its last
+  four characters. It is bound to its provider and host: changing either
+  forgets it. A key in `ANTHROPIC_API_KEY` or `DARB_LLM_API_KEY` when
+  darb serve starts is used the same way. "Test connection" sends a fixed
+  request with no report data.
+- "Explain with AI" on a finding and "AI summary" on the overview open a
+  dialog that shows exactly what will be sent, after redaction and
+  tokens, where it goes, and whether it leaves this machine. Nothing is
+  sent until you tick your consent, once per session for each provider
+  and host. The server enforces that consent too, and a preview can be
+  sent only once, within 10 minutes. The explanation is shown as text,
+  labelled as AI-generated with its model, beside darb's own results,
+  which it never changes.
 
 ### Security
 

@@ -51,6 +51,7 @@ async function call(method, path, payload) {
 
 export const get = (path) => call("GET", path);
 export const post = (path, payload = {}) => call("POST", path, payload);
+export const del = (path) => call("DELETE", path);
 
 // stream reads a scan's server-sent events (fetch, since EventSource cannot
 // send the session header) and calls onEvent(type, data) for each; comments

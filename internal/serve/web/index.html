@@ -17,6 +17,7 @@
     <a class="nav" id="nav-overview" href="#/" aria-current="page"><span data-icon="overview"></span><span class="nav-label" data-t="overview">Overview</span></a>
     <a class="nav" id="nav-findings" href="#/findings"><span data-icon="findings"></span><span class="nav-label" data-t="findings">Findings</span><span class="badge" id="findings-badge" hidden></span></a>
     <a class="nav" id="nav-fixes" href="#/fixes"><span data-icon="wrench"></span><span class="nav-label" data-t="fixes">Fixes</span></a>
+    <a class="nav" id="nav-settings" href="#/settings"><span data-icon="gear"></span><span class="nav-label" data-t="settings">Settings</span></a>
     <button type="button" class="nav" disabled data-t-title="soon"><span data-icon="scan"></span><span class="nav-label" data-t="scans">Scans</span></button>
   </nav>
 
@@ -93,6 +94,17 @@
     </section>
 
     <div class="kpis" id="kpis"></div>
+
+    <section class="panel ai-panel" id="ai-panel" hidden>
+      <div class="panel-head">
+        <div class="panel-title">
+          <span class="square-icon" data-icon="spark" data-size="17"></span>
+          <div class="title-text"><h2 data-t="aiSummary">AI summary</h2><span class="sub" data-t="aiSummarySub">An executive summary of the findings, written by the model you set up</span></div>
+        </div>
+        <span id="ai-summary-slot"></span>
+      </div>
+      <div class="ai-outlet" id="ai-summary-out" hidden aria-live="polite"></div>
+    </section>
 
     <div class="grid2">
       <section class="panel map-panel">

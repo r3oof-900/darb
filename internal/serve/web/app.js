@@ -9,6 +9,7 @@ import { apply, onChange, setLang, setTheme, t, tx } from "./js/i18n.js";
 import * as exporter from "./js/export.js";
 import * as findings from "./js/findings.js";
 import * as fixes from "./js/fixes.js";
+import * as ai from "./js/llm.js";
 import * as overview from "./js/overview.js";
 import { draw, empty, fit } from "./js/pathmap.js";
 import { open as openPicker } from "./js/picker.js";
@@ -104,6 +105,9 @@ function route() {
   if (h === "#/fixes") {
     return { view: "fixes" };
   }
+  if (h === "#/settings") {
+    return { view: "settings" };
+  }
   return { view: "overview" };
 }
 
@@ -126,6 +130,7 @@ async function drawView() {
     ["nav-overview", over],
     ["nav-findings", r.view === "findings" || r.view === "finding"],
     ["nav-fixes", r.view === "fixes"],
+    ["nav-settings", r.view === "settings"],
   ]) {
     if (on) {
       $(id).setAttribute("aria-current", "page");
@@ -134,11 +139,20 @@ async function drawView() {
     }
   }
   const title = $("view-title");
-  title.dataset.t = over ? "overview" : r.view === "fixes" ? "fixes" : "findings";
+  title.dataset.t = over ? "overview" : ["fixes", "settings"].includes(r.view) ? r.view : "findings";
   title.textContent = t(title.dataset.t);
   if (over) {
     if (state.data) {
       drawMap();
+    }
+    return;
+  }
+  if (r.view === "settings") {
+    // Settings need no report.
+    try {
+      await ai.settings($("view-findings"));
+    } catch (e) {
+      fail(e);
     }
     return;
   }
@@ -207,6 +221,7 @@ function merge(a, b) {
 // draw0: no report loaded.
 function draw0() {
   $("kpis").replaceChildren();
+  shown($("ai-panel"), false);
   $("paths").replaceChildren(el("p", { cls: "empty", text: t("noReport") }));
   empty($("map"), t("noReport"));
   overview.fix(null, null, []);
@@ -223,12 +238,20 @@ function drawAll() {
   }
   const d = state.data;
   overview.kpis(d, state.firstLoad);
+  aiPanel();
   overview.badge(d.summary.findings);
   overview.alerts((d.summary.by_severity || {}).critical || 0);
   drawPaths();
   drawMap();
   drawFix();
   status();
+}
+
+// aiPanel: the overview's "AI summary" (its button in the page's language;
+// a summary already written stays).
+function aiPanel() {
+  shown($("ai-panel"), true);
+  $("ai-summary-slot").replaceChildren(ai.button("summary", "", $("ai-summary-out")));
 }
 
 function drawPaths() {
@@ -387,6 +410,7 @@ function wire() {
     scan.render();
     if (state.data) {
       overview.kpis(state.data, false);
+      aiPanel();
       drawPaths();
       drawMap();
       drawFix();

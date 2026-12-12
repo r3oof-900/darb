@@ -147,7 +147,14 @@ func Explain(ctx context.Context, p Explainer, req ExplainRequest, m *pseudonymi
 		t.Note = "no LLM provider enabled (--llm)"
 		return t
 	}
-	got, err := p.Explain(ctx, Prepare(req, m))
+	return ExplainPrepared(ctx, p, req, Prepare(req, m), m)
+}
+
+// ExplainPrepared asks p with prepared (Prepare's result for req, with
+// mapping m), as it is: darb serve shows it to the person before sending
+// it. The template of req stands in on any failure, with a note.
+func ExplainPrepared(ctx context.Context, p Explainer, req, prepared ExplainRequest, m *pseudonymize.Mapping) Explanation {
+	got, err := p.Explain(ctx, prepared)
 	if err == nil {
 		err = valid(&got)
 	}
