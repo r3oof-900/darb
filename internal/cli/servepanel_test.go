@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -214,6 +215,9 @@ func TestPanelPathsStayBelowAllowDir(t *testing.T) {
 	refused := []string{"..", "../..", "terraform/../..", "/etc", `C:\Windows`}
 	if linked {
 		refused = append(refused, "elsewhere")
+	}
+	if runtime.GOOS == "windows" {
+		refused = append(refused, "NUL", "terraform/COM1") // reserved names (filepath.IsLocal)
 	}
 	for _, p := range refused {
 		if code, data, _ := c.call(http.MethodGet, "/api/v1/fs?root=0&path="+p, ""); code != http.StatusBadRequest {

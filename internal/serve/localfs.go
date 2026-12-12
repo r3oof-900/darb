@@ -81,10 +81,13 @@ func (s *Server) resolveLocal(n int, rel, want string) (root, resolvedRel string
 	if rel == "" {
 		rel = "."
 	}
-	if !relPath(rel) {
+	// filepath.IsLocal as well: lexically below the root on this system
+	// (no "..", not absolute, no reserved Windows name such as NUL).
+	local := filepath.FromSlash(rel)
+	if !relPath(rel) || !filepath.IsLocal(local) {
 		return "", "", &errLocal{fmt.Sprintf("%q is not a path below the root (slash-separated, no \"..\", no \"=\")", rel)}
 	}
-	full, err := filepath.EvalSymlinks(filepath.Join(root, filepath.FromSlash(rel)))
+	full, err := filepath.EvalSymlinks(filepath.Join(root, local))
 	if err != nil {
 		return "", "", &errLocal{rel + " does not exist"}
 	}
