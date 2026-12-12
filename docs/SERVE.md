@@ -253,10 +253,12 @@ ready:
   answer here, as `--llm-redact-identifiers` does.
 - **Test connection** sends a fixed request with no data from the report.
 
-A finding's page has "Explain with AI", and the overview "AI summary" (the
-evidence of every finding, as `darb scan --llm` sends for its executive
-summary). Each opens a dialog that shows the destination, the model, and the
-request exactly as it would be sent, and asks "I agree to send this to
+A finding's page has "Explain with AI", and the overview "AI summary".
+**The summary sends the evidence of every finding of the report,
+misconfigurations included** (rule, title, severity, score, resource),
+as `darb scan --llm` does for its executive summary. Each opens a dialog
+that shows the destination, the model, and the request exactly as it
+would be sent, the whole payload, before anything is sent, and asks "I agree to send this to
 <host>" once per session for each provider and host. The answer comes in
 the page's language (English or Arabic), labelled with its model, above
 darb's own explanation of the finding, which stays. A failure (timeout,
