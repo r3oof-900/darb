@@ -45,8 +45,22 @@ func TestResolveLLM(t *testing.T) {
 			LLMOptions{Provider: "anthropic", Host: "api.anthropic.com", KeyEnv: "OTHER_KEY", APIKey: llmTestKey},
 		},
 	}
+	cases = append(cases, struct {
+		name string
+		s    LLMSettings
+		cfg  *config.LLM
+		want LLMOptions
+	}{
+		"arabic",
+		LLMSettings{Provider: "anthropic", Language: "ar"},
+		nil,
+		LLMOptions{Provider: "anthropic", Host: "api.anthropic.com", KeyEnv: "ANTHROPIC_API_KEY", APIKey: llmTestKey, Language: "ar"},
+	})
 	for _, tc := range cases {
-		got, err := ResolveLLM(tc.s, tc.cfg, vars)
+		if tc.want.Provider != "" && tc.want.Language == "" {
+			tc.want.Language = "en" // the default
+		}
+		got, err := ResolveLLM(&tc.s, tc.cfg, vars)
 		if err != nil || got != tc.want {
 			t.Errorf("%s: %+v %v", tc.name, got, err)
 		}
@@ -65,6 +79,10 @@ func TestResolveLLMRejects(t *testing.T) {
 	}{
 		{"flags without --llm", LLMSettings{Model: "m"}, nil, none, "need --llm"},
 		{"unknown", LLMSettings{Provider: "openai"}, nil, none, "unknown --llm provider"},
+		{"lang without --llm", LLMSettings{Language: "ar"}, nil, none, "need --llm"},
+		{"unknown lang", LLMSettings{Provider: "anthropic", Language: "fr"}, nil, key, "--llm-lang must be en or ar"},
+		{"lang without --llm", LLMSettings{Language: "ar"}, nil, none, "need --llm"},
+		{"unknown lang", LLMSettings{Provider: "anthropic", Language: "fr"}, nil, key, "--llm-lang must be en or ar"},
 		{"anthropic no key", LLMSettings{Provider: "anthropic"}, nil, none, "needs the API key in ANTHROPIC_API_KEY"},
 		{"anthropic base url", LLMSettings{Provider: "anthropic", BaseURL: "https://x.example"}, nil, key, "anthropic's address is fixed"},
 		{"no model", LLMSettings{Provider: "openai-compatible", BaseURL: "https://x.example/v1"}, nil, key, "needs --llm-base-url and --llm-model"},
@@ -76,7 +94,7 @@ func TestResolveLLMRejects(t *testing.T) {
 		{"config for another", LLMSettings{Provider: "anthropic"}, &config.LLM{Provider: "openai-compatible"}, key, "llm section is for openai-compatible"},
 	}
 	for _, tc := range cases {
-		_, err := ResolveLLM(tc.s, tc.cfg, tc.getenv)
+		_, err := ResolveLLM(&tc.s, tc.cfg, tc.getenv)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)
 			continue

@@ -198,3 +198,28 @@ func TestDoctorLLM(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 }
+
+// --llm-lang ar reaches the provider's system message; a bad value or one
+// without --llm is a usage error.
+func TestCompatLanguage(t *testing.T) {
+	var body atomic.Value
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body.Store(string(b))
+		content := `{"summary":"يستطيع الحمل قراءة البيانات.","attack":"","fix":""}`
+		out, _ := json.Marshal(map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": content}, "finish_reason": "stop"}}})
+		_, _ = w.Write(out)
+	}))
+	t.Cleanup(s.Close)
+	args := append(append([]string{"scan"}, scan01...), "--format", "json", "--llm", "openai-compatible", "--llm-base-url", s.URL+"/v1", "--llm-model", "m")
+	code, out := runCompat(t, compatEnv(nil), append(args, "--llm-lang", "ar")...)
+	sent, _ := body.Load().(string)
+	if code != ExitFindings || !strings.Contains(sent, "in Arabic") || !strings.Contains(out, "يستطيع الحمل قراءة البيانات.") {
+		t.Fatalf("exit %d; sent Arabic %v\n%.300s", code, strings.Contains(sent, "in Arabic"), out)
+	}
+	for _, bad := range [][]string{append(args, "--llm-lang", "fr"), append(append([]string{"scan"}, scan01...), "--llm-lang", "ar")} {
+		if code, out := runCompat(t, compatEnv(nil), bad...); code != ExitUsage || !strings.Contains(out, "--llm-lang") {
+			t.Errorf("%v: exit %d\n%s", bad[len(bad)-2:], code, out)
+		}
+	}
+}

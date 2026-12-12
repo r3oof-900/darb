@@ -31,7 +31,7 @@ func TestExplainedReportMatchesTheSchema(t *testing.T) {
 	if werr := Write(&before, "json", r); werr != nil {
 		t.Fatal(werr)
 	}
-	ExplainReport(t.Context(), r, nil, true)
+	ExplainReport(t.Context(), r, nil, ExplainSettings{RedactIdentifiers: true})
 	if r.ExecutiveSummary == nil || r.ExecutiveSummary.AIGenerated || !strings.Contains(r.ExecutiveSummary.Note, "no LLM provider") {
 		t.Fatalf("summary: %+v", r.ExecutiveSummary)
 	}
@@ -60,7 +60,7 @@ func TestExplainedReportMatchesTheSchema(t *testing.T) {
 	if werr := Write(&after, "json", r); werr != nil || after.String() != before.String() {
 		t.Fatal("explaining changed something else in the report")
 	}
-	if _, err := ExplainFinding(t.Context(), r, "", nil, false); err == nil {
+	if _, err := ExplainFinding(t.Context(), r, "", nil, ExplainSettings{}); err == nil {
 		t.Error("an empty prefix matches one finding")
 	}
 }

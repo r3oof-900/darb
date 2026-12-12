@@ -134,7 +134,7 @@ func (c *Client) Explain(ctx context.Context, req llm.ExplainRequest) (llm.Expla
 	}
 	body, err := json.Marshal(apiRequest{
 		Model: c.opts.Model, MaxTokens: c.opts.MaxTokens,
-		System:       []textBlock{{Type: "text", Text: llm.SystemPrompt}},
+		System:       []textBlock{{Type: "text", Text: llm.System(req.Language)}},
 		Messages:     []message{{Role: "user", Content: []textBlock{{Type: "text", Text: user}}}},
 		OutputConfig: outputConfig{Format: format{Type: "json_schema", Schema: llm.AnswerSchema()}},
 		Fallbacks:    "default",

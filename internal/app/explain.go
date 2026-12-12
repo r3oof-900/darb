@@ -30,13 +30,30 @@ type LLMOptions struct {
 	APIKey   string // never printed or reported
 	// RedactIdentifiers: --llm-redact-identifiers (or darb.yaml).
 	RedactIdentifiers bool
-	FromConfig        bool // darb.yaml's llm section was used
+	Language          string // the answer's: llm.LangEnglish or llm.LangArabic
+	FromConfig        bool   // darb.yaml's llm section was used
 }
 
 // LLMSettings are what the command line says (empty: not given).
 type LLMSettings struct {
 	Provider, Model, BaseURL, KeyEnv string
 	RedactIdentifiers                bool
+	Language                         string // --llm-lang; "" is English
+}
+
+// llmFlagsNeedLLM: an LLM flag without --llm.
+const llmFlagsNeedLLM = "--llm-model, --llm-base-url, --llm-key-env, --llm-lang and --llm-redact-identifiers need --llm"
+
+// ExplainSettings say how a report is explained: identifiers as tokens,
+// and the answer's language.
+type ExplainSettings struct {
+	RedactIdentifiers bool
+	Language          string // "" is English
+}
+
+// Explain is how o's provider explains.
+func (o *LLMOptions) Explain() ExplainSettings {
+	return ExplainSettings{RedactIdentifiers: o.RedactIdentifiers, Language: o.Language}
 }
 
 // Explainer is an explanation provider.
@@ -44,6 +61,9 @@ type Explainer = llm.Explainer
 
 // LLMProviders are the values of --llm.
 func LLMProviders() []string { return target.Providers() }
+
+// LLMLanguages are the values of --llm-lang.
+func LLMLanguages() []string { return llm.Languages() }
 
 // LLMKeyVariable is the default key variable of --llm anthropic.
 const LLMKeyVariable = target.AnthropicKeyEnv
@@ -56,17 +76,23 @@ func LLMKeyVariables() []string { return []string{target.AnthropicKeyEnv, target
 // provider) and checks the result. The key is read from the environment,
 // from the variable named by --llm-key-env, key_env or the provider's
 // default. No error repeats a URL, a variable name or a key.
-func ResolveLLM(s LLMSettings, cfg *config.LLM, getenv func(string) string) (LLMOptions, error) {
+func ResolveLLM(s *LLMSettings, cfg *config.LLM, getenv func(string) string) (LLMOptions, error) {
 	if s.Provider == "" {
-		if s.Model != "" || s.BaseURL != "" || s.KeyEnv != "" || s.RedactIdentifiers {
-			return LLMOptions{}, errors.New("--llm-model, --llm-base-url, --llm-key-env and --llm-redact-identifiers need --llm")
+		if s.Model != "" || s.BaseURL != "" || s.KeyEnv != "" || s.RedactIdentifiers || s.Language != "" {
+			return LLMOptions{}, errors.New(llmFlagsNeedLLM)
 		}
 		return LLMOptions{}, nil
 	}
 	if !slices.Contains(target.Providers(), s.Provider) {
 		return LLMOptions{}, fmt.Errorf("unknown --llm provider %q (known: %s)", s.Provider, strings.Join(target.Providers(), ", "))
 	}
-	o := LLMOptions{Provider: s.Provider, Model: s.Model, BaseURL: s.BaseURL, KeyEnv: s.KeyEnv, RedactIdentifiers: s.RedactIdentifiers}
+	if s.Language != "" && !slices.Contains(llm.Languages(), s.Language) {
+		return LLMOptions{}, fmt.Errorf("--llm-lang must be %s, got %q", strings.Join(llm.Languages(), " or "), s.Language)
+	}
+	o := LLMOptions{
+		Provider: s.Provider, Model: s.Model, BaseURL: s.BaseURL, KeyEnv: s.KeyEnv,
+		RedactIdentifiers: s.RedactIdentifiers, Language: cmp.Or(s.Language, llm.LangEnglish),
+	}
 	if err := o.merge(cfg); err != nil {
 		return LLMOptions{}, err
 	}
@@ -175,23 +201,23 @@ func isPath(f *schema.Finding) bool { return f.Resource == "" }
 // executive summary, with one pseudonym mapping for the whole report when
 // redactIDs. p nil: template text, with a note. A misconfiguration is
 // explained by its rule's rationale (darb rules show), not by a provider.
-func ExplainReport(ctx context.Context, r *schema.Report, p Explainer, redactIDs bool) {
-	m := mapping(redactIDs)
+func ExplainReport(ctx context.Context, r *schema.Report, p Explainer, s ExplainSettings) {
+	m := mapping(s.RedactIdentifiers)
 	all := make([]llm.Evidence, 0, len(r.Findings))
 	for i := range r.Findings {
 		f := &r.Findings[i]
 		e := llm.EvidenceOf(f)
 		all = append(all, e)
 		if isPath(f) {
-			f.Explanation = explanationOf(new(llm.Explain(ctx, p, llm.ExplainRequest{Kind: llm.KindFinding, Findings: []llm.Evidence{e}}, m)))
+			f.Explanation = explanationOf(new(llm.Explain(ctx, p, llm.ExplainRequest{Kind: llm.KindFinding, Findings: []llm.Evidence{e}, Language: s.Language}, m)))
 		}
 	}
-	r.ExecutiveSummary = explanationOf(new(llm.Explain(ctx, p, llm.ExplainRequest{Kind: llm.KindSummary, Findings: all}, m)))
+	r.ExecutiveSummary = explanationOf(new(llm.Explain(ctx, p, llm.ExplainRequest{Kind: llm.KindSummary, Findings: all, Language: s.Language}, m)))
 }
 
 // ExplainFinding explains the finding of r with a fingerprint (or a unique
 // prefix of one), of any kind, and returns it.
-func ExplainFinding(ctx context.Context, r *schema.Report, fp string, p Explainer, redactIDs bool) (*schema.Finding, error) {
+func ExplainFinding(ctx context.Context, r *schema.Report, fp string, p Explainer, s ExplainSettings) (*schema.Finding, error) {
 	var found *schema.Finding
 	for i := range r.Findings {
 		if strings.HasPrefix(r.Findings[i].Fingerprint, fp) {
@@ -204,8 +230,8 @@ func ExplainFinding(ctx context.Context, r *schema.Report, fp string, p Explaine
 	if found == nil {
 		return nil, fmt.Errorf("no finding has fingerprint %q", fp)
 	}
-	req := llm.ExplainRequest{Kind: llm.KindFinding, Findings: []llm.Evidence{llm.EvidenceOf(found)}}
-	found.Explanation = explanationOf(new(llm.Explain(ctx, p, req, mapping(redactIDs))))
+	req := llm.ExplainRequest{Kind: llm.KindFinding, Findings: []llm.Evidence{llm.EvidenceOf(found)}, Language: s.Language}
+	found.Explanation = explanationOf(new(llm.Explain(ctx, p, req, mapping(s.RedactIdentifiers))))
 	return found, nil
 }
 

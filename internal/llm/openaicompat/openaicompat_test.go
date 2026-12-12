@@ -300,3 +300,24 @@ func TestRedirectIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// --llm-lang ar reaches the system message, in both response formats.
+func TestArabicRequest(t *testing.T) {
+	f := &fake{reply: func(n int32, _ map[string]any) (int, string) {
+		if n == 1 {
+			return http.StatusBadRequest, `{"error":{"message":"json_schema unsupported"}}`
+		}
+		return http.StatusOK, completion(`{"summary":"يستطيع arn-0001 قراءة البيانات.","attack":"","fix":""}`)
+	}}
+	c := newClient(t, &Options{BaseURL: f.local(t).URL})
+	req := request()
+	req.Language = llm.LangArabic
+	if got := llm.Explain(t.Context(), c, req, nil); !got.AIGenerated || !strings.Contains(got.Summary, "يستطيع") {
+		t.Fatalf("%+v", got)
+	}
+	for i, b := range f.bodies {
+		if !strings.Contains(b, "in Arabic") || strings.Contains(b, "in English") {
+			t.Errorf("request %d does not ask for Arabic", i+1)
+		}
+	}
+}
