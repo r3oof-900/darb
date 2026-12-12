@@ -92,8 +92,8 @@ function head(d, loadedAt) {
     el(
       "div",
       { cls: "view-actions" },
-      el("button", { cls: "ghost", attrs: { type: "button", disabled: true, title: t("soon") }, text: t("compare") }),
-      el("button", { cls: "ghost", attrs: { type: "button", disabled: true, title: t("soon") }, text: t("exportReport") }),
+      goTo("#/history", t("compare")),
+      goTo("#/reports", t("exportReport")),
     ),
   );
 }
@@ -444,6 +444,13 @@ export async function detail(fp) {
     el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null, facts(f), explanation(f), graphBlock()),
   );
   root.replaceChildren(...present(back, head, pathStrip, grid));
+}
+
+// goTo: a button that opens another page of the panel.
+function goTo(hash, text) {
+  const b = el("button", { cls: "ghost", attrs: { type: "button" }, text });
+  b.addEventListener("click", () => (location.hash = hash));
+  return b;
 }
 
 function join(parts, sep) {

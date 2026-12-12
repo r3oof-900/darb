@@ -237,6 +237,28 @@ async function save(format, lang, btn, errBox) {
 }
 
 // history: this server's scans, newest first; show one, compare it.
+// labelText: a history label (the server's words, joined by "; ") in the
+// page's language; names stay as they are.
+function labelText(label) {
+  if (!label) {
+    return "—";
+  }
+  const words = [
+    ["snapshot at start", "histLblStart"],
+    ["local files", "histLblLocal"],
+    ["AWS keys", "histLblKeys"],
+    ["AWS profile ", "histLblProfile"],
+    ["Kubernetes ", "histLblK8s"],
+  ];
+  return label
+    .split("; ")
+    .map((part) => {
+      const w = words.find(([en]) => part === en || (en.endsWith(" ") && part.startsWith(en)));
+      return w ? t(w[1]) + (w[0].endsWith(" ") ? " " + part.slice(w[0].length) : "") : part;
+    })
+    .join(currentLang() === "ar" ? "؛ " : "; ");
+}
+
 export async function history(box, reload) {
   const h = await get("/api/v1/history");
   const scans = [...h.scans].reverse();
@@ -264,7 +286,7 @@ export async function history(box, reload) {
       "tr",
       {},
       el("td", { cls: "mono", attrs: { dir: "ltr" }, text: s.at.replace("T", " ").replace("Z", " UTC") }),
-      el("td", { text: s.label || "—" }),
+      el("td", { text: labelText(s.label) }),
       el("td", {}, ...["critical", "high", "medium", "low"].filter((k) => sev[k]).map((k) => el("span", { cls: "sev " + k, text: t("sevWord_" + k) + " " + num(sev[k]) }))),
       el("td", {}, show, " ", cmp),
     );
