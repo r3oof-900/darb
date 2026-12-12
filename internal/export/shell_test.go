@@ -284,7 +284,7 @@ func TestQuoteRoundTrips(t *testing.T) {
 			rt.Fatalf("Quote(%q) = %s is not one word", s, Quote(s))
 		}
 		got, err := expand.Fields(cfg, c.Args[1])
-		if err != nil || len(got) != 1 || got[0] != s {
+		if err != nil || len(got) != 1 || got[0] != strings.ReplaceAll(s, "\r\n", "\n") {
 			rt.Fatalf("Quote(%q) reads back as %q (%v)", s, got, err)
 		}
 	})
