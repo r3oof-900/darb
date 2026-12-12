@@ -108,10 +108,20 @@ func (p *printer) step(prefix string, s *schema.FixStep) {
 // statement or setting it is (a broad grant names its statement).
 func (p *printer) resource(f *schema.Finding) {
 	p.printf("    resource: %s\n", f.Resource)
-	for _, ev := range f.Evidence {
+	shown := f.Evidence
+	if !p.verbose && len(shown) > maxEvidence {
+		shown = shown[:maxEvidence]
+	}
+	for _, ev := range shown {
 		p.printf("    evidence: %s\n", ev)
 	}
+	if n := len(f.Evidence) - len(shown); n > 0 {
+		p.printf("    … %d more evidence lines (--verbose shows them; the JSON report has every one)\n", n)
+	}
 }
+
+// maxEvidence: the evidence lines of a finding shown without --verbose.
+const maxEvidence = 3
 
 // path prints a path finding's entry and jewel, what would decide it when
 // it is unconfirmed, and its steps.
