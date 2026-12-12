@@ -1,7 +1,7 @@
 // The page's two languages and two themes. The choice is kept in
 // localStorage (this origin only); Arabic sets dir="rtl" on the whole page.
 
-import { ltr } from "./dom.js";
+import { ltr, maskAccounts } from "./dom.js";
 
 const STRINGS = {
   en: {
@@ -285,7 +285,7 @@ const STRINGS = {
     sendLocal: "{host} · on this machine: it does not leave it",
     sendRemote: "{host} · leaves this machine",
     sendWhatTokens: "This is exactly what is sent: secrets redacted, identifiers replaced with tokens.",
-    sendWhatPlain: "This is exactly what is sent: secrets redacted, identifiers as they are.",
+    sendWhatPlain: "This is exactly what is sent: secrets redacted, identifiers as they are (account IDs are sent whole, masked on this screen only).",
     consent: "I agree to send this to {host}",
     consentGiven: "You agreed to send to {host} in this session.",
     send: "Send",
@@ -584,7 +584,7 @@ const STRINGS = {
     sendLocal: "{host} · على هذا الجهاز: لا يغادره",
     sendRemote: "{host} · يغادر هذا الجهاز",
     sendWhatTokens: "هذا بالضبط ما سيُرسَل: الأسرار محجوبة، والمعرّفات مستبدلة برموز.",
-    sendWhatPlain: "هذا بالضبط ما سيُرسَل: الأسرار محجوبة، والمعرّفات كما هي.",
+    sendWhatPlain: "هذا بالضبط ما سيُرسَل: الأسرار محجوبة، والمعرّفات كما هي (أرقام الحسابات تُرسَل كاملة، ومقنّعة على هذه الشاشة فقط).",
     consent: "أوافق على إرسال هذا إلى {host}",
     consentGiven: "وافقت على الإرسال إلى {host} في هذه الجلسة.",
     send: "إرسال",
@@ -660,7 +660,7 @@ export function t(key, vars = {}) {
   if (typeof s !== "string") {
     return s;
   }
-  return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(typeof vars[k] === "number" ? num(vars[k]) : vars[k]) : m));
+  return maskAccounts(s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(typeof vars[k] === "number" ? num(vars[k]) : vars[k]) : m)));
 }
 
 // tx is t as parts: the text around each {name}, and the value itself in
@@ -686,7 +686,7 @@ export function tx(key, vars = {}) {
     at = m.index + m[0].length;
   }
   out.push(s.slice(at));
-  return out.filter((x) => x !== "");
+  return out.filter((x) => x !== "").map((x) => (typeof x === "string" ? maskAccounts(x) : x));
 }
 
 // extend adds a module's strings (each language's keys) to the page's.

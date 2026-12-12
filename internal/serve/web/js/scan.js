@@ -5,7 +5,7 @@
 
 import "./strings10.js";
 import { APIError, post, stream } from "./api.js";
-import { $, chain, el, free, icon, ltr, setVars, shown } from "./dom.js";
+import { $, chain, el, free, icon, ltr, maskAccounts, setVars, shown } from "./dom.js";
 import { t, tx } from "./i18n.js";
 import { pathName } from "./overview.js";
 
@@ -307,7 +307,7 @@ export function render() {
   shown($("progress"), started);
   $("progress-text").textContent = t("calls", { n: view.progress.calls, failed: view.progress.failed });
   const p = pct();
-  $("progress-pct").textContent = p + "%";
+  $("progress-pct").textContent = maskAccounts(p + "%");
   setVars($("bar-fill"), { "--pct": p + "%" });
   $("services").replaceChildren(...[...view.services.values()].map(serviceCard));
   drawLog();
@@ -344,8 +344,8 @@ function head(run) {
     headline = t("cancelled");
   }
   tag.className = "tag " + tagCls;
-  $("scan-tag-text").textContent = tagText;
-  $("scan-headline").textContent = headline;
+  $("scan-tag-text").textContent = maskAccounts(tagText);
+  $("scan-headline").textContent = maskAccounts(headline);
   const idle = view.state === "idle";
   shown($("scan-hint"), idle);
   $("scan-hint").textContent = view.available ? t("idleHint") : t("idleHintOff");
@@ -433,11 +433,11 @@ function drawBlips() {
 // tick runs the elapsed clock while a scan this tab started runs.
 function tick(run) {
   const show = view.start > 0 && view.state !== "idle";
-  $("elapsed").textContent = show ? clock((run ? Date.now() : lastAt()) - view.start) : "";
+  $("elapsed").textContent = maskAccounts(show ? clock((run ? Date.now() : lastAt()) - view.start) : "");
   if (run && view.start && !timer) {
     timer = setInterval(() => {
       if (!view.paused) {
-        $("elapsed").textContent = clock(Date.now() - view.start);
+        $("elapsed").textContent = maskAccounts(clock(Date.now() - view.start));
       }
     }, 1000);
   } else if (!run && timer) {

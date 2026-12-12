@@ -4,7 +4,7 @@
 // with the DOM: nothing from the server is parsed as HTML.
 
 import { APIError, exchange, get, hasSession } from "./js/api.js";
-import { $, el, free, icon, ltr, placeIcons, shown } from "./js/dom.js";
+import { $, el, free, icon, ltr, maskAccounts, placeIcons, shown } from "./js/dom.js";
 import { apply, onChange, setLang, setRules, setTheme, t, tx } from "./js/i18n.js";
 import * as exporter from "./js/export.js";
 import * as findings from "./js/findings.js";
@@ -31,7 +31,7 @@ const state = {
 function notice(text, isError = true) {
   const n = $("notice");
   n.classList.toggle("error", isError);
-  n.textContent = text;
+  n.textContent = maskAccounts(text);
   shown(n, Boolean(text));
 }
 

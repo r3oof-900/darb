@@ -1,7 +1,7 @@
 // The overview's cards: the KPIs (from the report's summary, /paths and
 // /fixes), the most dangerous paths, and the fix of the selected path.
 
-import { $, chain, el, icon, setVars, shown, withIDs } from "./dom.js";
+import { $, chain, el, icon, maskAccounts, setVars, shown, withIDs } from "./dom.js";
 import { configure } from "./export.js";
 import { num, reducedMotion, ruleTitle, t } from "./i18n.js";
 import { shortName } from "./pathmap.js";
@@ -194,7 +194,7 @@ export function fix(p, f, all) {
   if (!p || !f) {
     return;
   }
-  $("fix-title").textContent = ruleTitle(p.rule, p.title);
+  $("fix-title").textContent = maskAccounts(ruleTitle(p.rule, p.title));
   $("fix-path").replaceChildren(chain(pathName(p.entry, p.jewel), "mono"));
   const rem = f.remediation;
   shown($("fix-verified"), Boolean(rem && (rem.fixes || []).some((x) => x.verified_in_memory)));
@@ -214,7 +214,7 @@ export function fix(p, f, all) {
     $("fix-closes").removeAttribute("title");
     return;
   }
-  $("fix-verb").textContent = verb(steps[0].fix_kind);
+  $("fix-verb").textContent = maskAccounts(verb(steps[0].fix_kind));
   const suggestion = rem && (rem.fixes || []).map((x) => x.suggestion).find(Boolean);
   shown($("fix-text"), true);
   $("fix-text").replaceChildren(...withIDs(suggestion || engineWords(steps[0])));
@@ -227,7 +227,7 @@ export function fix(p, f, all) {
   label.dataset.t = decides ? "decides" : "closes";
   label.textContent = t(label.dataset.t);
   const value = $("fix-closes");
-  value.textContent = pathsText(closes(f, all));
+  value.textContent = maskAccounts(pathsText(closes(f, all)));
   if (decides) {
     value.setAttribute("title", t("decidesHint"));
   } else {
