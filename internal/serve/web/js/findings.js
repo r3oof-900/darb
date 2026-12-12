@@ -447,8 +447,8 @@ export async function detail(fp) {
 }
 
 // goTo: a button that opens another page of the panel.
-function goTo(hash, text) {
-  const b = el("button", { cls: "ghost", attrs: { type: "button" }, text });
+function goTo(hash, label) {
+  const b = el("button", { cls: "ghost", attrs: { type: "button" }, text: label });
   b.addEventListener("click", () => (location.hash = hash));
   return b;
 }
