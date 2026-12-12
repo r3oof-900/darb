@@ -125,8 +125,12 @@ func (p *printer) path(f *schema.Finding) {
 	for _, u := range f.Undecided {
 		p.printf("    undecided: %s\n", u)
 	}
-	for _, step := range f.Path {
-		p.printf("      %s\n", step)
+	for i, step := range f.Path {
+		branch := "\u251c\u2500 " // the path as a tree: each step on its own branch
+		if i == len(f.Path)-1 {
+			branch = "\u2514\u2500 "
+		}
+		p.printf("    %s%s\n", branch, step)
 	}
 }
 
