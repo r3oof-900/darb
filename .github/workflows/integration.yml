@@ -43,6 +43,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.x"
+          check-latest: true
       - name: Live AWS collector against LocalStack
         env:
           DARB_LOCALSTACK_ENDPOINT: http://localhost:4566
@@ -62,6 +63,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.x"
+          check-latest: true
       - name: Create a kind cluster
         # kind v0.33.0 and its Kubernetes v1.37.0 node image (2026-08-26),
         # pinned by digest; client-go is v0.37.
