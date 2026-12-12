@@ -108,9 +108,9 @@ these.
 - The AI explanation of `darb serve` is documented in docs/SERVE.md and
   docs/API.md, darb.yaml's `llm` section in docs/CONFIG.md.
 
-## v0.2.0 (dated at the tag; not released yet)
+## v0.2.0 (2026-12-07)
 
-Everything since `v0.1.0` (2026-12-05): PRs #38 to #58 and the release
+Everything since `v0.1.0` (2026-12-05): PRs #38 to #61 and the release
 documentation. Rule catalog `2.3.0` (unchanged); report schema
 `darb-report/v1` (unchanged); exit codes unchanged.
 
