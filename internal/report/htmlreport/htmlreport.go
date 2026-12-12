@@ -39,6 +39,19 @@ type page struct {
 	R          *schema.Report
 	Data       *schema.Report
 	Severities []severityCount
+	// Lang and Dir: --lang, and its direction (rtl for ar).
+	Lang, Dir string
+	// Actions: the first changes that close the most paths.
+	Actions []action
+	// Sorted: every finding, most severe first (the findings table).
+	Sorted []*schema.Finding
+}
+
+// action is one of the first things to do: a change, and the paths it
+// closes.
+type action struct {
+	Step  schema.FixStep
+	Paths int
 }
 
 type severityCount struct {
@@ -47,17 +60,56 @@ type severityCount struct {
 }
 
 // Write renders r as one HTML document.
-func (Reporter) Write(w io.Writer, r *schema.Report) error {
-	t, css, js, err := load()
+func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
+	lang := rep.Lang
+	if _, ok := labels[lang]; !ok {
+		lang = "en"
+	}
+	t, css, js, err := load(lang)
 	if err != nil {
 		return err
 	}
-	p := &page{CSS: template.CSS(css), JS: template.JS(js), R: r, Data: r} //nolint:gosec // G203: the embedded assets of this package, not report data
+	p := &page{CSS: template.CSS(css), JS: template.JS(js), R: r, Data: r, Lang: lang, Dir: "ltr"} //nolint:gosec // G203: the embedded assets of this package, not report data
+	if lang == "ar" {
+		p.Dir = "rtl"
+	}
 	p.CSP = CSP(css, js)
 	for _, s := range severities {
 		p.Severities = append(p.Severities, severityCount{s, r.Summary.BySeverity[s]})
 	}
+	g := groups(r)
+	p.Sorted = append(append([]*schema.Finding{}, g.Paths...), g.Posture...)
+	slices.SortStableFunc(p.Sorted, func(a, b *schema.Finding) int {
+		if d := severityRank[a.Severity] - severityRank[b.Severity]; d != 0 {
+			return d
+		}
+		return b.Score - a.Score
+	})
+	p.Actions = actions(g.Paths)
 	return t.Execute(w, p)
+}
+
+// actions: the three first changes (each path's first fix step, alike
+// when they change the same policy the same way) that close the most
+// paths, most first, then in report order.
+func actions(paths []*schema.Finding) []action {
+	var out []action
+	at := map[string]int{}
+	for _, f := range paths {
+		if len(f.Fix) == 0 {
+			continue
+		}
+		s := f.Fix[0]
+		key := s.Edge + "|" + s.Kind + "|" + s.Policy
+		if i, ok := at[key]; ok {
+			out[i].Paths++
+			continue
+		}
+		at[key] = len(out)
+		out = append(out, action{Step: s, Paths: 1})
+	}
+	slices.SortStableFunc(out, func(a, b action) int { return b.Paths - a.Paths })
+	return out[:min(3, len(out))]
 }
 
 // CSP is the policy of a page whose only inline style and script are css
@@ -72,7 +124,7 @@ func hash(s string) string {
 	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 }
 
-func load() (t *template.Template, css, js string, err error) {
+func load(lang string) (t *template.Template, css, js string, err error) {
 	read := func(name string) (string, error) {
 		b, rerr := assets.ReadFile(name)
 		return string(b), rerr
@@ -87,11 +139,37 @@ func load() (t *template.Template, css, js string, err error) {
 	if err != nil {
 		return nil, "", "", err
 	}
-	t, err = template.New("report").Funcs(funcs).Parse(src)
+	t, err = template.New("report").Funcs(funcs).Funcs(langFuncs(lang)).Parse(src)
 	if err != nil {
 		return nil, "", "", fmt.Errorf("htmlreport: %w", err)
 	}
 	return t, css, js, nil
+}
+
+// langFuncs: the template's words in lang.
+func langFuncs(lang string) template.FuncMap {
+	l := labels[lang]
+	return template.FuncMap{
+		"t":        func(k string) string { return l[k] },
+		"tn":       func(k string, n int) string { return fmt.Sprintf(l[k], n) },
+		"sev":      func(s string) string { return sevWords[lang][s] },
+		"sentence": func(f *schema.Finding) string { return sentence(lang, f) },
+		"short":    short,
+		"inc":      func(i int) int { return i + 1 },
+		// counts: "3 attack paths", "1 misconfiguration" (en), or the ar words.
+		"counts": func(n int, what string) string {
+			if lang == "ar" {
+				if what == "path" {
+					return fmt.Sprintf("%d مسار هجوم إلى بيانات حساسة", n)
+				}
+				return fmt.Sprintf("%d خطأ إعداد", n)
+			}
+			if what == "path" {
+				return plural(n, "attack path", "attack paths") + " to crown-jewel data"
+			}
+			return plural(n, "misconfiguration", "misconfigurations")
+		},
+	}
 }
 
 var funcs = template.FuncMap{
@@ -113,12 +191,7 @@ var funcs = template.FuncMap{
 	"pending": func(f *schema.Finding) bool { return f.RemediationStatus == "partial_pending_resolution" },
 	"layout":  layout,
 	"groups":  groups,
-	"plural": func(n int, one, many string) string {
-		if n == 1 {
-			return "1 " + one
-		}
-		return fmt.Sprintf("%d %s", n, many)
-	},
+	"plural":  plural,
 	// resolveOnly: the cut is resolve steps only (decide, then rescan).
 	"resolveOnly": func(f *schema.Finding) bool {
 		for _, s := range f.Fix {
@@ -154,6 +227,13 @@ var funcs = template.FuncMap{
 	},
 	"refs":  deref[schema.FindingRef],
 	"uncut": deref[schema.UncuttableEdge],
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 func deref[T any](p *[]T) []T {
