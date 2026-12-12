@@ -18,7 +18,8 @@ func (p *printer) finding(n int, f *schema.Finding) {
 	case "unconfirmed":
 		confirmed = " UNCONFIRMED (confidence " + f.Confidence + ")"
 	}
-	p.printf("%s %s %d%s  %s  %s\n", p.paint(bold, "["+itoa(n)+"]"), p.paint(sevStyle(f.Severity), strings.ToUpper(f.Severity)), f.Score, confirmed, f.Rule, p.paint(bold, f.Title))
+	// "[SEVERITY SCORE] RULE" stays as it was: scripts look for it.
+	p.printf("%s %s%s %s  %s\n", p.paint(dim, "#"+itoa(n)), p.paint(sevStyle(f.Severity), "["+strings.ToUpper(f.Severity)+" "+itoa(f.Score)+"]"), confirmed, f.Rule, p.paint(bold, f.Title))
 	if f.Resource != "" {
 		p.resource(f)
 	} else {
