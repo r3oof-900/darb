@@ -56,6 +56,11 @@ these.
 
 ### Security
 
+- `golang.org/x/net` is v0.64.0, which fixes GO-2026-7051 (excessive CPU
+  use in IDNA processing); with it, `golang.org/x/sys` v0.50.0,
+  `golang.org/x/term` v0.48.0 and `golang.org/x/text` v0.44.0. v0.64.0 is
+  younger than the two-week rule, so it has an exception that ends on
+  2026-12-22 (SECURITY.md).
 - The Claude provider (`--llm anthropic`) no longer follows HTTP
   redirects. Go's HTTP client re-sends custom headers to a redirect's
   target, even on another host, so a redirect from the API address would
@@ -66,9 +71,9 @@ these.
   explanation falls back to the template with a note. Every provider
   shares this rule.
 
-## v0.2.0 (dated at the tag; not released yet)
+## v0.2.0 (2026-12-07)
 
-Everything since `v0.1.0` (2026-12-05): PRs #38 to #58 and the release
+Everything since `v0.1.0` (2026-12-05): PRs #38 to #61 and the release
 documentation. Rule catalog `2.3.0` (unchanged); report schema
 `darb-report/v1` (unchanged); exit codes unchanged.
 
