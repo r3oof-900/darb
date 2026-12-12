@@ -40,7 +40,8 @@ const usage = `usage:
              [--config FILE] [--llm anthropic|openai-compatible [LLM flags]]
   darb rules list
   darb rules show RULE-ID
-  darb serve [--snapshot DIR] [--port N] [--no-browser] [--aws-region R]...   (a local web interface on 127.0.0.1; docs/SERVE.md)
+  darb serve [--snapshot DIR] [--port N] [--no-browser] [--aws-region R]... [--out DIR] [--allow-dir DIR]...
+             (a local web interface on 127.0.0.1; docs/SERVE.md)
   darb version
 Global flags, anywhere: --log-format text|json (logs on standard error, redacted), --debug.
 Paths are relative to --root (default "."). Exit codes: 0 clean, 1 findings at or

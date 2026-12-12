@@ -21,6 +21,9 @@ import (
 type Env struct {
 	AWS app.AWSConnector
 	K8s app.K8sConnector
+	// AWSKeys connects with keys typed into darb serve's page; nil:
+	// app.ConnectAWSKeys.
+	AWSKeys app.AWSKeyConnector
 	// Now is the clock of --timestamps (tests fix it); nil: the wall clock.
 	Now func() time.Time
 	// Getenv reads the environment (the LLM API key); nil: os.Getenv.
@@ -67,6 +70,13 @@ func (e *Env) explainer(o *app.LLMOptions) (app.Explainer, error) {
 	return e.Explainer(o)
 }
 
+func (e *Env) awsKeys() app.AWSKeyConnector {
+	if e == nil || e.AWSKeys == nil {
+		return app.ConnectAWSKeys
+	}
+	return e.AWSKeys
+}
+
 func (e *Env) now() time.Time {
 	if e == nil || e.Now == nil {
 		return time.Now()
@@ -95,6 +105,9 @@ type awsFlags struct {
 	timeout     time.Duration
 	attempts    int
 	overall     time.Duration
+	// keys: access keys typed into darb serve's page (no flag sets them):
+	// the only credentials then, instead of the profile.
+	keys *app.AWSKeys
 }
 
 func (a *awsFlags) on(fs *flag.FlagSet, withLive bool) {
@@ -119,7 +132,12 @@ func (a *awsFlags) options(ctx context.Context, env *Env) (*app.AWSLive, error) 
 	if a.concurrency < 1 || a.timeout <= 0 || a.attempts < 1 || a.overall <= 0 {
 		return nil, fmt.Errorf("%w: --aws-concurrency and --aws-max-attempts must be at least 1, --aws-call-timeout and --aws-timeout positive", errUsage)
 	}
-	factory, regions, err := env.AWS(ctx, a.profile, a.regions, app.AWSRequests{AttemptTimeout: a.timeout, MaxAttempts: a.attempts})
+	so := app.AWSRequests{AttemptTimeout: a.timeout, MaxAttempts: a.attempts}
+	connect := func() (app.AWSFactory, []string, error) { return env.AWS(ctx, a.profile, a.regions, so) }
+	if a.keys != nil {
+		connect = func() (app.AWSFactory, []string, error) { return env.awsKeys()(ctx, a.keys, a.regions, so) }
+	}
+	factory, regions, err := connect()
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/r3oof-900/darb/pkg/schema"
@@ -38,7 +40,23 @@ type ScanRequest struct {
 	AWSProfile  string   `json:"aws_profile"`
 	Regions     []string `json:"regions"`
 	K8sContexts []string `json:"k8s_contexts"`
+	// AWSKeys: scan AWS with the keys this session set (POST
+	// /api/v1/aws/credentials) instead of a profile.
+	AWSKeys bool `json:"aws_keys"`
+	// AssumeRoles: darb scan --aws-assume-role, each a role ARN; with
+	// ExternalID, --aws-external-id.
+	AssumeRoles []string `json:"aws_assume_roles"`
+	ExternalID  string   `json:"aws_external_id"`
+	// Local: files below an allowed directory (localfs.go).
+	Local *LocalInputs `json:"local"`
+	// Fixes: darb scan --fixes.
+	Fixes bool `json:"fixes"`
+	// Keys: the session's keys, set by the server, never by the page.
+	Keys *AWSKeys `json:"-"`
 }
+
+// awsLive: the request scans AWS live.
+func (r *ScanRequest) awsLive() bool { return r.AWSProfile != "" || r.AWSKeys }
 
 // Scanner runs live scans for darb serve (internal/cli runs them through
 // the pipeline of darb scan).
@@ -124,20 +142,8 @@ func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "live scans are not available")
 		return
 	}
-	var req ScanRequest
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil || dec.More() {
-		fail(w, http.StatusBadRequest, "the body is {\"aws_profile\": ..., \"regions\": [...], \"k8s_contexts\": [...]}")
-		return
-	}
-	src, err := s.scanner.Sources()
-	if err != nil {
-		fail(w, http.StatusInternalServerError, clean(err.Error()))
-		return
-	}
-	if msg := checkRequest(&req, src); msg != "" {
-		fail(w, http.StatusBadRequest, msg)
+	req, ok := s.scanRequest(w, r)
+	if !ok {
 		return
 	}
 	id, err := scanID()
@@ -159,26 +165,104 @@ func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
 	s.scans.current = ls
 	s.scans.wg.Add(1)
 	s.scans.mu.Unlock()
-	go s.run(ctx, ls, &req) //nolint:contextcheck // the scan outlives the request; Run's ctx cancels it
+	go s.run(ctx, ls, req) //nolint:contextcheck // the scan outlives the request; Run's ctx cancels it
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": id, "events": "/api/v1/scans/" + id + "/events"})
 }
+
+// scanRequest reads and checks POST /api/v1/scans' body: the names, the
+// local paths (resolved in place), and the session's keys when it asks
+// for them. It has answered when it returns false.
+func (s *Server) scanRequest(w http.ResponseWriter, r *http.Request) (*ScanRequest, bool) {
+	var req ScanRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil || dec.More() {
+		fail(w, http.StatusBadRequest, "the body is {\"aws_profile\" or \"aws_keys\", \"regions\", \"aws_assume_roles\", \"k8s_contexts\", \"local\", \"fixes\"} (docs/API.md)")
+		return nil, false
+	}
+	src, err := s.scanner.Sources()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, clean(err.Error()))
+		return nil, false
+	}
+	if msg := checkRequest(&req, src); msg != "" {
+		fail(w, http.StatusBadRequest, msg)
+		return nil, false
+	}
+	if err := s.checkLocal(req.Local); err != nil {
+		failCode(w, http.StatusBadRequest, "fs_refused", err.Error())
+		return nil, false
+	}
+	if req.AWSKeys {
+		k := s.keys.get(s.sessionID(r), true)
+		if k == nil {
+			failCode(w, http.StatusConflict, "aws_keys_unset", "no AWS keys are set for this session (or they were forgotten after an hour unused): enter them again")
+			return nil, false
+		}
+		keys := k.keys
+		req.Keys = &keys
+		if len(req.Regions) == 0 {
+			req.Regions = []string{k.region}
+		}
+	}
+	return &req, true
+}
+
+// roleARN: an IAM role's ARN.
+var roleARN = regexp.MustCompile(`^arn:aws(-cn|-us-gov|-iso[a-z-]*)?:iam::\d{12}:role/[\w+=,.@/-]{1,512}$`)
 
 // checkRequest: every name is one of the sources, at most once; something
 // is scanned. The message names no value from the request.
 func checkRequest(req *ScanRequest, src *Sources) string {
 	switch {
-	case req.AWSProfile == "" && len(req.K8sContexts) == 0:
-		return "nothing to scan: choose an AWS profile or a Kubernetes context"
-	case req.AWSProfile != "" && !slices.Contains(src.AWSProfiles, req.AWSProfile):
-		return "aws_profile is not one of the AWS profiles of GET /api/v1/sources"
-	case req.AWSProfile == "" && len(req.Regions) > 0:
-		return "regions are the regions of an AWS profile: choose a profile"
-	case !allIn(req.Regions, src.Regions):
-		return "regions: every region is one of GET /api/v1/sources, at most once"
+	case !req.awsLive() && len(req.K8sContexts) == 0 && req.Local.Empty():
+		return "nothing to scan: choose local files, an AWS profile or keys, or a Kubernetes context"
 	case !allIn(req.K8sContexts, src.K8sContexts):
 		return "k8s_contexts: every context is one of GET /api/v1/sources, at most once"
 	}
+	return checkAWS(req, src)
+}
+
+// checkAWS checks the live AWS part of a request.
+func checkAWS(req *ScanRequest, src *Sources) string {
+	switch {
+	case req.AWSProfile != "" && req.AWSKeys:
+		return "aws_profile or aws_keys, not both"
+	case req.AWSProfile != "" && !slices.Contains(src.AWSProfiles, req.AWSProfile):
+		return "aws_profile is not one of the AWS profiles of GET /api/v1/sources"
+	case !req.awsLive() && (len(req.Regions) > 0 || len(req.AssumeRoles) > 0 || req.ExternalID != ""):
+		return "regions and roles belong to a live AWS scan: choose a profile or keys"
+	case !req.AWSKeys && !allIn(req.Regions, src.Regions):
+		return "regions: every region is one of GET /api/v1/sources, at most once"
+	case req.AWSKeys && !allMatch(req.Regions, regionPattern):
+		return "regions: every region is a region name, like us-east-1, at most once"
+	}
+	return checkRoles(req)
+}
+
+// checkRoles checks the roles to assume and their external ID.
+func checkRoles(req *ScanRequest) string {
+	switch {
+	case !allMatch(req.AssumeRoles, roleARN):
+		return "aws_assume_roles: every role is an IAM role ARN (arn:aws:iam::123456789012:role/NAME), at most once"
+	case len(req.ExternalID) > 1224 || strings.ContainsAny(req.ExternalID, " \t\r\n"):
+		return "aws_external_id is at most 1224 characters, no white space"
+	}
 	return ""
+}
+
+func allMatch(xs []string, re *regexp.Regexp) bool {
+	if len(xs) > maxNames {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, x := range xs {
+		if seen[x] || !re.MatchString(x) {
+			return false
+		}
+		seen[x] = true
+	}
+	return true
 }
 
 func allIn(names, allowed []string) bool {

@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/r3oof-900/darb/internal/app"
 	"github.com/r3oof-900/darb/internal/export"
 	"github.com/r3oof-900/darb/internal/progress"
 	"github.com/r3oof-900/darb/internal/serve"
@@ -38,6 +40,9 @@ func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *se
 		return nil, nil, errors.New(strings.TrimSpace(stderr.String()))
 	}
 	f.observe = &scanObserver{feed: feed, ctx: ctx}
+	if req.Keys != nil {
+		f.aws.keys = &app.AWSKeys{AccessKeyID: req.Keys.AccessKeyID, SecretAccessKey: req.Keys.SecretAccessKey, SessionToken: req.Keys.SessionToken}
+	}
 	start := time.Now().UTC()
 	rep, fix, code := buildReport(ctx, f, &stderr, l.env)
 	if fix != nil {
@@ -52,13 +57,31 @@ func (l *liveScanner) Scan(ctx context.Context, req *serve.ScanRequest, feed *se
 	return rep, fix, nil
 }
 
+// KeysIdentity is sts:GetCallerIdentity with keys typed into the page,
+// with darb scan's default request settings.
+func (l *liveScanner) KeysIdentity(ctx context.Context, k *serve.AWSKeys, region string) (account, arn string, err error) {
+	keys := &app.AWSKeys{AccessKeyID: k.AccessKeyID, SecretAccessKey: k.SecretAccessKey, SessionToken: k.SessionToken}
+	a := &awsFlags{}
+	fs := flag.NewFlagSet("keys", flag.ContinueOnError)
+	a.on(fs, false)
+	return app.KeysIdentity(ctx, keys, region, app.AWSRequests{AttemptTimeout: a.timeout, MaxAttempts: a.attempts})
+}
+
 // liveSource: what an export of a live scan's fix is built on, for its
 // files and for the page: the scan's profile, regions and contexts
 // (names), collected from its start.
 func liveSource(req *serve.ScanRequest, start time.Time) (export.Source, serve.ExportOrigin) {
 	var parts []string
-	if req.AWSProfile != "" {
-		parts = append(parts, "AWS profile "+req.AWSProfile)
+	if req.Local != nil && !req.Local.Empty() {
+		parts = append(parts, "local files")
+	}
+	if req.AWSKeys {
+		parts = append(parts, "AWS keys entered in the page")
+	}
+	if req.AWSProfile != "" || req.AWSKeys {
+		if req.AWSProfile != "" {
+			parts = append(parts, "AWS profile "+req.AWSProfile)
+		}
 		if len(req.Regions) > 0 {
 			parts = append(parts, "regions "+strings.Join(req.Regions, ", "))
 		}
@@ -84,14 +107,51 @@ func liveSource(req *serve.ScanRequest, start time.Time) (export.Source, serve.E
 // its flag with "=", so no name is read as a flag.
 func scanArgs(req *serve.ScanRequest) []string {
 	args := []string{"--format", "json"}
-	if req.AWSProfile != "" {
-		args = append(args, "--live-aws", "--aws-profile="+req.AWSProfile)
+	if req.Fixes {
+		args = append(args, "--fixes")
+	}
+	args = append(args, localArgs(req.Local)...)
+	if req.AWSProfile != "" || req.AWSKeys {
+		args = append(args, "--live-aws")
+		if req.AWSProfile != "" {
+			args = append(args, "--aws-profile="+req.AWSProfile)
+		}
 		for _, r := range req.Regions {
 			args = append(args, "--aws-region="+r)
+		}
+		for _, r := range req.AssumeRoles {
+			args = append(args, "--aws-assume-role="+r)
+		}
+		if req.ExternalID != "" {
+			args = append(args, "--aws-external-id="+req.ExternalID)
 		}
 	}
 	for _, c := range req.K8sContexts {
 		args = append(args, "--live-k8s="+c)
+	}
+	return args
+}
+
+// localArgs: the darb scan arguments of a request's local files, below
+// their root (the server resolved each).
+func localArgs(l *serve.LocalInputs) []string {
+	if l == nil || l.Dir == "" {
+		return nil
+	}
+	args := []string{"--root=" + l.Dir}
+	for _, x := range []struct {
+		flag  string
+		paths []string
+	}{{"terraform", l.Terraform}, {"k8s", l.K8s}, {"plan", l.Plans}, {"aws-snapshot", l.Snapshots}} {
+		for _, p := range x.paths {
+			args = append(args, "--"+x.flag+"="+p)
+		}
+	}
+	if l.Config != "" {
+		args = append(args, "--config="+l.Config)
+	}
+	if l.Baseline != "" {
+		args = append(args, "--baseline="+l.Baseline)
 	}
 	return args
 }

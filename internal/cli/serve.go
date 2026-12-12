@@ -15,7 +15,7 @@ import (
 )
 
 // serveCmd: darb serve [--snapshot DIR] [--port N] [--no-browser]
-// [--aws-region R]... [--out DIR]  It
+// [--aws-region R]... [--out DIR] [--allow-dir DIR]...  It
 // listens on 127.0.0.1 only (no option changes that), prints or opens the
 // link that opens a session, and runs until interrupted (docs/SERVE.md).
 // With --snapshot, the snapshot is scanned once, at start, exactly as
@@ -31,7 +31,8 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 	noBrowser := fs.Bool("no-browser", false, "print the link instead of opening a browser")
 	snapshot := fs.String("snapshot", "", "scan this snapshot bundle (darb collect-snapshot) at start and serve its report")
 	out := fs.String("out", "", "export fixes the page previews into new directories of this one (it must exist; not group- or other-writable)")
-	var regions list
+	var regions, allow list
+	fs.Var(&allow, "allow-dir", "a directory whose files the page may scan, read only (repeatable; default: the current directory)")
 	fs.Var(&regions, "aws-region", "a region live scans may choose, beside those of the AWS config file and AWS_REGION (repeatable)")
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
@@ -50,11 +51,19 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 		_, _ = fmt.Fprintf(stderr, "darb: --port is 1-65535 (or 0, the default: a free port), not %d\n", *port)
 		return ExitUsage
 	}
+	if len(allow) == 0 {
+		allow = list{"."}
+	}
+	allowDirs, err := serve.CheckAllowDirs(allow)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "darb:", err)
+		return ExitUsage
+	}
 	exportDir := ""
 	if *out != "" {
-		dir, err := serve.CheckExportDir(*out, *snapshot)
-		if err != nil {
-			_, _ = fmt.Fprintln(stderr, "darb:", err)
+		dir, derr := serve.CheckExportDir(*out, *snapshot)
+		if derr != nil {
+			_, _ = fmt.Fprintln(stderr, "darb:", derr)
 			return ExitUsage
 		}
 		exportDir = dir
@@ -68,10 +77,10 @@ func serveCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 		}
 		rep, fix = r, x
 	}
-	err := serve.Run(ctx, &serve.Options{
+	err = serve.Run(ctx, &serve.Options{
 		Port: *port, NoBrowser: *noBrowser, Out: stdout, Log: env.log, Report: rep, Fixer: fix, ExportDir: exportDir,
 		Scanner: &liveScanner{env: env, regions: regions}, NewLinks: env.NewLinks,
-		LLM: serveLLM(env),
+		LLM: serveLLM(env), AllowDirs: allowDirs,
 	})
 	if err != nil {
 		// A server that cannot start or stops on an error (a port in use):
