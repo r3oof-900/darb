@@ -54,15 +54,23 @@ func code(s string) string {
 	return fence + s + fence
 }
 
-// Write renders r.
+// Write renders r: a summary table, the findings, fixes and gaps as
+// tables, then each finding in detail, within the limit.
 func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
 	limit := rep.Limit
 	if limit == 0 {
 		limit = MaxBytes
 	}
+	l := words[rep.Lang]
+	if l == nil {
+		rep.Lang, l = "en", words["en"]
+	}
 	var head, tail strings.Builder
-	header(&head, r)
-	coverage(&tail, r)
+	open, end := "", ""
+	if rep.Lang == "ar" {
+		open, end = "<div dir=\"rtl\">\n\n", "\n</div>\n"
+	}
+	header(&head, r, rep.Lang)
 	fs := slices.Clone(r.Findings)
 	slices.SortStableFunc(fs, func(a, b schema.Finding) int {
 		if d := rank(a.Severity) - rank(b.Severity); d != 0 {
@@ -70,25 +78,126 @@ func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
 		}
 		return b.Score - a.Score
 	})
-	body := findings(fs, limit-head.Len()-tail.Len()-200)
-	_, err := io.WriteString(w, head.String()+body+tail.String())
+	fixTable(&head, fs, l)
+	gapTable(&tail, r.Coverage.Gaps, l)
+	coverage(&tail, r, l)
+	budget := limit - len(open) - len(end) - head.Len() - tail.Len() - 200
+	table := findingTable(fs, rep.Lang, budget/2)
+	body := findings(fs, budget-len(table), l)
+	_, err := io.WriteString(w, open+head.String()+table+body+tail.String()+end)
 	return err
 }
 
-func header(b *strings.Builder, r *schema.Report) {
-	fmt.Fprintf(b, "## darb: %d findings\n\n", r.Summary.Findings)
-	b.WriteString("| " + strings.Join(severities, " | ") + " |\n|" + strings.Repeat("---|", len(severities)) + "\n|")
+func header(b *strings.Builder, r *schema.Report, lang string) {
+	l := words[lang]
+	fmt.Fprintf(b, l["title"]+"\n\n", r.Summary.Findings)
+	b.WriteString(l["summary"] + "\n\n| " + l["severity"] + " | " + l["findings"] + " |\n|---|---|\n")
 	for _, s := range severities {
-		fmt.Fprintf(b, " %d |", r.Summary.BySeverity[s])
+		fmt.Fprintf(b, "| %s | %d |\n", sevWords[lang][s], r.Summary.BySeverity[s])
 	}
-	fmt.Fprintf(b, "\n\nExit code %d (fail on %s). %d confirmed unless denied, %d unconfirmed: a severity is the worst case of every unknown.\n\n",
-		r.ExitCode, r.ThreatModel.FailOn, r.Summary.ConfirmedUnlessDenied, r.Summary.Unconfirmed)
+	fmt.Fprintf(b, "\n"+l["exit"]+"\n\n", r.ExitCode, r.ThreatModel.FailOn, r.Summary.ConfirmedUnlessDenied, r.Summary.Unconfirmed)
 	if r.Coverage.Collected == 0 {
-		b.WriteString("> **Nothing was scanned: this is not a clean result.**\n\n")
+		b.WriteString(l["nothing"] + "\n\n")
 	}
 	if e := r.ExecutiveSummary; e != nil {
 		fmt.Fprintf(b, "> %s: %s\n\n", e.Label(), code(e.Summary))
 	}
+}
+
+// short: the last part of a name (an ARN's resource, a path's base).
+func short(id string) string {
+	if i := strings.LastIndexAny(id, "/:"); i >= 0 && i < len(id)-1 {
+		return id[i+1:]
+	}
+	return id
+}
+
+// findingTable: one row per finding, within budget bytes.
+func findingTable(fs []schema.Finding, lang string, budget int) string {
+	l := words[lang]
+	if len(fs) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(l["table"] + "\n\n| " + strings.Join([]string{l["n"], l["severity"], l["score"], l["rule"], l["route"], l["cost"]}, " | ") + " |\n|---|---|---|---|---|---|\n")
+	for i := range fs {
+		f := &fs[i]
+		route := code(short(f.Resource))
+		if f.Resource == "" {
+			route = code(short(f.Entry)) + " → " + code(short(f.Jewel))
+		}
+		cost := "—"
+		switch {
+		case f.NoFix:
+			cost = l["noFix"]
+		case len(f.Fix) > 0:
+			cost = fmt.Sprint(f.CutCost)
+		}
+		row := fmt.Sprintf("| %d | %s | %d | %s | %s | %s |\n", i+1, sevWords[lang][f.Severity], f.Score, f.Rule, route, cost)
+		if b.Len()+len(row) > budget-80 {
+			fmt.Fprintf(&b, "\n"+l["moreRows"]+"\n", len(fs)-i)
+			break
+		}
+		b.WriteString(row)
+	}
+	return b.String() + "\n"
+}
+
+// fixTable: the first changes that close the most paths (each path's
+// first fix step; alike when they change the same policy the same way).
+func fixTable(b *strings.Builder, fs []schema.Finding, l map[string]string) {
+	type row struct {
+		step  *schema.FixStep
+		paths int
+	}
+	var rows []row
+	at := map[string]int{}
+	for i := range fs {
+		if len(fs[i].Fix) == 0 {
+			continue
+		}
+		s := &fs[i].Fix[0]
+		key := s.Edge + "|" + s.Kind + "|" + s.Policy
+		if j, ok := at[key]; ok {
+			rows[j].paths++
+			continue
+		}
+		at[key] = len(rows)
+		rows = append(rows, row{s, 1})
+	}
+	if len(rows) == 0 {
+		return
+	}
+	slices.SortStableFunc(rows, func(a, b row) int { return b.paths - a.paths })
+	b.WriteString(l["fixes"] + "\n\n| " + l["change"] + " | " + l["closes"] + " | " + l["cost"] + " |\n|---|---|---|\n")
+	for _, r := range rows[:min(10, len(rows))] {
+		fmt.Fprintf(b, "| %s %s | %d | %d |\n", r.step.Kind, code(r.step.Policy), r.paths, r.step.Cost)
+	}
+	b.WriteString("\n")
+}
+
+// gapTable: the first 20 coverage gaps.
+func gapTable(b *strings.Builder, gs []schema.Gap, l map[string]string) {
+	if len(gs) == 0 {
+		return
+	}
+	b.WriteString(l["gaps"] + "\n\n| " + l["kind"] + " | " + l["source"] + " | " + l["where"] + " | " + l["detail"] + " |\n|---|---|---|---|\n")
+	for i := range gs[:min(20, len(gs))] {
+		g := &gs[i]
+		where := strings.TrimSpace(strings.Join([]string{g.File, g.Address, g.Account, g.API}, " "))
+		if g.Line > 0 {
+			where = fmt.Sprintf("%s:%d %s", g.File, g.Line, strings.TrimSpace(g.Address))
+		}
+		detail := g.Detail
+		if len(detail) > 160 {
+			detail = detail[:160] + "…"
+		}
+		fmt.Fprintf(b, "| %s | %s | %s | %s |\n", g.Kind, code(g.Source), code(where), code(detail))
+	}
+	if len(gs) > 20 {
+		fmt.Fprintf(b, "\n"+l["moreGaps"]+"\n", len(gs)-20)
+	}
+	b.WriteString("\n")
 }
 
 func pathBlock(f *schema.Finding) string {
@@ -175,9 +284,9 @@ func postureRow(f *schema.Finding) string {
 	return fmt.Sprintf("| %s | %d | %s %s | %s |\n", strings.ToUpper(f.Severity), f.Score, f.Rule, strings.ReplaceAll(f.Title, "|", `\|`), code(f.Resource))
 }
 
-func coverage(b *strings.Builder, r *schema.Report) {
+func coverage(b *strings.Builder, r *schema.Report, l map[string]string) {
 	c := r.Coverage
-	fmt.Fprintf(b, "### Coverage\n\n%d inputs collected; %d coverage gaps, %d over tolerance; graph: %d nodes, %d edges.\n",
+	fmt.Fprintf(b, l["coverage"]+"\n\n"+l["coverageMsg"]+"\n",
 		c.Collected, len(c.Gaps), c.GapsOverTolerance, r.Graph.Nodes, r.Graph.Edges)
 	for _, n := range c.Notes {
 		fmt.Fprintf(b, "- %s %s\n", n.Kind, code(n.Subject))
@@ -187,7 +296,7 @@ func coverage(b *strings.Builder, r *schema.Report) {
 // findings renders the attack paths, then the misconfigurations, within
 // budget bytes (the room left by the fixed parts and the "more" line),
 // and says how many did not fit.
-func findings(fs []schema.Finding, budget int) string {
+func findings(fs []schema.Finding, budget int, l map[string]string) string {
 	var paths, posture []string
 	for i := range fs {
 		if fs[i].Resource == "" {
@@ -209,17 +318,20 @@ func findings(fs []schema.Finding, budget int) string {
 		return true
 	}
 	full := true
+	if len(fs) > 0 {
+		body.WriteString(l["details"] + "\n\n")
+	}
 	if len(paths) > 0 {
-		body.WriteString("### Attack paths\n\n")
+		body.WriteString(l["paths"] + "\n\n")
 		full = add(paths)
 	}
 	if full && len(posture) > 0 {
-		body.WriteString("### Misconfigurations\n\n| Severity | Score | Rule | Resource |\n|---|---|---|---|\n")
+		body.WriteString(l["posture"] + "\n\n| " + l["severity"] + " | " + l["score"] + " | " + l["rule"] + " | " + l["resource"] + " |\n|---|---|---|---|\n")
 		add(posture)
 		body.WriteString("\n")
 	}
 	if more := len(fs) - shown; more > 0 {
-		fmt.Fprintf(&body, "\n**%d more findings in the full report** (`darb scan --format html` or `--format json`).\n\n", more)
+		fmt.Fprintf(&body, "\n"+l["more"]+"\n\n", more)
 	}
 	return body.String()
 }
