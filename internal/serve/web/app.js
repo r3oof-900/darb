@@ -5,7 +5,7 @@
 
 import { APIError, exchange, get, hasSession } from "./js/api.js";
 import { $, el, free, icon, ltr, placeIcons, shown } from "./js/dom.js";
-import { apply, onChange, setLang, setTheme, t, tx } from "./js/i18n.js";
+import { apply, onChange, setLang, setRules, setTheme, t, tx } from "./js/i18n.js";
 import * as exporter from "./js/export.js";
 import * as findings from "./js/findings.js";
 import * as fixes from "./js/fixes.js";
@@ -490,6 +490,13 @@ async function main() {
   if (!hasSession()) {
     gone();
     return;
+  }
+  try {
+    // The rules' titles in both languages, from the catalog; without them
+    // each rule keeps the report's title.
+    setRules((await get("/api/v1/rules")).rules);
+  } catch {
+    // the report's titles stand
   }
   try {
     await load();

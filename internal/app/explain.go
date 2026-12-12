@@ -216,7 +216,7 @@ func ExplainReport(ctx context.Context, r *schema.Report, p Explainer, s Explain
 		e := llm.EvidenceOf(f)
 		all = append(all, e)
 		if isPath(f) {
-			f.Explanation = explanationOf(new(llm.Explain(ctx, p, llm.ExplainRequest{Kind: llm.KindFinding, Findings: []llm.Evidence{e}, Language: s.Language}, m)))
+			f.Explanation = explanationOf(new(llm.Explain(ctx, p, llm.ExplainRequest{Kind: llm.KindFinding, Findings: []llm.Evidence{e}, Language: s.Language, RuleTitles: RuleTitles(s.Language)}, m)))
 		}
 	}
 	r.ExecutiveSummary = explanationOf(new(llm.Explain(ctx, p, llm.ExplainRequest{Kind: llm.KindSummary, Findings: all, Language: s.Language}, m)))
@@ -237,7 +237,7 @@ func ExplainFinding(ctx context.Context, r *schema.Report, fp string, p Explaine
 	if found == nil {
 		return nil, fmt.Errorf("no finding has fingerprint %q", fp)
 	}
-	req := llm.ExplainRequest{Kind: llm.KindFinding, Findings: []llm.Evidence{llm.EvidenceOf(found)}, Language: s.Language}
+	req := llm.ExplainRequest{Kind: llm.KindFinding, Findings: []llm.Evidence{llm.EvidenceOf(found)}, Language: s.Language, RuleTitles: RuleTitles(s.Language)}
 	found.Explanation = explanationOf(new(llm.Explain(ctx, p, req, mapping(s.RedactIdentifiers))))
 	return found, nil
 }

@@ -108,7 +108,7 @@ export async function rules(box) {
       "tr",
       {},
       el("td", { cls: "mono", attrs: { dir: "ltr" }, text: x.id }),
-      el("td", {}, el("strong", { text: ruleTitle(x.id, x.title) }), el("p", { cls: "hint", attrs: { dir: currentLang() === "ar" ? "ltr" : null }, text: x.rationale })),
+      el("td", {}, el("strong", { text: ruleTitle(x.id, x.title) }), el("p", { cls: "hint", text: currentLang() === "ar" ? x.rationale_ar || x.rationale : x.rationale })),
       el("td", { text: x.kind === "path" ? t("kindPath") : t("kindPosture") }),
       el("td", { text: x.base ? t("sevWord_" + baseWord(x.base)) : t("rulesComputed") }),
       el("td", { cls: "mono", attrs: { dir: "ltr" }, text: x.attack_techniques.join(", ") }),

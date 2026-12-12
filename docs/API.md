@@ -507,7 +507,9 @@ answer ever holds the secret or the token.
 ### `GET /api/v1/rules`
 
 `{"catalog": "2.3.0", "rules": [{"id", "version", "kind", "title",
-"rationale", "base", "attack_techniques"}]}`: `darb rules list`.
+"rationale", "title_ar", "rationale_ar", "base", "attack_techniques"}]}`:
+`darb rules list`, with each rule's title and rationale in Arabic from the
+same catalog. The page takes every rule title from here.
 
 ### `GET /api/v1/doctor?probe_aws=PROFILE&probe_k8s=CONTEXT`
 

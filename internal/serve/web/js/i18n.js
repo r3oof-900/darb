@@ -605,32 +605,14 @@ const STRINGS = {
   },
 };
 
-// The rules' titles, by rule ID (darb rules list). The report gives the
-// English one: a rule this page does not know shows it.
-const RULES = {
-  "DARB-PATH-001": ["A workload can read crown-jewel data", "حمل عمل يستطيع قراءة بيانات حساسة"],
-  "DARB-PATH-002": ["Privilege escalation leads to crown-jewel data", "تصعيد صلاحيات يصل إلى بيانات حساسة"],
-  "DARB-PATH-003": ["Crown-jewel data is publicly readable", "بيانات حساسة يقرؤها أي أحد"],
-  "DARB-POST-001": ["IRSA trust policy accepts any service account", "سياسة ثقة IRSA تقبل أي حساب خدمة"],
-  "DARB-POST-002": ["Node group allows IMDSv1", "مجموعة العقد تسمح بـ IMDSv1"],
-  "DARB-POST-003": ["Container runs privileged", "حاوية تعمل بامتيازات كاملة (privileged)"],
-  "DARB-POST-004": [
-    "Service account token mounted in a workload whose account has RBAC permissions",
-    "رمز حساب الخدمة مركَّب في حمل عمل لحسابه صلاحيات RBAC",
-  ],
-  "DARB-POST-005": ["Crown-jewel bucket has Block Public Access off", "حظر الوصول العام معطّل على bucket حساس"],
-  "DARB-POST-006": ["KMS key rotation is off", "تدوير مفتاح KMS معطّل"],
-  "DARB-POST-007": [
-    "Namespace has no default-deny ingress NetworkPolicy",
-    "مساحة أسماء بلا NetworkPolicy تمنع الوارد افتراضياً",
-  ],
-  "DARB-POST-008": [
-    "Sensitive action granted on every resource or to every principal",
-    "إجراء حساس ممنوح على كل الموارد أو لكل الجهات",
-  ],
-  "DARB-POST-009": ["Root user has active access keys", "للمستخدم الجذر مفاتيح وصول فعّالة"],
-  "DARB-POST-010": ["Account S3 Block Public Access is off", "حظر الوصول العام في S3 معطّل على مستوى الحساب"],
-};
+// The rules' titles, by rule ID: [English, Arabic], from the rule catalog
+// (GET /api/v1/rules, setRules); a rule not in it shows the report's title.
+let RULES = {};
+
+// setRules: the catalog's rules (title, title_ar) for ruleTitle.
+export function setRules(list) {
+  RULES = Object.fromEntries(list.map((x) => [x.id, [x.title, x.title_ar || x.title]]));
+}
 
 // ruleTitle: rule id's title in the current language; fallback (the
 // report's title) for a rule this page does not know.

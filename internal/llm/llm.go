@@ -62,6 +62,9 @@ type ExplainRequest struct {
 	Kind     string     `json:"kind"`
 	Findings []Evidence `json:"findings"`
 	Language string     `json:"-"` // LangEnglish (also "") or LangArabic
+	// RuleTitles: each rule's title in Language, for the template (never
+	// sent); a rule missing from it keeps its evidence's title.
+	RuleTitles map[string]string `json:"-"`
 }
 
 // Explanation is what comes back, in three parts: what it is, how an

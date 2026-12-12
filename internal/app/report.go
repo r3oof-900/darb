@@ -13,6 +13,7 @@ import (
 	"github.com/r3oof-900/darb/internal/report/junit"
 	"github.com/r3oof-900/darb/internal/report/markdown"
 	"github.com/r3oof-900/darb/internal/report/sarif"
+	"github.com/r3oof-900/darb/internal/rules/catalog"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
@@ -67,6 +68,24 @@ type WriteOptions struct {
 	Width   int
 }
 
+// RuleTitles returns each rule's title in lang, from the rule catalog; nil for
+// English (a report already holds the English titles).
+func RuleTitles(lang string) map[string]string {
+	if lang != "ar" {
+		return nil
+	}
+	reg, err := catalog.New()
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, r := range reg.Rules() {
+		m := r.Meta()
+		out[m.ID] = m.In(lang).Title
+	}
+	return out
+}
+
 // Languages are --lang's values.
 func Languages() []string { return []string{"en", "ar"} }
 
@@ -81,9 +100,9 @@ func WriteWith(w io.Writer, format string, r *schema.Report, o *WriteOptions) er
 	case "sarif":
 		rep = sarif.Reporter{}
 	case "html":
-		rep = htmlreport.Reporter{Lang: o.Lang}
+		rep = htmlreport.Reporter{Lang: o.Lang, Titles: RuleTitles(o.Lang)}
 	case "markdown":
-		rep = markdown.Reporter{Lang: o.Lang}
+		rep = markdown.Reporter{Lang: o.Lang, Titles: RuleTitles(o.Lang)}
 	case "junit":
 		rep = junit.Reporter{}
 	default:

@@ -98,7 +98,7 @@
 <section id="rules" class="break" aria-labelledby="rules-h">
 <h2 id="rules-h">{{t "rules"}}</h2>
 <table><thead><tr><th scope="col">{{t "colRule"}}</th><th scope="col">{{t "ruleTitle"}}</th><th scope="col">{{t "attack"}}</th></tr></thead>
-<tbody>{{range .R.Rules}}<tr><td><code>{{.ID}}</code> {{.Version}}</td><td>{{.Title}}</td><td>{{range $i, $t := .Techniques}}{{if $i}}, {{end}}{{$t}}{{end}}</td></tr>{{end}}</tbody></table>
+<tbody>{{range .R.Rules}}<tr><td><code>{{.ID}}</code> {{.Version}}</td><td>{{title .ID .Title}}</td><td>{{range $i, $t := .Techniques}}{{if $i}}, {{end}}{{$t}}{{end}}</td></tr>{{end}}</tbody></table>
 </section>
 </main>
 <script type="application/json" id="darb-report">{{.Data}}</script>
@@ -116,7 +116,7 @@
 <p>{{.Summary}}</p>{{with .Attack}}<p><strong>The attack:</strong> {{.}}</p>{{end}}{{with .Fix}}<p><strong>The fix:</strong> {{.}}</p>{{end}}</aside>
 {{end}}
 {{define "finding"}}<article class="finding" id="f-{{.Fingerprint}}" data-severity="{{.Severity}}" data-status="{{.Status}}" data-text="{{search .}}">
-<h3><span class="badge sev-{{.Severity}}">{{upper .Severity}} {{.Score}}</span>{{with status .Status}} <span class="badge status">{{upper .}}</span>{{end}} <code>{{.Rule}}</code> {{.Title}}</h3>
+<h3><span class="badge sev-{{.Severity}}">{{upper .Severity}} {{.Score}}</span>{{with status .Status}} <span class="badge status">{{upper .}}</span>{{end}} <code>{{.Rule}}</code> {{title .Rule .Title}}</h3>
 {{with sentence .}}<p class="plain"><span class="plain-label">{{t "plainWords"}}:</span> {{.}}</p>{{end}}
 {{if ne .Status "confirmed"}}<p class="muted">Confidence {{.Confidence}}: the severity is the worst case of the unknowns below.</p>{{end}}
 {{if .Resource}}<p>Resource <code>{{.Resource}}</code></p>{{else}}<p><code>{{.Entry}}</code> → <code>{{.Jewel}}</code></p>{{end}}

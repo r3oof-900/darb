@@ -27,6 +27,9 @@ var assets embed.FS
 type Reporter struct {
 	// Lang is en (the default, "") or ar (right to left).
 	Lang string
+	// Titles: each rule's title in Lang, from the rule catalog (nil: the
+	// report's own titles).
+	Titles map[string]string
 }
 
 // Severities in report order.
@@ -65,7 +68,7 @@ func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
 	if _, ok := labels[lang]; !ok {
 		lang = "en"
 	}
-	t, css, js, err := load(lang)
+	t, css, js, err := load(lang, rep.Titles)
 	if err != nil {
 		return err
 	}
@@ -124,7 +127,7 @@ func hash(s string) string {
 	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 }
 
-func load(lang string) (t *template.Template, css, js string, err error) {
+func load(lang string, titles map[string]string) (t *template.Template, css, js string, err error) {
 	read := func(name string) (string, error) {
 		b, rerr := assets.ReadFile(name)
 		return string(b), rerr
@@ -139,7 +142,7 @@ func load(lang string) (t *template.Template, css, js string, err error) {
 	if err != nil {
 		return nil, "", "", err
 	}
-	t, err = template.New("report").Funcs(funcs).Funcs(langFuncs(lang)).Parse(src)
+	t, err = template.New("report").Funcs(funcs).Funcs(langFuncs(lang, titles)).Parse(src)
 	if err != nil {
 		return nil, "", "", fmt.Errorf("htmlreport: %w", err)
 	}
@@ -147,9 +150,16 @@ func load(lang string) (t *template.Template, css, js string, err error) {
 }
 
 // langFuncs: the template's words in lang.
-func langFuncs(lang string) template.FuncMap {
+func langFuncs(lang string, titles map[string]string) template.FuncMap {
 	l := labels[lang]
 	return template.FuncMap{
+		// title: a rule's title in lang, else the report's.
+		"title": func(rule, fallback string) string {
+			if t := titles[rule]; t != "" {
+				return t
+			}
+			return fallback
+		},
 		"t":        func(k string) string { return l[k] },
 		"tn":       func(k string, n int) string { return fmt.Sprintf(l[k], n) },
 		"sev":      func(s string) string { return sevWords[lang][s] },

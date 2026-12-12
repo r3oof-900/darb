@@ -22,6 +22,9 @@ type Reporter struct {
 	Limit int
 	// Lang is en (the default, "") or ar.
 	Lang string
+	// Titles: each rule's title in Lang, from the rule catalog (nil: the
+	// report's own titles).
+	Titles map[string]string
 }
 
 var severities = []string{"critical", "high", "medium", "low", "info"}
@@ -72,6 +75,11 @@ func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
 	}
 	header(&head, r, rep.Lang)
 	fs := slices.Clone(r.Findings)
+	for i := range fs {
+		if t := rep.Titles[fs[i].Rule]; t != "" {
+			fs[i].Title = t
+		}
+	}
 	slices.SortStableFunc(fs, func(a, b schema.Finding) int {
 		if d := rank(a.Severity) - rank(b.Severity); d != 0 {
 			return d

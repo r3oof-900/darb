@@ -25,6 +25,9 @@ func templateAR(req ExplainRequest) Explanation {
 		return Explanation{Summary: "لا نتيجة."}
 	}
 	e := req.Findings[0]
+	if t := req.RuleTitles[e.Rule]; t != "" {
+		e.Title = t
+	}
 	out := Explanation{}
 	switch {
 	case e.Resource != "":

@@ -77,13 +77,16 @@ type FilePatch struct {
 
 // rulesBody is GET /api/v1/rules: the catalog (darb rules list / show).
 type ruleBody struct {
-	ID         string   `json:"id"`
-	Version    string   `json:"version"`
-	Kind       string   `json:"kind"`
-	Title      string   `json:"title"`
-	Rationale  string   `json:"rationale"`
-	Base       int      `json:"base"`
-	Techniques []string `json:"attack_techniques"`
+	ID        string `json:"id"`
+	Version   string `json:"version"`
+	Kind      string `json:"kind"`
+	Title     string `json:"title"`
+	Rationale string `json:"rationale"`
+	// TitleAR and RationaleAR: the same in Arabic (rules.Meta.In).
+	TitleAR     string   `json:"title_ar"`
+	RationaleAR string   `json:"rationale_ar"`
+	Base        int      `json:"base"`
+	Techniques  []string `json:"attack_techniques"`
 }
 
 func (s *Server) rules(w http.ResponseWriter, _ *http.Request) {
@@ -95,7 +98,11 @@ func (s *Server) rules(w http.ResponseWriter, _ *http.Request) {
 	out := []ruleBody{}
 	for _, r := range reg.Rules() {
 		m := r.Meta()
-		out = append(out, ruleBody{ID: m.ID, Version: m.Version, Kind: m.Kind, Title: m.Title, Rationale: m.Rationale, Base: m.Base, Techniques: nonNil(m.Techniques)})
+		ar := m.In("ar")
+		out = append(out, ruleBody{
+			ID: m.ID, Version: m.Version, Kind: m.Kind, Title: m.Title, Rationale: m.Rationale,
+			TitleAR: ar.Title, RationaleAR: ar.Rationale, Base: m.Base, Techniques: nonNil(m.Techniques),
+		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"catalog": catalog.Version, "rules": out})
 }
