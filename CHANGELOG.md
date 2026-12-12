@@ -9,7 +9,7 @@ these.
 
 Everything since `v0.2.0` (2026-12-07): bring your own model (phase 9,
 #62, #65, #68 and #69), the web interface that runs every command and the
-new reports (phase 10, #PRNUM), the fixes found while testing them, and
+new reports (phase 10, #72), the fixes found while testing them, and
 #66, #67 and #70 (dependencies, CI, a flaky test). Rule catalog `2.3.0`
 (unchanged); report schema `darb-report/v1` (unchanged); exit codes
 unchanged.
