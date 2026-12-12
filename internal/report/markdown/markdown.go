@@ -58,7 +58,7 @@ func code(s string) string {
 }
 
 // Write renders r: a summary table, the findings, fixes and gaps as
-// tables, then each finding in detail, within the limit.
+// tables, then each finding in detail and the coverage, within the limit.
 func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
 	limit := rep.Limit
 	if limit == 0 {
@@ -86,13 +86,15 @@ func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
 		}
 		return b.Score - a.Score
 	})
-	fixTable(&head, fs, l)
-	gapTable(&tail, r.Coverage.Gaps, l)
+	// The tables first (findings, fixes, gaps), then the details (10.3).
+	var tables strings.Builder
+	fixTable(&tables, fs, l)
+	gapTable(&tables, r.Coverage.Gaps, l)
 	coverage(&tail, r, l)
-	budget := limit - len(open) - len(end) - head.Len() - tail.Len() - 200
+	budget := limit - len(open) - len(end) - head.Len() - tables.Len() - tail.Len() - 200
 	table := findingTable(fs, rep.Lang, budget/2)
 	body := findings(fs, budget-len(table), l)
-	_, err := io.WriteString(w, open+head.String()+table+body+tail.String()+end)
+	_, err := io.WriteString(w, open+head.String()+table+tables.String()+body+tail.String()+end)
 	return err
 }
 
