@@ -231,8 +231,9 @@ accepted, a root user's too; the page says whose they are.
 - **Residual risks:** Go strings cannot be wiped, so the keys stay in the
   process's memory until the garbage collector reuses it; anyone who can
   read this process's memory (an administrator, a debugger) can read
-  them. darb does not check whether the keys can write; write permissions
-  could only be found with calls beyond the read set. Prefer short-lived
+  them. darb does not check whether the keys can write, by decision:
+  write permissions could only be found with calls beyond the read set,
+  so the only warning is for a root user's keys. Prefer short-lived
   keys (a session token) for a read-only role.
 
 ## The other commands from the page

@@ -111,9 +111,10 @@ bounded:
 
 - AWS keys typed in `darb serve` stay in the process's memory until it is
   reused (Go strings cannot be wiped): anyone who can read the memory of
-  the process can read them. darb does not detect whether those keys can
-  write (it would take calls beyond the read set); use a read-only key,
-  short-lived when possible.
+  the process can read them. darb does not, and will not, detect whether
+  those keys can write: that would take calls beyond the read set, so the
+  only warning is for a root user's keys (decided, not deferred). Use a
+  read-only key, short-lived when possible.
 
 - A user who scans with admin credentials gives the process admin rights; darb
   only issues read calls, but cannot prevent a compromised dependency from using them.
