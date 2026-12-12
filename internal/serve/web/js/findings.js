@@ -13,7 +13,7 @@ import { currentLang, num, ruleTitle, t, tx } from "./i18n.js";
 import { costText, decision, engineWords, isDecision, verb } from "./overview.js";
 import { shortName } from "./pathmap.js";
 import { HIDE } from "./newscan.js";
-import { gapsPlain, patchButtons } from "./pages.js";
+import { gapsPlain, graphBlock, patchButtons } from "./pages.js";
 import { badge, glossed, mode, sentence, toggle as viewToggle } from "./simple.js";
 
 const PAGE = 25;
@@ -432,7 +432,7 @@ export async function detail(fp) {
     "div",
     { cls: "detail-grid" },
     f.kind === "path" ? fixPanel(f) : posturePanel(f),
-    el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null, facts(f), explanation(f)),
+    el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null, facts(f), explanation(f), graphBlock()),
   );
   const pathStrip = f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null;
   if (simple) {

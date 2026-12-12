@@ -207,7 +207,19 @@ export async function reports(box, loaded) {
   );
 }
 
-async function save(format, lang, btn) {
+// graphBlock: the whole access graph to download (darb graph), for the
+// result page.
+export function graphBlock() {
+  const err = el("div");
+  const b = (format, key) => {
+    const btn = el("button", { cls: "ghost pressable small", attrs: { type: "button" }, text: t(key) });
+    btn.addEventListener("click", () => save(format, "", btn, err));
+    return btn;
+  };
+  return el("section", { cls: "panel aside-block" }, el("h2", { cls: "section-title", text: t("graphBlock") }), el("p", { cls: "hint", text: t("graphHint") }), b("dot", "repDOT"), b("graph", "repGraph"), err);
+}
+
+async function save(format, lang, btn, errBox) {
   btn.disabled = true;
   try {
     const { blob, name } = await download("/api/v1/report?format=" + format + (lang ? "&lang=" + lang : ""));
@@ -218,7 +230,7 @@ async function save(format, lang, btn) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) {
-    document.getElementById("rep-error").replaceChildren(problem(e));
+    (errBox || document.getElementById("rep-error")).replaceChildren(problem(e));
   } finally {
     btn.disabled = false;
   }
