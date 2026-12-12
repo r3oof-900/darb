@@ -9,6 +9,7 @@ import (
 
 	"github.com/r3oof-900/darb/internal/graph"
 	"github.com/r3oof-900/darb/internal/model"
+	"github.com/r3oof-900/darb/internal/report"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
@@ -96,6 +97,10 @@ func TestRequiresInEveryFormat(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := out.String()
+		want := want
+		if format == "markdown" || format == "html" {
+			want = report.MaskAccountIDs(want) // the reports people share mask account IDs
+		}
 		if format == "json" {
 			if !strings.Contains(text, `"requires": [`) || !strings.Contains(text, `"remove": [`) {
 				t.Errorf("json: no structured requires")

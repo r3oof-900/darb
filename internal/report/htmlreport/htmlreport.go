@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/r3oof-900/darb/internal/report"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
@@ -63,7 +64,12 @@ type severityCount struct {
 }
 
 // Write renders r as one HTML document.
+// Account IDs are masked (report.MaskAccountIDs): a page people share.
 func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
+	r, err := report.MaskedAccounts(r)
+	if err != nil {
+		return err
+	}
 	lang := rep.Lang
 	if _, ok := labels[lang]; !ok {
 		lang = "en"
@@ -142,7 +148,7 @@ func load(lang string, titles map[string]string) (t *template.Template, css, js 
 	if err != nil {
 		return nil, "", "", err
 	}
-	t, err = template.New("report").Funcs(funcs).Funcs(langFuncs(lang, titles)).Parse(src)
+	t, err = template.New("report").Funcs(funcs).Funcs(langFuncs(lang, titles)).Funcs(wordFuncs(lang)).Parse(src)
 	if err != nil {
 		return nil, "", "", fmt.Errorf("htmlreport: %w", err)
 	}
@@ -161,8 +167,6 @@ func langFuncs(lang string, titles map[string]string) template.FuncMap {
 			return fallback
 		},
 		"t":        func(k string) string { return l[k] },
-		"tn":       func(k string, n int) string { return fmt.Sprintf(l[k], n) },
-		"sev":      func(s string) string { return sevWords[lang][s] },
 		"sentence": func(f *schema.Finding) string { return sentence(lang, f) },
 		"short":    short,
 		"inc":      func(i int) int { return i + 1 },
@@ -184,22 +188,12 @@ func langFuncs(lang string, titles map[string]string) template.FuncMap {
 
 var funcs = template.FuncMap{
 	"upper": strings.ToUpper,
-	"status": func(s string) string {
-		switch s {
-		case "confirmed_unless_denied":
-			return "confirmed unless denied"
-		case "unconfirmed":
-			return "unconfirmed"
-		}
-		return ""
-	},
 	// search: the lower-case text a finding is found by (escaped in its
 	// attribute like any other value).
 	"search": func(f *schema.Finding) string {
 		return strings.ToLower(strings.Join([]string{f.Rule, f.Title, f.Entry, f.Jewel, f.Resource, f.Fingerprint}, " "))
 	},
 	"pending": func(f *schema.Finding) bool { return f.RemediationStatus == "partial_pending_resolution" },
-	"layout":  layout,
 	"groups":  groups,
 	"plural":  plural,
 	// resolveOnly: the cut is resolve steps only (decide, then rescan).

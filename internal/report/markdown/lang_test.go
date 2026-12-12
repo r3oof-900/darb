@@ -53,8 +53,8 @@ func TestArabicReport(t *testing.T) {
 	if strings.Contains(a, "A workload can read crown-jewel data") || !strings.Contains(a, "حرجة") {
 		t.Error("an English title or severity in the Arabic report")
 	}
-	// Rule codes, ARNs and names stay as they are.
-	for _, keep := range []string{"DARB-PATH-001", "arn:aws:s3:::pii", "arn:aws:iam::111122223333:role/app"} {
+	// Rule codes, ARNs and names stay as they are, the account ID masked.
+	for _, keep := range []string{"DARB-PATH-001", "arn:aws:s3:::pii", "arn:aws:iam::XXXX…3333:role/app"} {
 		if !strings.Contains(a, keep) {
 			t.Errorf("%s changed in Arabic", keep)
 		}

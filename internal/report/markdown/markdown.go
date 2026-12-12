@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/r3oof-900/darb/internal/report"
 	"github.com/r3oof-900/darb/pkg/schema"
 )
 
@@ -59,7 +60,12 @@ func code(s string) string {
 
 // Write renders r: a summary table, the findings, fixes and gaps as
 // tables, then each finding in detail and the coverage, within the limit.
+// Account IDs are masked (report.MaskAccountIDs): a comment people share.
 func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
+	r, err := report.MaskedAccounts(r)
+	if err != nil {
+		return err
+	}
 	limit := rep.Limit
 	if limit == 0 {
 		limit = MaxBytes
@@ -88,13 +94,13 @@ func (rep Reporter) Write(w io.Writer, r *schema.Report) error {
 	})
 	// The tables first (findings, fixes, gaps), then the details (10.3).
 	var tables strings.Builder
-	fixTable(&tables, fs, l)
+	fixTable(&tables, fs, rep.Lang)
 	gapTable(&tables, r.Coverage.Gaps, l)
-	coverage(&tail, r, l)
+	coverage(&tail, r, rep.Lang)
 	budget := limit - len(open) - len(end) - head.Len() - tables.Len() - tail.Len() - 200
 	table := findingTable(fs, rep.Lang, budget/2)
-	body := findings(fs, budget-len(table), l)
-	_, err := io.WriteString(w, open+head.String()+table+tables.String()+body+tail.String()+end)
+	body := findings(fs, budget-len(table), rep.Lang)
+	_, err = io.WriteString(w, open+head.String()+table+tables.String()+body+tail.String()+end)
 	return err
 }
 
@@ -110,7 +116,7 @@ func header(b *strings.Builder, r *schema.Report, lang string) {
 		b.WriteString(l["nothing"] + "\n\n")
 	}
 	if e := r.ExecutiveSummary; e != nil {
-		fmt.Fprintf(b, "> %s: %s\n\n", e.Label(), code(e.Summary))
+		fmt.Fprintf(b, "> %s: %s\n\n", report.ExplanationLabel(lang, e), code(e.Summary))
 	}
 }
 
@@ -134,7 +140,7 @@ func findingTable(fs []schema.Finding, lang string, budget int) string {
 		f := &fs[i]
 		route := code(short(f.Resource))
 		if f.Resource == "" {
-			route = code(short(f.Entry)) + " → " + code(short(f.Jewel))
+			route = arrow(lang, code(short(f.Entry))+" → "+code(short(f.Jewel)))
 		}
 		cost := "—"
 		switch {
@@ -155,7 +161,8 @@ func findingTable(fs []schema.Finding, lang string, budget int) string {
 
 // fixTable: the first changes that close the most paths (each path's
 // first fix step; alike when they change the same policy the same way).
-func fixTable(b *strings.Builder, fs []schema.Finding, l map[string]string) {
+func fixTable(b *strings.Builder, fs []schema.Finding, lang string) {
+	l := words[lang]
 	type row struct {
 		step  *schema.FixStep
 		paths int
@@ -181,7 +188,7 @@ func fixTable(b *strings.Builder, fs []schema.Finding, l map[string]string) {
 	slices.SortStableFunc(rows, func(a, b row) int { return b.paths - a.paths })
 	b.WriteString(l["fixes"] + "\n\n| " + l["change"] + " | " + l["closes"] + " | " + l["cost"] + " |\n|---|---|---|\n")
 	for _, r := range rows[:min(10, len(rows))] {
-		fmt.Fprintf(b, "| %s %s | %d | %d |\n", r.step.Kind, code(r.step.Policy), r.paths, r.step.Cost)
+		fmt.Fprintf(b, "| %s %s | %d | %d |\n", report.Word(lang, "verb", r.step.Kind), code(r.step.Policy), r.paths, r.step.Cost)
 	}
 	b.WriteString("\n")
 }
@@ -210,48 +217,70 @@ func gapTable(b *strings.Builder, gs []schema.Gap, l map[string]string) {
 	b.WriteString("\n")
 }
 
-func pathBlock(f *schema.Finding) string {
+func pathBlock(f *schema.Finding, lang string) string {
 	var b strings.Builder
 	status := ""
 	if f.Status != "confirmed" {
 		status = " · " + strings.ReplaceAll(f.Status, "_", " ")
+		if lang == "ar" {
+			status = " · " + report.Word(lang, "status", f.Status)
+		}
 	}
-	fmt.Fprintf(&b, "**%s %d** · %s · %s%s\n\n", strings.ToUpper(f.Severity), f.Score, f.Rule, f.Title, status)
-	fmt.Fprintf(&b, "%s → %s\n\n", code(f.Entry), code(f.Jewel))
-	b.WriteString(fix(f))
-	fmt.Fprintf(&b, "<sub>fingerprint %s</sub>\n\n", code(f.Fingerprint))
+	fmt.Fprintf(&b, "**%s %d** · %s · %s%s\n\n", sevBadge(lang, f.Severity), f.Score, f.Rule, f.Title, status)
+	b.WriteString(arrow(lang, code(f.Entry)+" → "+code(f.Jewel)) + "\n\n")
+	b.WriteString(fix(f, lang))
+	fmt.Fprintf(&b, "<sub>%s %s</sub>\n\n", words[lang]["fingerprint"], code(f.Fingerprint))
 	return b.String()
+}
+
+// sevBadge: a severity as a finding's badge (HIGH, or its Arabic word).
+func sevBadge(lang, s string) string {
+	if lang == "ar" {
+		return sevWords[lang][s]
+	}
+	return strings.ToUpper(s)
+}
+
+// arrow keeps "a → b" left to right in the Arabic report (an isolate,
+// invisible): in a right-to-left paragraph it would be drawn "b ← a".
+func arrow(lang, s string) string {
+	if lang == "ar" {
+		return report.IsolateLTR(s)
+	}
+	return s
 }
 
 // change is one change of a fix: what it does, or, when no edit was
 // generated (Why is then empty), what to change by hand; never an empty
 // line (item 28).
-func change(c *schema.Change) string {
+func change(c *schema.Change, lang string) string {
+	l, kind, side := words[lang], report.Word(lang, "verb", c.Kind), report.Word(lang, "side", c.Side)
 	switch {
 	case c.Why != "":
-		return fmt.Sprintf("- %s: %s\n", c.Kind, code(c.Why))
+		return fmt.Sprintf("- %s: %s\n", kind, code(c.Why))
 	case c.TODO != "":
-		return fmt.Sprintf("- %s the %s side of %s, by hand: %s\n", c.Kind, c.Side, code(c.Edge), c.TODO)
+		return fmt.Sprintf(l["changeTodo"]+"\n", kind, side, code(c.Edge), c.TODO)
 	}
-	return fmt.Sprintf("- %s the %s side of %s\n", c.Kind, c.Side, code(c.Edge))
+	return fmt.Sprintf(l["changeSide"]+"\n", kind, side, code(c.Edge))
 }
 
 // fix is the recommended fix: the first verified fix when the report has
 // them (scan --fixes), otherwise the cheapest cut, not yet verified.
-func fix(f *schema.Finding) string {
+func fix(f *schema.Finding, lang string) string {
+	l := words[lang]
 	if f.NoFix {
-		return "No fix within the configured constraints.\n\n"
+		return l["noFixMsg"] + "\n\n"
 	}
 	if rm := f.Remediation; rm != nil && len(rm.Fixes) > 0 {
 		x := rm.Fixes[0]
-		verified := "not verified"
+		verified := l["notVerified"]
 		if x.VerifiedInMemory && x.VerifiedOnFiles {
-			verified = "verified in memory and on the patched files"
+			verified = l["verifiedBoth"]
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "Recommended fix (%s, %s):\n", x.Strategy, verified)
+		fmt.Fprintf(&b, l["recFix"]+"\n", report.Word(lang, "strategy", x.Strategy), verified)
 		for i := range x.Changes {
-			b.WriteString(change(&x.Changes[i]))
+			b.WriteString(change(&x.Changes[i], lang))
 		}
 		if x.Suggestion != "" {
 			fmt.Fprintf(&b, "- %s\n", code(x.Suggestion))
@@ -262,18 +291,19 @@ func fix(f *schema.Finding) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Recommended fix (cost %d, not verified; `darb remediate` verifies it):\n", f.CutCost)
+	fmt.Fprintf(&b, l["recCut"]+"\n", f.CutCost)
 	for i := range f.Fix {
-		b.WriteString(fixStep(&f.Fix[i]))
+		b.WriteString(fixStep(&f.Fix[i], lang))
 	}
 	return b.String() + "\n"
 }
 
 // fixStep is one step of the recommended fix: one change, every edge it
 // breaks (item 43), and what it holds only with (item 41).
-func fixStep(s *schema.FixStep) string {
+func fixStep(s *schema.FixStep, lang string) string {
+	l := words[lang]
 	if s.Kind == "resolve" {
-		return fmt.Sprintf("- resolve %s first: %s\n", code(s.Policy), code(s.Resolve))
+		return fmt.Sprintf(l["resolveStep"]+"\n", code(s.Policy), code(s.Resolve))
 	}
 	breaks := code(s.Edge)
 	if len(s.Edges) > 1 {
@@ -283,36 +313,37 @@ func fixStep(s *schema.FixStep) string {
 		}
 		breaks = strings.Join(parts, ", ")
 	}
-	out := fmt.Sprintf("- %s the grant in %s (%s side, cost %d) to break %s\n", s.Kind, code(s.Policy), s.Side, s.Cost, breaks)
+	out := fmt.Sprintf(l["grantStep"]+"\n", report.Word(lang, "verb", s.Kind), code(s.Policy), report.Word(lang, "side", s.Side), s.Cost, breaks)
 	for _, r := range s.Requires {
 		out += fmt.Sprintf("  - %s\n", r.Text())
 	}
 	return out
 }
 
-func postureRow(f *schema.Finding) string {
-	return fmt.Sprintf("| %s | %d | %s %s | %s |\n", strings.ToUpper(f.Severity), f.Score, f.Rule, strings.ReplaceAll(f.Title, "|", `\|`), code(f.Resource))
+func postureRow(f *schema.Finding, lang string) string {
+	return fmt.Sprintf("| %s | %d | %s %s | %s |\n", sevBadge(lang, f.Severity), f.Score, f.Rule, strings.ReplaceAll(f.Title, "|", `\|`), code(f.Resource))
 }
 
-func coverage(b *strings.Builder, r *schema.Report, l map[string]string) {
-	c := r.Coverage
+func coverage(b *strings.Builder, r *schema.Report, lang string) {
+	l, c := words[lang], r.Coverage
 	fmt.Fprintf(b, l["coverage"]+"\n\n"+l["coverageMsg"]+"\n",
 		c.Collected, len(c.Gaps), c.GapsOverTolerance, r.Graph.Nodes, r.Graph.Edges)
 	for _, n := range c.Notes {
-		fmt.Fprintf(b, "- %s %s\n", n.Kind, code(n.Subject))
+		fmt.Fprintf(b, "- %s %s\n", report.Word(lang, "note", n.Kind), code(n.Subject))
 	}
 }
 
 // findings renders the attack paths, then the misconfigurations, within
 // budget bytes (the room left by the fixed parts and the "more" line),
 // and says how many did not fit.
-func findings(fs []schema.Finding, budget int, l map[string]string) string {
+func findings(fs []schema.Finding, budget int, lang string) string {
+	l := words[lang]
 	var paths, posture []string
 	for i := range fs {
 		if fs[i].Resource == "" {
-			paths = append(paths, pathBlock(&fs[i]))
+			paths = append(paths, pathBlock(&fs[i], lang))
 		} else {
-			posture = append(posture, postureRow(&fs[i]))
+			posture = append(posture, postureRow(&fs[i], lang))
 		}
 	}
 	var body strings.Builder

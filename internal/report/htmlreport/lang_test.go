@@ -100,3 +100,29 @@ func TestReportSectionsAndPrintLayout(t *testing.T) {
 		}
 	}
 }
+
+// arrowOutsideRoute: an "a → b" whose names are not inside one left-to-right
+// span: in a right-to-left page it would be drawn "b ← a" reversed.
+var arrowOutsideRoute = regexp.MustCompile(`</code>\s*→\s*<code>[^<]*</code>(?:</span>)?`)
+
+// Every "entry → jewel" of the Arabic report stays left to right, as the
+// panel draws a path (each name and the arrow in one isolated span).
+func TestArabicRoutesStayLeftToRight(t *testing.T) {
+	var a bytes.Buffer
+	if err := (Reporter{Lang: "ar"}).Write(&a, pathAndPosture()); err != nil {
+		t.Fatal(err)
+	}
+	out := a.String()
+	all := arrowOutsideRoute.FindAllString(out, -1)
+	if len(all) == 0 {
+		t.Fatal("no entry → jewel in the report: the fixture changed")
+	}
+	for _, m := range all {
+		if !strings.HasSuffix(m, "</span>") {
+			t.Errorf("an arrow outside a route span: %q", m)
+		}
+	}
+	if !strings.Contains(out, ".route{direction:ltr") && !strings.Contains(out, ",.route{direction:ltr") {
+		t.Error("the stylesheet does not keep .route left to right")
+	}
+}
