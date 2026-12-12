@@ -14,8 +14,8 @@ Principles: no number without evidence; anything that cannot be evaluated is
 **UNKNOWN**, never safe; scanning is read-only and never modifies your files.
 
 > **Status: under development, before 1.0.** The latest release is
-> [v0.2.0](https://github.com/r3oof-900/darb/releases/tag/v0.2.0)
-> (2026-12-07).
+> [v0.3.0](https://github.com/r3oof-900/darb/releases/tag/v0.3.0)
+> (2026-12-13).
 > Tested read-only against one lab AWS account and its EKS cluster (live
 > scan, snapshot, and fix export); not yet tested on large production
 > accounts. The bundled AWS managed-policy snapshot holds every AWS
@@ -36,7 +36,7 @@ cosign verify-blob checksums.txt \
   --certificate-identity-regexp '^https://github.com/r3oof-900/darb/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --ignore-missing -c checksums.txt
-gh attestation verify darb_0.2.0_linux_amd64.tar.gz --repo r3oof-900/darb --signer-workflow r3oof-900/darb/.github/workflows/release.yml
+gh attestation verify darb_0.3.0_linux_amd64.tar.gz --repo r3oof-900/darb --signer-workflow r3oof-900/darb/.github/workflows/release.yml
 ```
 
 To rebuild a release at its tag and compare it with the published archives,

@@ -32,7 +32,7 @@ server's `Origin` and `Content-Type: application/json`.
 ### `GET /api/v1/status`
 
 ```json
-{"version": "0.2.0", "commit": "…", "rule_catalog": "2.3.0", "scan": {…},
+{"version": "0.3.0", "commit": "…", "rule_catalog": "2.3.0", "scan": {…},
  "coverage_gaps": 0, "loaded_at": "2026-12-06T10:00:00Z",
  "live_scans": true, "live_scan": {"id": "…", "state": "running"},
  "export_dir": "/home/you/darb-fixes"}
