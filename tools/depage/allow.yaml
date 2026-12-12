@@ -1,4 +1,7 @@
 # Exceptions to the two-week minimum age (tools/depage/allow.go): only a
 # release that fixes a vulnerability, with its advisory and an expiry date.
-# Empty: every dependency is at least two weeks old.
-[]
+- module: golang.org/x/net
+  version: v0.64.0
+  reason: fixes excessive CPU use in IDNA processing (CVE-2026-97044); released 2026-12-08, two weeks old on 2026-12-22
+  advisory: GO-2026-7051
+  expires: 2026-12-22
