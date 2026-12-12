@@ -126,7 +126,7 @@ func parseRemediate(args []string, stderr io.Writer, extra func(*flag.FlagSet)) 
 		}
 		return nil, "", false
 	}
-	if unused(fs, "remediate", stderr, "format", "output", "ignore", "baseline") {
+	if unused(fs, "remediate", stderr, "format", "output", "ignore", "baseline", "lang", "no-color", "verbose") {
 		return nil, "", false
 	}
 	if !slices.Contains([]string{"critical", "high", "medium", "low", "info"}, f.failOn) {

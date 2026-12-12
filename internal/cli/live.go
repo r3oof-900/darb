@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,9 @@ type Env struct {
 	Explainer func(*app.LLMOptions) (app.Explainer, error)
 	// Exists says whether a file exists (darb doctor); nil: os.Stat.
 	Exists func(string) bool
+	// Terminal says whether w is a terminal (colours); nil: an *os.File
+	// that term.IsTerminal says is one.
+	Terminal func(w io.Writer) bool
 	// NewLinks is what darb serve reads Enter from, to print a new link:
 	// standard input when it is an interactive terminal (DefaultEnv);
 	// nil: no new links.
@@ -68,6 +72,23 @@ func (e *Env) explainer(o *app.LLMOptions) (app.Explainer, error) {
 		return app.NewExplainer(o)
 	}
 	return e.Explainer(o)
+}
+
+func (e *Env) isTerminal(w io.Writer) bool {
+	if e != nil && e.Terminal != nil {
+		return e.Terminal(w)
+	}
+	f, ok := w.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
+}
+
+// columns: the terminal's width from COLUMNS (0: the console's default).
+func (e *Env) columns() int {
+	n, err := strconv.Atoi(strings.TrimSpace(e.getenv("COLUMNS")))
+	if err != nil || n < 40 || n > 1000 {
+		return 0
+	}
+	return n
 }
 
 func (e *Env) awsKeys() app.AWSKeyConnector {

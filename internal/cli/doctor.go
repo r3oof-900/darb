@@ -83,7 +83,7 @@ func graphCmd(ctx context.Context, args []string, stdout, stderr io.Writer, env 
 	fs.SetOutput(stderr)
 	scanFlagsOn(fs, f)
 	paths, err := parseInterspersed(fs, args)
-	if err != nil || unused(fs, "graph", stderr, "ignore", "baseline", "fail-on") || !addPaths(f, paths, rootGiven(fs), stderr) {
+	if err != nil || unused(fs, "graph", stderr, "ignore", "baseline", "fail-on", "lang", "no-color", "verbose") || !addPaths(f, paths, rootGiven(fs), stderr) {
 		return ExitUsage
 	}
 	if f.format == "console" { // scanFlagsOn's default

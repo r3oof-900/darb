@@ -24,6 +24,7 @@ const usage = `usage:
              [--live-k8s CONTEXT[=CLUSTER]]... [--k8s-eks NAME]... [--kubeconfig FILE] [--insecure]
              [--format console|json|sarif|html|markdown|junit] [--output FILE] [--fail-on critical|high|medium|low|info]
              [--ignore FILE] [--baseline PREVIOUS.json] [--fixes] [--timestamps]
+             [--lang en|ar] [--no-color] [--verbose]
              [--llm anthropic|openai-compatible [LLM flags]]
              LLM flags: [--llm-model M] [--llm-base-url URL] [--llm-key-env NAME] [--llm-lang en|ar]
              [--llm-redact-identifiers]
@@ -138,10 +139,14 @@ type scanFlags struct {
 	root, cfg, format, output, failOn, ignore, baseline string
 	terraformBin                                        string
 	fixes, timestamps                                   bool
-	llm                                                 llmFlags
-	plans, tfDirs, k8sDirs, snapshots                   list
-	aws                                                 awsFlags
-	k8s                                                 k8sFlags
+	// lang, noColor, verbose: how the report reads (--lang for html and
+	// markdown; --no-color and --verbose for the console).
+	lang                              string
+	noColor, verbose                  bool
+	llm                               llmFlags
+	plans, tfDirs, k8sDirs, snapshots list
+	aws                               awsFlags
+	k8s                               k8sFlags
 	// observe is set by darb serve's live scan (no flag sets it): it is
 	// told the phases and the collections' progress, and only reports.
 	observe *scanObserver
@@ -182,6 +187,9 @@ func scanFlagsOn(fset *flag.FlagSet, f *scanFlags) {
 	fset.StringVar(&f.failOn, "fail-on", app.DefaultFailOn, "lowest severity that makes the exit code 1")
 	fset.StringVar(&f.ignore, "ignore", "", "suppression file (default: .darb-ignore.yaml in the root, if present)")
 	fset.StringVar(&f.baseline, "baseline", "", "a previous JSON report: report only new findings, and the resolved ones")
+	fset.StringVar(&f.lang, "lang", "en", "language of the html and markdown reports: en or ar (right to left)")
+	fset.BoolVar(&f.noColor, "no-color", false, "console: no colours (also when NO_COLOR is set, or the output is not a terminal)")
+	fset.BoolVar(&f.verbose, "verbose", false, "console: every evidence line and every coverage gap")
 	fset.Var(&f.plans, "plan", "Terraform plan (JSON or binary), optionally =its configuration directory")
 	fset.StringVar(&f.terraformBin, "terraform-bin", "", "terraform binary that converts a binary --plan (default: terraform on PATH, never the current directory)")
 	fset.Var(&f.tfDirs, "terraform", "Terraform directory scanned statically")
@@ -200,7 +208,7 @@ func scan(ctx context.Context, args []string, stdout, stderr io.Writer, env *Env
 	if rep == nil {
 		return code
 	}
-	return write(rep, f.format, f.output, stdout, stderr)
+	return write(rep, f, stdout, stderr, env)
 }
 
 // buildReport runs the scan f describes and returns its report and the
@@ -301,18 +309,22 @@ func inputs(f *scanFlags, cfg *config.Config) *app.Inputs {
 	return in
 }
 
-func write(r *schema.Report, format, output string, stdout, stderr io.Writer) ExitCode {
+func write(r *schema.Report, f *scanFlags, stdout, stderr io.Writer, env *Env) ExitCode {
 	w := stdout
-	if output != "" {
-		f, err := app.CreateOutput(output)
+	o := &app.WriteOptions{Lang: f.lang, Verbose: f.verbose, Width: env.columns()}
+	if f.output != "" {
+		out, err := app.CreateOutput(f.output)
 		if err != nil {
 			_, _ = fmt.Fprintln(stderr, "darb:", err)
 			return ExitUsage
 		}
-		defer func() { _ = f.Close() }()
-		w = f
+		defer func() { _ = out.Close() }()
+		w = out
+	} else {
+		// Colours only on a terminal, and never with NO_COLOR or --no-color.
+		o.Color = !f.noColor && env.getenv("NO_COLOR") == "" && env.isTerminal(stdout)
 	}
-	if err := app.Write(w, format, r); err != nil {
+	if err := app.WriteWith(w, f.format, r, o); err != nil {
 		_, _ = fmt.Fprintln(stderr, "darb:", err)
 		return ExitInternal
 	}

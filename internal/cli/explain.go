@@ -89,7 +89,7 @@ func explainCmd(ctx context.Context, args []string, stdout, stderr io.Writer, en
 		}
 		return ExitUsage
 	}
-	if unused(fs, "explain", stderr, "output", "ignore", "baseline") {
+	if unused(fs, "explain", stderr, "output", "ignore", "baseline", "lang", "no-color", "verbose") {
 		return ExitUsage
 	}
 	if !slices.Contains([]string{"console", "json"}, f.format) || f.aws.live || f.k8s.any() {
