@@ -3,6 +3,7 @@
 // log. "Pause" pauses this view (the scan goes on; the events wait and are
 // shown on resume); "Cancel" cancels the scan.
 
+import "./strings10.js";
 import { APIError, post, stream } from "./api.js";
 import { $, chain, el, free, icon, ltr, setVars, shown } from "./dom.js";
 import { t, tx } from "./i18n.js";
@@ -82,7 +83,7 @@ export async function follow(id) {
     reset(id);
     try {
       const last = await stream(id, onEvent, signal);
-      if (last === "done" || last === "error") {
+      if (last === "done" || last === "error" || last === "collected") {
         return;
       }
     } catch (e) {
@@ -170,6 +171,13 @@ function apply(type, data) {
       view.paths = data.paths;
       addLog("ok", "logComplete", { n: data.paths });
       finish(true);
+      break;
+    case "collected":
+      // collect-snapshot from the page (10.1.3): a snapshot in --out, no report.
+      view.state = "done";
+      view.phase = "done";
+      addLog("ok", "logCollected", { dir: data.dir, calls: data.calls, failed: data.failed });
+      finish(false);
       break;
     case "error":
       // The scan_cancelled or scan_failed log line (with the error) came just before.

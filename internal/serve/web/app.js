@@ -12,7 +12,8 @@ import * as fixes from "./js/fixes.js";
 import * as ai from "./js/llm.js";
 import * as overview from "./js/overview.js";
 import { draw, empty, fit } from "./js/pathmap.js";
-import { open as openPicker } from "./js/picker.js";
+import * as newscan from "./js/newscan.js";
+import * as pages from "./js/pages.js";
 import * as scan from "./js/scan.js";
 
 const MAP_TOP = 6; // the map draws the most severe paths: as many as the list shows
@@ -105,8 +106,9 @@ function route() {
   if (h === "#/fixes") {
     return { view: "fixes" };
   }
-  if (h === "#/settings") {
-    return { view: "settings" };
+  const page = /^#\/(settings|scan|summary|rules|doctor|reports|history)$/.exec(h);
+  if (page) {
+    return { view: page[1] };
   }
   return { view: "overview" };
 }
@@ -131,6 +133,12 @@ async function drawView() {
     ["nav-findings", r.view === "findings" || r.view === "finding"],
     ["nav-fixes", r.view === "fixes"],
     ["nav-settings", r.view === "settings"],
+    ["nav-scan", r.view === "scan"],
+    ["nav-summary", r.view === "summary"],
+    ["nav-rules", r.view === "rules"],
+    ["nav-doctor", r.view === "doctor"],
+    ["nav-reports", r.view === "reports"],
+    ["nav-history", r.view === "history"],
   ]) {
     if (on) {
       $(id).setAttribute("aria-current", "page");
@@ -139,7 +147,8 @@ async function drawView() {
     }
   }
   const title = $("view-title");
-  title.dataset.t = over ? "overview" : ["fixes", "settings"].includes(r.view) ? r.view : "findings";
+  const titles = { scan: "nsTitle", summary: "sumTitle", rules: "rulesTitle", doctor: "docTitle", reports: "repTitle", history: "histTitle" };
+  title.dataset.t = over ? "overview" : ["fixes", "settings"].includes(r.view) ? r.view : titles[r.view] || "findings";
   title.textContent = t(title.dataset.t);
   if (over) {
     if (state.data) {
@@ -151,6 +160,23 @@ async function drawView() {
     // Settings need no report.
     try {
       await ai.settings($("view-findings"));
+    } catch (e) {
+      fail(e);
+    }
+    return;
+  }
+  const box = $("view-findings");
+  const pageOf = {
+    scan: () => newscan.draw(box, started),
+    summary: () => pages.summary(box, state.data),
+    rules: () => pages.rules(box),
+    doctor: () => pages.doctor(box),
+    reports: () => pages.reports(box, Boolean(state.status && state.status.scan)),
+    history: () => pages.history(box, () => load().then(() => (location.hash = "#/summary"))),
+  };
+  if (pageOf[r.view]) {
+    try {
+      await pageOf[r.view]();
     } catch (e) {
       fail(e);
     }
@@ -333,7 +359,10 @@ function summary(src) {
     return "AWS · Kubernetes";
   }
   const parts = [];
-  if (src.aws_profile) {
+  if (src.local) {
+    parts.push(t("nsTabLocal"));
+  }
+  if (src.aws_profile || src.aws_keys) {
     parts.push("AWS");
   }
   if (src.k8s_contexts.length) {
@@ -349,8 +378,11 @@ function sources(src, running) {
     return;
   }
   const rows = [];
-  if (src.aws_profile) {
-    const sub = [src.aws_profile, ...src.regions].join(" · ");
+  if (src.local) {
+    rows.push(sourceRow("findings", t("nsTabLocal"), [...src.local.terraform, ...src.local.k8s, ...src.local.plans, ...src.local.snapshots].join(" · "), running));
+  }
+  if (src.aws_profile || src.aws_keys) {
+    const sub = [src.aws_profile || t("kAWSKeys"), ...src.regions].join(" · ");
     rows.push(sourceRow("cloud", "AWS", sub, running));
   }
   for (const c of src.k8s_contexts) {
@@ -399,12 +431,8 @@ function wire() {
     window.scrollTo(0, 0);
     drawView();
   });
-  $("new-scan").addEventListener("click", async () => {
-    try {
-      await openPicker((id) => scan.follow(id));
-    } catch (e) {
-      fail(e);
-    }
+  $("new-scan").addEventListener("click", () => {
+    location.hash = "#/scan";
   });
   onChange(() => {
     scan.render();
@@ -424,8 +452,25 @@ function wire() {
   });
   scan.init({
     changed: status,
-    done: () => load().catch(fail),
+    // A scan that ends opens the summary first (10.2.1).
+    done: () =>
+      load()
+        .then(() => {
+          if (state.status && state.status.scan) {
+            location.hash = "#/summary";
+          }
+        })
+        .catch(fail),
   });
+}
+
+// started follows a scan the New scan page started: the overview shows
+// its progress, as it did when the dialog started it.
+function started(id, req) {
+  sessionStorage.setItem("darb-scan-start-" + id, String(Date.now()));
+  sessionStorage.setItem("darb-scan-sources-" + id, JSON.stringify(req));
+  location.hash = "#/";
+  scan.follow(id);
 }
 
 async function main() {

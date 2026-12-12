@@ -707,6 +707,12 @@ export function tx(key, vars = {}) {
   return out.filter((x) => x !== "");
 }
 
+// extend adds a module's strings (each language's keys) to the page's.
+export function extend(more) {
+  for (const l of Object.keys(more)) {
+    Object.assign(STRINGS[l], more[l]);
+  }
+}
 
 export function currentLang() {
   return lang;
