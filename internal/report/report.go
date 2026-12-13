@@ -97,7 +97,7 @@ func finding(f *rules.Finding) schema.Finding {
 		},
 		Entry: f.Entry, Jewel: f.Jewel, JewelClassification: f.JewelClassification, JewelClassifiedBy: f.JewelClassifiedBy, Resource: f.Resource, Path: f.Path, PathsFound: f.Paths, PathsTruncated: f.Truncated, PathsTruncatedDetail: f.TruncatedDetail,
 		Chokepoints: f.Chokepoints, CutCost: f.CutCost, NoFix: f.NoFix, AlternativeFix: f.Alternative, Fix: steps(f.Fix), OtherSideFix: steps(f.OtherSideFix), AlternativeFixDetail: steps(f.AlternativeDetail), AlternativeCost: f.AlternativeCost, SharedFixPossible: f.SharedFix,
-		DefaultsUsed: []schema.Default{}, Evidence: f.Evidence, Fingerprint: f.Fingerprint, Location: location(&f.Location),
+		DefaultsUsed: []schema.Default{}, Evidence: f.Evidence, Fingerprint: f.Fingerprint, Location: location(&f.Location), Where: where(f.Where),
 		WorstCasePath: f.WorstCasePath, RemediationStatus: f.RemediationStatus,
 		Hops: hops(f.Hops), WorstCaseHops: hops(f.WorstCaseHops), Branches: branches(f.Branches),
 	}
@@ -180,6 +180,24 @@ func branches(bs [][]rules.Hop) [][]schema.Hop {
 	out := make([][]schema.Hop, len(bs))
 	for i, b := range bs {
 		out[i] = hops(b)
+	}
+	return out
+}
+
+func where(w *rules.Where) *schema.Where {
+	if w == nil {
+		return nil
+	}
+	out := &schema.Where{
+		Resource: w.Resource, PolicyKind: w.PolicyKind, Policy: w.Policy, Console: w.Console, ReadCommand: w.Read, Probe: w.Probe,
+		Change: &schema.WhereChange{Keeps: w.Keeps, Placeholder: w.Placeholder, Verified: w.Verified},
+	}
+	for i := range w.Statements {
+		s := &w.Statements[i]
+		out.Statements = append(out.Statements, schema.WhereStatement{
+			Index: s.Index, Of: s.Of, Sid: s.Sid, JSON: s.JSON, Highlight: s.Highlight, Missing: s.Missing,
+			Location: location(&s.Location), After: s.After, AfterHighlight: s.AfterHighlight,
+		})
 	}
 	return out
 }

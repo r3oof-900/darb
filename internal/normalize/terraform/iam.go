@@ -41,8 +41,10 @@ func (n *norm) role(r *tfraw.Resource) model.ID {
 	s := src(r)
 	p := model.NewPrincipal(model.KindIAMRole, n.arnOf(r), n.account(r), &s)
 	n.b.AddPrincipal(p)
-	text, ok := n.policyText(r.Root, attr(r, "assume_role_policy"))
-	n.b.AddTrust(model.NewTrustRelationship(p.ID(), n.parsePolicy(r, r.Address+".assume_role_policy", model.PolicyResource, text, ok)))
+	trust := attr(r, "assume_role_policy")
+	text, ok := n.policyText(r.Root, trust)
+	doc := n.parsePolicyAt(r, r.Address+".assume_role_policy", model.PolicyResource, text, ok, n.statementSources(r.Root, trust))
+	n.b.AddTrust(model.NewTrustRelationship(p.ID(), doc))
 	// Unconfigured inline_policy and managed_policy_arns are computed by the
 	// provider and add nothing: "If this attribute is not configured,
 	// Terraform will ignore policy attachments to this resource" (AWS provider

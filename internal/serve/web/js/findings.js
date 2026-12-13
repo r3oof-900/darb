@@ -15,6 +15,7 @@ import { shortName } from "./pathmap.js";
 import { HIDE } from "./newscan.js";
 import { gapsPlain, graphBlock, patchButtons } from "./pages.js";
 import { badge, glossed, mode, pathTerms, sentence, toggle as viewToggle } from "./simple.js";
+import { changeCard, whereCard } from "./where.js";
 
 const PAGE = 25;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
@@ -433,8 +434,17 @@ export async function detail(fp) {
   if (simple) {
     // The evidence, the names and the scores are folded under Technical details.
     const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f), graphBlock()));
+    // A setting whose report says where it is written: that card first,
+    // then the change, before and after, full width (the JSON lines are
+    // long, and their marked part is at their end).
+    const where = f.kind === "path" ? null : whereCard(f);
+    const change = where ? changeCard(f) : null;
+    if (where && change) {
+      root.replaceChildren(...present(back, head, where, change, el("aside", { cls: "detail-aside" }, aiBlock(f)), tech));
+      return;
+    }
     const fix = f.kind === "path" ? fixPanel(f) : posturePanel(f);
-    root.replaceChildren(...present(back, head, f.kind === "path" ? pathTerms() : null, el("div", { cls: "detail-grid" }, fix, el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null)), tech));
+    root.replaceChildren(...present(back, head, f.kind === "path" ? pathTerms() : null, where, el("div", { cls: "detail-grid" }, fix, el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null)), tech));
     return;
   }
   const grid = el(

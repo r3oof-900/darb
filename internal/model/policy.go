@@ -256,15 +256,20 @@ type PolicyInput struct {
 	Version    string
 	Source     SourceLocation
 	Statements []*StatementInput
+	// StatementSources: where statement i is written, when the input says
+	// (a Terraform statement block or jsonencode element); shorter than
+	// Statements, or nil, where it does not.
+	StatementSources []SourceLocation
 }
 
 // PolicyDocument is an immutable policy.
 type PolicyDocument struct {
-	id         string
-	kind       PolicyKind
-	version    string
-	source     SourceLocation
-	statements []*Statement
+	id          string
+	kind        PolicyKind
+	version     string
+	source      SourceLocation
+	statements  []*Statement
+	stmtSources []SourceLocation
 }
 
 // NewPolicyDocument validates in. Resource-based policies and RCPs require a
@@ -274,7 +279,7 @@ func NewPolicyDocument(in *PolicyInput) (*PolicyDocument, error) {
 	if in.Kind < PolicyIdentity || in.Kind > PolicyRCP {
 		return nil, fmt.Errorf("%w: %s: invalid policy kind", ErrInvalidPolicy, in.ID)
 	}
-	d := &PolicyDocument{id: in.ID, kind: in.Kind, version: in.Version, source: in.Source}
+	d := &PolicyDocument{id: in.ID, kind: in.Kind, version: in.Version, source: in.Source, stmtSources: slices.Clone(in.StatementSources)}
 	needsPrincipal := in.Kind == PolicyResource || in.Kind == PolicyRCP
 	for i, si := range in.Statements {
 		hasPrincipal := si.Principal != nil || si.NotPrincipal != nil
@@ -307,6 +312,15 @@ func (d *PolicyDocument) VariablesEnabled() bool { return d.version == Version20
 
 // Source returns where the policy was defined.
 func (d *PolicyDocument) Source() *SourceLocation { s := d.source; return &s }
+
+// StatementSource returns where statement i is written, when the input
+// said (false otherwise: the policy's Source is all that is known).
+func (d *PolicyDocument) StatementSource(i int) (SourceLocation, bool) {
+	if i < 0 || i >= len(d.stmtSources) || d.stmtSources[i].IsZero() {
+		return SourceLocation{}, false
+	}
+	return d.stmtSources[i], true
+}
 
 // Statements returns the statements in document order.
 func (d *PolicyDocument) Statements() []*Statement { return slices.Clone(d.statements) }

@@ -19,6 +19,9 @@ type Options struct {
 	// then be one of those; one produced by JSON escapes ("${darb:...")
 	// is input. Without it, any placeholder is input.
 	Placeholders bool
+	// StatementSources: where each statement is written, when the caller
+	// knows (model.PolicyInput.StatementSources).
+	StatementSources []model.SourceLocation
 }
 
 // ErrReservedText is returned when a document contains darb's reserved
@@ -48,7 +51,7 @@ func toPolicyInput(v any, opts *Options) (*model.PolicyInput, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: the document must be a JSON object", ErrMalformed)
 	}
-	in := &model.PolicyInput{ID: opts.ID, Kind: opts.Kind, Source: opts.Source}
+	in := &model.PolicyInput{ID: opts.ID, Kind: opts.Kind, Source: opts.Source, StatementSources: opts.StatementSources}
 	for _, f := range doc.fields {
 		var err error
 		switch f.key {

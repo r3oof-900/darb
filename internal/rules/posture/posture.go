@@ -45,6 +45,7 @@ type hit struct {
 	location model.SourceLocation
 	defaults []string
 	evidence []string
+	where    *rules.Where
 }
 
 func (r *rule) Meta() rules.Meta { return r.meta }
@@ -60,7 +61,7 @@ func (r *rule) Evaluate(in *rules.Input) []rules.Finding {
 		}
 		score, severity := scoring.Posture(base, r.confidence)
 		out = append(out, rules.Finding{
-			Resource: h.resource, ResourceID: h.id, DefaultsUsed: h.defaults, Evidence: h.evidence, Location: h.location,
+			Resource: h.resource, ResourceID: h.id, DefaultsUsed: h.defaults, Evidence: h.evidence, Location: h.location, Where: h.where,
 			Confirmed: true, Confidence: r.confidence.String(),
 			Factors: scoring.Factors{Score: score, Severity: severity, Confidence: scoring.ConfidenceWeight(r.confidence)},
 		})
@@ -159,32 +160,48 @@ func irsaTrust(in *rules.Input) []hit {
 	var out []hit
 	for _, t := range in.Inventory.Trusts {
 		role := principal(in.Inventory, t.Role())
-		if allowed := probeAllowed(in, t, role); allowed != "" {
-			out = append(out, hit{resource: role.Identity(), id: role.ID(), location: *role.Source(), evidence: []string{"trust " + t.Policy().ID() + " allows " + allowed}})
+		if p := probeAllowed(in, t, role); p != nil {
+			out = append(out, hit{
+				resource: role.Identity(), id: role.ID(), location: *role.Source(),
+				evidence: []string{"trust " + t.Policy().ID() + " allows " + p.sa.SubjectString()},
+				where:    trustWhere(in, t, role, p),
+			})
 		}
 	}
 	return out
 }
 
-// probeAllowed: the subject of a service account that is not in the input
-// (named darb-probe) that the trust allows, in a namespace of its own or
-// in any namespace the cluster has in the input — a wildcard scoped to one
+// probe is the made-up service account a trust allowed, its cluster, and
+// the decision (which statements allowed it).
+type probe struct {
+	sa       *model.ServiceAccount
+	cluster  *model.Cluster
+	decision eval.Decision
+}
+
+// probeAllowed: the service account that is not in the input (named
+// darb-probe) that the trust allows, in a namespace of its own or in any
+// namespace the cluster has in the input — a wildcard scoped to one
 // namespace ("system:serviceaccount:ns:*") accepts every new service
-// account there; "" when none is allowed.
-func probeAllowed(in *rules.Input, t *model.TrustRelationship, role *model.Principal) string {
+// account there; nil when none is allowed.
+func probeAllowed(in *rules.Input, t *model.TrustRelationship, role *model.Principal) *probe {
+	return probeAllowedBy(in, role, access.TrustPolicySet(t.Policy()))
+}
+
+func probeAllowedBy(in *rules.Input, role *model.Principal, ps *eval.PolicySet) *probe {
 	for _, c := range in.Inventory.Clusters {
 		if c.OIDCIssuer == "" {
 			continue
 		}
 		for _, ns := range probeNamespaces(in.Inventory, c.Key()) {
-			probe := &model.ServiceAccount{Cluster: c.Key(), Namespace: ns, Name: ProbeSubject, Audience: "sts.amazonaws.com"}
-			req := access.IRSARequest(probe, c, role.Identity(), role.Account(), in.Partition)
-			if d := eval.Evaluate(req, access.TrustPolicySet(t.Policy())); d.Verdict == eval.Allow {
-				return probe.SubjectString()
+			sa := &model.ServiceAccount{Cluster: c.Key(), Namespace: ns, Name: ProbeSubject, Audience: "sts.amazonaws.com"}
+			req := access.IRSARequest(sa, c, role.Identity(), role.Account(), in.Partition)
+			if d := eval.Evaluate(req, ps); d.Verdict == eval.Allow {
+				return &probe{sa: sa, cluster: c, decision: d}
 			}
 		}
 	}
-	return ""
+	return nil
 }
 
 // probeNamespaces: a namespace of the probe's own, then every namespace
