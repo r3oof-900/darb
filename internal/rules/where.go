@@ -38,6 +38,18 @@ type Where struct {
 	// Steps: the path's steps in order (DARB-PATH-001).
 	Start string
 	Steps []WhereStep
+	// Exposures: how the path's first workload is reached from outside
+	// (a Service or an Ingress), where each is defined.
+	Exposures []WhereExposure
+}
+
+// WhereExposure is an object that exposes a workload: Via ("Service/
+// LoadBalancer", "Service/NodePort", "Ingress"), where it is defined
+// when the files say, else the read-only command that shows it.
+type WhereExposure struct {
+	Via      string
+	Location model.SourceLocation
+	Read     [][]string
 }
 
 // WhereStep is one edge of a path: what it allows and where that is

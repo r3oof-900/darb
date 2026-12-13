@@ -444,6 +444,16 @@ export async function detail(fp) {
       root.replaceChildren(...present(back, head, where, change, el("aside", { cls: "detail-aside" }, aiBlock(f)), tech));
       return;
     }
+    // A path whose report says where each step is: the card, then the
+    // fix's buttons; the cheapest fix and the alternative, in the engine's
+    // words, are technical details.
+    if (where && f.kind === "path") {
+      const noFix = f.no_fix_within_constraints || !(f.fix || []).length;
+      tech.append(fixPanel(f, false), alternative(f));
+      const acts = noFix ? null : el("section", { cls: "panel fix-actions-panel" }, fixActions(f));
+      root.replaceChildren(...present(back, head, pathTerms(), where, acts, el("aside", { cls: "detail-aside" }, aiBlock(f)), tech));
+      return;
+    }
     const fix = f.kind === "path" ? fixPanel(f) : posturePanel(f);
     root.replaceChildren(...present(back, head, f.kind === "path" ? pathTerms() : null, where, el("div", { cls: "detail-grid" }, fix, el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null)), tech));
     return;
@@ -513,7 +523,7 @@ function strip(f, lanes) {
 // fixPanel: the cheapest fix, a step per change: the verb (a line of its
 // own), the engine's words for it, the edge it breaks, what it needs
 // along, and its side, kind and cost.
-function fixPanel(f) {
+function fixPanel(f, actions = true) {
   const steps = f.fix || [];
   const rem = f.remediation;
   const verified = Boolean(rem && (rem.fixes || []).some((x) => x.verified_in_memory));
@@ -553,16 +563,22 @@ function fixPanel(f) {
   if (words.length) {
     panel.append(el("div", { cls: "engine-says" }, el("span", { cls: "engine-label", text: t("engineSays") }), ...words.map((w) => free(w, "engine-note"))));
   }
-  panel.append(
-    el(
-      "div",
-      { cls: "fix-actions" },
-      exporter.button(f.fingerprint, true),
-      patchButtons(f.fingerprint),
-      el("span", { cls: "safety" }, icon("lock", 14), t("safety")),
-    ),
-  );
+  if (actions) {
+    panel.append(fixActions(f));
+  }
   return panel;
+}
+
+// fixActions: a fix's preview and export, its patch buttons, and the
+// promise that nothing is written before the person confirms.
+function fixActions(f) {
+  return el(
+    "div",
+    { cls: "fix-actions" },
+    exporter.button(f.fingerprint, true),
+    patchButtons(f.fingerprint),
+    el("span", { cls: "safety" }, icon("lock", 14), t("safety")),
+  );
 }
 
 // step: one change as a numbered card: its verb (a line of its own), the

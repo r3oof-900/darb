@@ -25,6 +25,18 @@ type Where struct {
 	// path's steps in order (DARB-PATH-001).
 	Start string      `json:"start,omitempty"`
 	Steps []WhereStep `json:"steps,omitempty"`
+	// Exposures: how the path's first workload is reached from outside,
+	// where each object is defined.
+	Exposures []WhereExposure `json:"exposures,omitempty"`
+}
+
+// WhereExposure is an object that exposes a workload (a Service or an
+// Ingress): Via, where it is defined when the files say, else the
+// read-only command that shows it.
+type WhereExposure struct {
+	Via          string     `json:"via"`
+	Location     *Location  `json:"location,omitempty"`
+	ReadCommands [][]string `json:"read_commands,omitempty"`
 }
 
 // WhereStep is one edge of a path: what it allows and where that is

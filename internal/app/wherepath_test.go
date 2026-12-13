@@ -44,7 +44,8 @@ func stepKinds(w *schema.Where) []string {
 	return out
 }
 
-// TestPathWhereTerraform: each step of the classic path says where it is
+// TestPathWhereTerraform: the entry point is the LoadBalancer Service,
+// where it is defined; each step of the classic path says where it is
 // written, as the fixture's files have it: where the workload's and the
 // service account's objects start, the trust statement block, the jsonencode'd
 // statements' own lines; the KMS key's default policy is written nowhere
@@ -72,6 +73,12 @@ func TestPathWhereTerraform(t *testing.T) {
 			t.Fatalf("location %+v", l)
 		}
 		return read(l.File)[l.StartLine-1]
+	}
+	if len(w.Exposures) != 1 {
+		t.Fatalf("exposures %+v", w.Exposures)
+	}
+	if x := w.Exposures[0]; x.Via != "Service/LoadBalancer" || x.Location.Address != "Service/payments/api" || read(x.Location.File)[x.Location.StartLine] != "kind: Service" || len(x.ReadCommands) != 0 {
+		t.Errorf("exposure %+v", x)
 	}
 	if s := w.Steps[0]; s.Location.Address != "Deployment/payments/api" || line(s.Location) != "apiVersion: apps/v1" || read(s.Location.File)[s.Location.StartLine] != "kind: Deployment" {
 		t.Errorf("RUNS_AS at %+v", s.Location)

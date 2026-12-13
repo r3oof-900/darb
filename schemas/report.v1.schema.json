@@ -92,7 +92,20 @@
           }
         },
         "start": {"description": "How the attacker starts: the entry's reason (DARB-PATH-001).", "type": "string"},
-        "steps": {"description": "The path's steps in order, each with where it is written (DARB-PATH-001).", "type": "array", "items": {"$ref": "#/$defs/whereStep"}}
+        "steps": {"description": "The path's steps in order, each with where it is written (DARB-PATH-001).", "type": "array", "items": {"$ref": "#/$defs/whereStep"}},
+        "exposures": {
+          "description": "How the path's first workload is reached from outside (a Service or an Ingress), where each is defined (DARB-PATH-001).",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["via"],
+            "properties": {
+              "via": {"type": "string"},
+              "location": {"$ref": "#/$defs/location"},
+              "read_commands": {"description": "Read-only commands (argv) that show it when no file does.", "type": "array", "items": {"type": "array", "items": {"type": "string"}}}
+            }
+          }
+        }
       }
     },
     "whereStep": {

@@ -3364,3 +3364,12 @@ abbr.term { text-decoration: underline dotted; cursor: help; }
 .where-cut { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
 .where-cut > p { margin: 0; line-height: 1.7; }
 .where-code.wrap .code-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.where-copyable { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.where-copy-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.where-copied { margin: 0; font-size: 12.5px; }
+.where-copied:empty { display: none; }
+.fix-actions-panel { padding: 14px 18px; }
+.fix-actions-panel .fix-actions { margin: 0; }
+.where-entry { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); min-width: 0; }
+.where-entry .where-step-text, .where-entry .where-place { margin: 0; }
+.where-place > .where-copyable, .where-facts .where-copyable { flex-direction: row; flex-wrap: wrap; align-items: center; }

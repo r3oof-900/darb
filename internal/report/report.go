@@ -195,6 +195,10 @@ func where(w *rules.Where) *schema.Where {
 	if w.Probe != "" {
 		out.Change = &schema.WhereChange{Keeps: w.Keeps, Placeholder: w.Placeholder, Verified: w.Verified}
 	}
+	for i := range w.Exposures {
+		x := &w.Exposures[i]
+		out.Exposures = append(out.Exposures, schema.WhereExposure{Via: x.Via, Location: location(&x.Location), ReadCommands: x.Read})
+	}
 	for i := range w.Steps {
 		s := &w.Steps[i]
 		st := schema.WhereStep{

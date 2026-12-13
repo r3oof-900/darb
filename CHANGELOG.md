@@ -27,17 +27,24 @@ these.
   and the change after it, in HCL for Terraform, in the simple view, in English and
   Arabic (account IDs masked).
 - `DARB-PATH-001` states `where` too (additive, optional): `start`, how
-  the attacker starts (the entry's reason), and `steps`, each edge of the
+  the attacker starts (the entry's reason), `exposures`, the Service or
+  Ingress that exposes the first workload and where it is defined (or the
+  read-only kubectl command that shows it), and `steps`, each edge of the
   path, a derived read drawn as the read, the decrypt and the key that
   protects the data. A step has the actions it grants, its granting
   statements (each with its policy and kind, and its file and lines, the
   policy's own block, `default` for a documented default written in no
   file, or for an account the Console page and read-only commands), where
-  a Kubernetes object starts, and `cut`: the change the fix makes to it
+  a Kubernetes object is defined, and `cut`: the change the fix makes to it
   and who uses the principal that loses it. The serve card says where the
   attacker starts and what data they reach, then each step and where it
-  is written; the step the fix cuts holds the engine's verified patch and
-  what may break.
+  is written; the step the fix cuts shows only the statement or lines to
+  add (the whole patch folded) and what may break. In the simple view the
+  cheapest fix and the alternative move into the technical details; the
+  preview and apply buttons stay in sight.
+- `darb serve`: every command and statement on the "Where is the problem"
+  cards has a copy button that copies the full values (account IDs
+  included) and says so; the page still shows them masked.
 - Terraform: the statements of a role's inline policies, of
   `aws_iam_role_policy`, `aws_iam_policy`, a bucket policy, a key policy
   and a secret's policy keep where each is written, as a role's trust

@@ -18,7 +18,7 @@ import (
 func pathWhere(in *rules.Input, path paths.Path, ways []paths.Way, entry *rules.Entry) *rules.Where {
 	g := in.Graph
 	docs := documents(in.Inventory)
-	w := &rules.Where{Start: entry.Reason}
+	w := &rules.Where{Start: entry.Reason, Exposures: exposures(in, path, entry.Reason)}
 	for _, id := range path {
 		e := g.Edge(id)
 		if len(e.Under) == 0 {
@@ -283,27 +283,6 @@ func parseARN(s string) arnParts {
 		p.typ, p.name = typ, rest[strings.LastIndex(rest, "/")+1:]
 	}
 	return p
-}
-
-// kubectlGet: the read-only kubectl command that shows a Kubernetes
-// object, by its identity (".../namespace/Kind/name"); none for another.
-func kubectlGet(identity string) [][]string {
-	f := strings.Split(identity, "/")
-	if len(f) < 4 {
-		return nil
-	}
-	ns, kind, name := f[len(f)-3], f[len(f)-2], f[len(f)-1]
-	return [][]string{{"kubectl", "get", strings.ToLower(kind), name, "-n", ns, "-o", "yaml"}}
-}
-
-// k8sSource: where a workload or service account is written.
-func k8sSource(inv *model.Inventory, id model.ID) model.SourceLocation {
-	for _, sa := range inv.ServiceAccounts {
-		if sa.ID == id {
-			return sa.Source
-		}
-	}
-	return rules.SourceOf(inv, id)
 }
 
 // policyDoc is a policy document and, for a documented default the

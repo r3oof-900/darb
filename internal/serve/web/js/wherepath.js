@@ -11,7 +11,7 @@ import { get } from "./api.js";
 import { el, ltr } from "./dom.js";
 import { extend, t, tx } from "./i18n.js";
 import { shortName } from "./pathmap.js";
-import { code, fileLine, quote } from "./where.js";
+import { code, command, copyable, fileLine } from "./where.js";
 
 extend({
   en: {
@@ -34,7 +34,14 @@ extend({
     pw_other: "{from} → {to} ({kind}).",
     pwActions: "Grants: {list}",
     pwWrittenAt: "Written in",
-    pwK8sAt: "The object starts at",
+    pwK8sAt: "Defined in",
+    pwEntry: "Entry point",
+    pwEntryVia: "{obj} exposes the workload outside the cluster ({via}).",
+    pwAfter: "After",
+    pwAddTf: "Add this to {policy}, in {file} at line {line}:",
+    pwAddPolicy: "Add this statement to the policy {policy}:",
+    pwFullDiff: "Show the whole change (diff)",
+    pwFullPolicy: "Show the whole policy after the change",
     pwStatement: "{policy} · statement {n} of {of}",
     pwDefault: "AWS's default key policy: written in none of your files (darb assumed it).",
     pwNoPlace: "darb does not know a file or line for this step.",
@@ -47,8 +54,6 @@ extend({
     pwChange_narrow: "Narrow the grant in {policy}: {from} stops having {list} on {to}.",
     pwChange_revoke: "Remove the grant in {policy}: {from} loses {list} on {to}.",
     pwChange_other: "The fix changes this step: {policy}.",
-    pwAfterTf: "After, in the files (the engine's patch)",
-    pwAfterPolicy: "After, the policy {policy} (the engine's patch)",
     pwLoading: "Computing the change…",
     pwNoAfter: "The engine has no verified patch for this step; see the fix below.",
     pwVerified: "darb applied the change in memory and the path is cut.",
@@ -87,7 +92,14 @@ extend({
     pw_other: "{from} إلى {to} ({kind}).",
     pwActions: "تمنح: {list}",
     pwWrittenAt: "مكتوبة في",
-    pwK8sAt: "يبدأ الكائن في",
+    pwK8sAt: "مُعرَّف في",
+    pwEntry: "نقطة الدخول",
+    pwEntryVia: "{obj} يكشف الحمل خارج العنقود ({via}).",
+    pwAfter: "بعد",
+    pwAddTf: "أضف هذا إلى {policy}، في {file} عند السطر {line}:",
+    pwAddPolicy: "أضف هذه الجملة إلى السياسة {policy}:",
+    pwFullDiff: "اعرض التعديل كاملاً (diff)",
+    pwFullPolicy: "اعرض السياسة كاملة بعد التعديل",
     pwStatement: "{policy} · الجملة {n} من {of}",
     pwDefault: "سياسة المفتاح الافتراضية من AWS: غير مكتوبة في أي من ملفاتك (افترضها darb).",
     pwNoPlace: "لا يعرف darb ملفاً أو سطراً لهذه الخطوة.",
@@ -100,8 +112,6 @@ extend({
     pwChange_narrow: "ضيّق المنح في {policy}: يتوقف {from} عن {list} على {to}.",
     pwChange_revoke: "ألغِ المنح في {policy}: يفقد {from} ‏{list} على {to}.",
     pwChange_other: "يغيّر الإصلاح هذه الخطوة: {policy}.",
-    pwAfterTf: "بعد، في الملفات (تعديل المحرك)",
-    pwAfterPolicy: "بعد، السياسة {policy} (تعديل المحرك)",
     pwLoading: "يحسب darb التغيير…",
     pwNoAfter: "لا يملك المحرك تعديلاً مُتحققاً منه لهذه الخطوة؛ انظر الإصلاح أدناه.",
     pwVerified: "طبّق darb التغيير في الذاكرة فانقطع المسار.",
@@ -136,10 +146,34 @@ export function pathCard(f) {
     el("div", { cls: "panel-head" }, el("h2", { cls: "section-title", text: t("pwTitle") })),
     el("p", { cls: "where-summary" }, ...start(w.start, f.entry), " ", ...reach(f, steps.length)),
   );
+  const entry = exposures(w.exposures || []);
+  if (entry) {
+    card.append(entry);
+  }
   const list = el("ol", { cls: "where-steps" });
   steps.forEach((s, i) => list.append(step(f, s, i, steps)));
   card.append(list);
   return card;
+}
+
+// exposures: the entry point: each object that exposes the first workload
+// (its kind and name), where it is defined or the command that reads it.
+function exposures(list) {
+  if (!list.length) {
+    return null;
+  }
+  const box = el("div", { cls: "where-entry" }, el("h3", { cls: "fact-title", text: t("pwEntry") }));
+  for (const x of list) {
+    const l = x.location || {};
+    box.append(el("p", { cls: "where-step-text" }, ...tx("pwEntryVia", { obj: ltr(l.address || x.via, "mono"), via: ltr(x.via, "mono") })));
+    if (l.file) {
+      box.append(el("p", { cls: "where-place" }, el("span", { cls: "where-label", text: t("pwK8sAt") }), fileLine({ ...l, address: "" })));
+    }
+    if ((x.read_commands || []).length) {
+      box.append(commands(x.read_commands));
+    }
+  }
+  return box;
 }
 
 // start: where the attacker starts, from the entry's reason.
@@ -244,7 +278,7 @@ function statement(st, s, open) {
   if ((st.read_commands || []).length) {
     box.append(commands(st.read_commands));
   }
-  const json = [code(st.json, st.highlight, "del")];
+  const json = [copyable(code(st.json, st.highlight, "del"), st.json)];
   if ((st.highlight || []).length && (s.actions || []).length) {
     json.push(el("p", { cls: "aside-text" }, ...tx("pwMarked", { list: ltr(s.actions.join(", "), "mono") })));
   }
@@ -262,7 +296,7 @@ function commands(cmds) {
     "div",
     { cls: "where-place" },
     el("span", { cls: "where-label", text: t("pwRead") }),
-    ...cmds.map((argv) => el("code", { cls: "where-cmd", attrs: { dir: "ltr" }, text: argv.map(quote).join(" ") })),
+    ...cmds.map(command),
   );
 }
 
@@ -345,8 +379,10 @@ function joined(parts) {
 }
 
 // fillAfter: the engine's verified patch of the finding, as the fix
-// panel's preview gets it: the diff of the files, or the patched policy
-// (its new statement marked).
+// panel's preview gets it: only what to add (the lines added to a file,
+// with the file and the line they go at, or the statement added to a
+// policy), each copyable with its full values; the whole diff or policy
+// folded below.
 async function fillAfter(box, fp, policy) {
   let rem;
   try {
@@ -359,28 +395,86 @@ async function fillAfter(box, fp, policy) {
     box.replaceChildren(el("p", { cls: "aside-text", text: t("pwNoAfter") }));
     return;
   }
-  const kids = [];
+  const kids = [el("h3", { cls: "fact-title", text: t("pwAfter") })];
   if (fix.diff) {
-    const lines = String(fix.diff).replace(/\n$/, "").split("\n");
-    const marks = lines.map((l, i) => (l.startsWith("+") && !l.startsWith("+++") ? i + 1 : 0)).filter(Boolean);
-    const diff = code(lines.join("\n"), marks, "add");
-    diff.classList.add("wrap"); // a patched line is long: its end is the change
-    kids.push(el("h3", { cls: "fact-title", text: t("pwAfterTf") }), diff);
+    const runs = addedRuns(fix.diff);
+    for (const r of runs) {
+      kids.push(
+        el("p", { cls: "aside-text" }, ...tx("pwAddTf", { policy: ltr(policyName(policy), "mono"), file: ltr(r.file, "mono"), line: r.line })),
+        copyable(wrapped(code(r.text, r.text.split("\n").map((_, i) => i + 1), "add")), r.text),
+      );
+    }
+    const whole = copyable(wrapped(code(fix.diff.replace(/\n$/, ""), plusLines(fix.diff), "add")), fix.diff);
+    kids.push(runs.length ? el("details", { cls: "where-json" }, el("summary", { text: t("pwFullDiff") }), whole) : whole);
   } else {
-    const p = fix.policies.find((x) => x.id === policy) || fix.policies[0];
-    kids.push(el("h3", { cls: "fact-title" }, ...tx("pwAfterPolicy", { policy: ltr(policyName(p.id), "mono") })), code(p.document, added(p.document), "add"));
+    const pol = fix.policies.find((x) => x.id === policy) || fix.policies[0];
+    const stmt = addedStatement(pol.document);
+    if (stmt) {
+      kids.push(el("p", { cls: "aside-text" }, ...tx("pwAddPolicy", { policy: ltr(policyName(pol.id), "mono") })), copyable(code(stmt, stmt.split("\n").map((_, i) => i + 1), "add"), stmt));
+    }
+    const whole = copyable(code(pol.document, [], "add"), pol.document);
+    kids.push(stmt ? el("details", { cls: "where-json" }, el("summary", { text: t("pwFullPolicy") }), whole) : whole);
   }
   kids.push(el("p", { cls: "verified where-verified", text: t(fix.verified_on_patched_files ? "pwVerifiedFiles" : "pwVerified") }));
   box.replaceChildren(...kids);
 }
 
-// added: the lines (from 1) of the statement the engine added to a policy
-// (its Sid starts with "DarbCut"), from its opening brace to its closing.
-function added(doc) {
+// wrapped: a code block whose long lines wrap (a patched line is long,
+// and its end is the change).
+function wrapped(pre) {
+  pre.classList.add("wrap");
+  return pre;
+}
+
+// plusLines: the added lines of a unified diff (from 1).
+function plusLines(diff) {
+  return String(diff)
+    .replace(/\n$/, "")
+    .split("\n")
+    .map((l, i) => (l.startsWith("+") && !l.startsWith("+++") ? i + 1 : 0))
+    .filter(Boolean);
+}
+
+// addedRuns: each run of added lines of a unified diff, without its "+",
+// with its file (from "+++ b/…") and the line of the new file it starts at
+// (from its hunk's header and the lines before it).
+function addedRuns(diff) {
+  const out = [];
+  let file = "";
+  let line = 0;
+  let run = null;
+  for (const l of String(diff).replace(/\n$/, "").split("\n")) {
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
+    if (l.startsWith("+++ ")) {
+      file = l.slice(4).replace(/^b\//, "");
+    } else if (h) {
+      line = Number(h[1]);
+      run = null;
+    } else if (l.startsWith("+")) {
+      if (!run) {
+        run = { file, line, lines: [] };
+        out.push(run);
+      }
+      run.lines.push(l.slice(1));
+      line++;
+    } else if (!l.startsWith("-") && !l.startsWith("---")) {
+      run = null;
+      line++;
+    } else {
+      run = null;
+    }
+  }
+  return out.map((r) => ({ file: r.file, line: r.line, text: dedent(r.lines).join("\n") }));
+}
+
+// addedStatement: the statement the engine added to a policy (its Sid
+// starts with "DarbCut"), from its opening brace to its closing, dedented;
+// "" when there is none.
+function addedStatement(doc) {
   const lines = String(doc).split("\n");
   const at = lines.findIndex((l) => /"Sid":\s*"DarbCut/.test(l));
   if (at < 0) {
-    return [];
+    return "";
   }
   const indent = (l) => l.length - l.trimStart().length;
   const inner = indent(lines[at]);
@@ -392,9 +486,13 @@ function added(doc) {
   while (b < lines.length - 1 && !(/^\s*},?$/.test(lines[b]) && indent(lines[b]) < inner)) {
     b++;
   }
-  const out = [];
-  for (let i = a; i <= b; i++) {
-    out.push(i + 1);
-  }
-  return out;
+  const block = lines.slice(a, b + 1);
+  block[block.length - 1] = block[block.length - 1].replace(/,\s*$/, "");
+  return dedent(block).join("\n");
+}
+
+// dedent: lines without the indent they all share.
+function dedent(lines) {
+  const n = Math.min(...lines.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length));
+  return lines.map((l) => l.slice(Number.isFinite(n) ? n : 0));
 }

@@ -68,4 +68,10 @@ func TestKubectlGet(t *testing.T) {
 	if kubectlGet("api") != nil {
 		t.Error("not an identity")
 	}
+	if got := kubectlAddress("Service/payments/api"); len(got) != 1 || strings.Join(got[0], " ") != "kubectl get service api -n payments -o yaml" {
+		t.Errorf("address: %v", got)
+	}
+	if kubectlAddress("Service/api") != nil {
+		t.Error("not an address")
+	}
 }
