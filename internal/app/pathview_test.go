@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/r3oof-900/darb/internal/report"
 )
 
 // Every step of a finding's cheapest fix is drawn: in each scenario's HTML
@@ -44,7 +46,8 @@ func TestEveryFixStepIsDrawnWithItsMark(t *testing.T) {
 			for key, mark := range marks {
 				parts := strings.SplitN(key, "|", 3)
 				drawn := `<g class="edge ` + mark + `" data-kind="` + parts[0]
-				attrs := `data-from="` + html.EscapeString(parts[1]) + `" data-to="` + html.EscapeString(parts[2]) + `"`
+				// the page shows account IDs masked (report.MaskAccountIDs)
+				attrs := `data-from="` + html.EscapeString(report.MaskAccountIDs(parts[1])) + `" data-to="` + html.EscapeString(report.MaskAccountIDs(parts[2])) + `"`
 				if !strings.Contains(out, drawn) || !drawnWith(out, drawn, attrs) {
 					t.Errorf("%s %s: the fix step on %s is not drawn with its %s mark", v, f.Rule, key, mark)
 				}

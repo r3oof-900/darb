@@ -50,6 +50,18 @@ async function call(method, path, payload) {
 }
 
 export const get = (path) => call("GET", path);
+
+// download reads a file the server writes as an attachment (a report):
+// its bytes and the name it gives.
+export async function download(path) {
+  const r = await fetch(path, { headers: headers(), credentials: "same-origin" });
+  if (!r.ok) {
+    const body = await r.json();
+    throw new APIError(r.status, body.error, body);
+  }
+  const name = (/filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "") || [])[1] || "darb-report";
+  return { blob: await r.blob(), name };
+}
 export const post = (path, payload = {}) => call("POST", path, payload);
 export const del = (path) => call("DELETE", path);
 

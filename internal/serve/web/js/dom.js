@@ -58,6 +58,20 @@ export function svg(tag, opts = {}, ...kids) {
   return fill(document.createElementNS(SVG, tag), opts, kids);
 }
 
+// maskAccounts: s with every AWS account ID (exactly 12 digits, no letter
+// or digit beside it) shown as XXXX… and its last four digits, as darb's
+// HTML and Markdown reports show it (internal/report.MaskAccountIDs). The
+// page writes every text through here: a screenshot never shows one.
+export function maskAccounts(s) {
+  return String(s).replace(/\d+/g, (run, at, all) => {
+    const letter = (c) => c !== undefined && /[A-Za-z]/.test(c);
+    return run.length === 12 && !letter(all[at - 1]) && !letter(all[at + run.length]) ? "XXXX…" + run.slice(8) : run;
+  });
+}
+
+// Attributes a person reads: masked as text is.
+const READ = new Set(["title", "aria-label", "alt", "placeholder"]);
+
 function fill(node, { cls, text, attrs, on, vars } = {}, kids = []) {
   if (cls) {
     node.setAttribute("class", cls);
@@ -68,7 +82,7 @@ function fill(node, { cls, text, attrs, on, vars } = {}, kids = []) {
         throw new Error("no style attribute: the CSP allows none");
       }
       if (v !== undefined && v !== null && v !== false) {
-        node.setAttribute(k, v === true ? "" : String(v));
+        node.setAttribute(k, v === true ? "" : READ.has(k) ? maskAccounts(v) : String(v));
       }
     }
   }
@@ -81,11 +95,11 @@ function fill(node, { cls, text, attrs, on, vars } = {}, kids = []) {
     }
   }
   if (text !== undefined) {
-    node.textContent = String(text);
+    node.textContent = maskAccounts(text);
   }
   for (const k of kids.flat()) {
     if (k !== null && k !== undefined && k !== false) {
-      node.append(k);
+      node.append(k instanceof Node ? k : maskAccounts(k));
     }
   }
   return node;
@@ -131,8 +145,9 @@ export function placeIcons(root = document) {
 // detail) as a block of its own, left to right and aligned to the line's
 // start; it never shares a line with the page's own words. IDs in it
 // (ARNs, addresses) are code.
+// An edge's "->" is shown as "→": a line never breaks after its "-".
 export function free(text, cls = "") {
-  return el("span", { cls: ("free " + cls).trim(), attrs: { dir: "ltr" } }, ...withIDs(String(text)));
+  return el("span", { cls: ("free " + cls).trim(), attrs: { dir: "ltr" } }, ...withIDs(String(text).replaceAll(" -> ", " → ")));
 }
 
 // ltr: a name (a service, a resource, an ARN, a region) kept left to right

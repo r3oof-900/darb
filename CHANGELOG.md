@@ -5,7 +5,30 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
-## v0.3.0 (not released yet)
+## v0.3.0 (2026-12-13)
+
+Everything since `v0.2.0` (2026-12-07): bring your own model (phase 9,
+#63, #64, #65, #68 and #69), the web interface that runs every command
+and the new reports (phase 10, #72), the fixes found while testing them,
+and #66, #67 and #70 (dependencies, CI, a flaky test). Rule catalog `2.3.0`
+(unchanged); report schema `darb-report/v1` (unchanged); exit codes
+unchanged.
+
+### Upgrade notes
+
+- `darb-report/v1` JSON, SARIF and JUnit are byte for byte what they
+  were; digests and exit codes are unchanged, so suppressions and
+  baselines keep matching.
+- **The HTML and Markdown reports, and the darb serve page, show AWS
+  account IDs masked** (`XXXX…3333`, the last four digits). JSON, SARIF,
+  JUnit and the console keep the whole ID: read one of them to match an
+  account.
+- The console report's layout changed (below). Scripts that read it
+  should read `--format json`.
+- `darb serve --allow-dir` defaults to the current directory: the page
+  can scan local files below the directory darb serve starts in.
+- The LLM is still off unless `--llm` names a provider; darb.yaml never
+  turns it on by itself.
 
 ### New: bring your own model
 
@@ -54,8 +77,92 @@ these.
   labelled as AI-generated with its model, beside darb's own results,
   which it never changes.
 
+### New: the web interface runs every command, and reports are easier to read
+
+- `darb serve --allow-dir DIR` (repeatable; default the current
+  directory) lets the page scan local files below DIR. The page also
+  takes AWS keys (kept in memory for the session), assume-roles, `--fixes`
+  and a baseline; collects a snapshot into `--out`; copies or applies a
+  fix's patch; shows the rules and `doctor`'s checks; downloads every
+  report format and the access graph; keeps this server's scan history
+  and compares a scan with the one before. New API routes: docs/API.md.
+- The page opens on a summary in plain words, with a switch to the
+  technical view that it remembers, a glossary, and empty and error
+  states that say what to do next.
+- `--lang en|ar` writes the HTML and Markdown reports in English (the
+  default) or Arabic, right to left. The HTML report has a new first page
+  (summary, indicators, severity table, first actions), a findings table,
+  and prints on A4 with page numbers. The Markdown report starts with
+  tables.
+- The console report has a header, tables (findings by severity, the
+  findings, the coverage gaps), each path as a tree, and a last line with
+  the exit code and its reason. `--no-color` (and `NO_COLOR`) turn the
+  colours off; there are none unless the output is a terminal.
+  `--verbose` prints every evidence line and every gap.
+- **The report contract does not change:** `darb-report/v1` JSON, SARIF
+  and JUnit are byte for byte what they were. Scripts that read the
+  console text should read `--format json` instead; the
+  `[SEVERITY SCORE] RULE` heading of each finding is kept.
+- AWS keys can be typed into the New scan screen instead of naming a
+  profile: an access key ID, a secret access key, an optional session
+  token and a region. They are checked with `sts:GetCallerIdentity`, kept
+  in darb serve's memory for this browser session only, never written to
+  disk and never sent back to the page; a root user's keys get a warning
+  (docs/SERVE.md, "AWS keys from the page").
+- The 13 rules' titles and rationales are in Arabic too, from one source:
+  the page, the Rules page, the Arabic reports and the Arabic template
+  explanation read them there. A report still holds the English titles.
+- A finding without an explanation gets the template one on its page, in
+  English or Arabic; the template is now written in Arabic for
+  `--llm-lang ar` and when a model's answer falls back to it.
+- A finding's page offers the whole access graph as Graphviz DOT or JSON,
+  as `darb graph` writes it.
+
+### Fixed
+
+Found while testing v0.3.0 before the release.
+
+- darb serve, the screens (8 defects): "null" written into New scan and
+  the patch dialog; the summary's "What to do now" quoted a policy's
+  English text instead of the change and its target; the Arabic severity
+  words differed from the reports'; a new tag style restyled the findings
+  filter buttons; doctor's "absent" and "skipped" statuses and the AI
+  line's reason were codes, not words; pages and links lacked spacing and
+  the "Fix" links did not look like buttons; an edge's `->` was shown
+  as is, not `→`; the browser's request for `/favicon.ico` got a 404.
+- darb serve: the Rules page read the base severities as if out of 10, so
+  every posture rule showed as critical; Compare and Export on the
+  Findings page were still disabled "Coming soon" buttons; "Path" and
+  "Cut" had translated explanations that were shown nowhere.
+- The "AI summary" dialog showed the same lines as a finding's, while the
+  summary sends the evidence of every finding of the report, attack paths
+  and misconfigurations alike. It now says so first, with how many.
+- The Arabic HTML report drew each "entry → jewel" right to left
+  ("jewel ← entry"). The report's data was right: only the display, in
+  Arabic, was wrong. The Arabic Markdown report had the same problem on
+  GitHub; each such pair now sits inside a left-to-right isolate (GitHub
+  shows its "bidirectional Unicode text" notice on those lines; this is
+  intended, see SECURITY.md).
+- The Arabic HTML report drew a fix's patch (a unified diff) right to
+  left, with each line mirrored. It now reads left to right.
+- About 40 labels of a finding's details in the Arabic HTML and Markdown
+  reports were English (the fix, the alternative, the evidence, the
+  verification, the coverage notes, the diagram's node types). They are
+  Arabic now; the English reports say what they said.
+- The console's evidence: the first three lines of a finding, unless
+  `--verbose`; the Markdown report's gaps table sits with the other
+  tables; a path finding's steps are a tree.
+
 ### Security
 
+- Account IDs are masked wherever people read them: the HTML and Markdown
+  reports (`XXXX…` and the last four digits, everywhere in the file) and
+  everything the darb serve page writes on screen. A test fails if the
+  page writes text that has not been masked. The page's input fields keep
+  what you type and its copy buttons copy the whole value. The AI
+  request replaces account IDs and other identifiers with tokens by
+  default; with "replace identifiers with tokens" off, it sends them
+  whole, and its dialog says so.
 - `golang.org/x/net` is v0.64.0, which fixes GO-2026-7051 (excessive CPU
   use in IDNA processing); with it, `golang.org/x/sys` v0.50.0,
   `golang.org/x/term` v0.48.0 and `golang.org/x/text` v0.44.0. v0.64.0 is
@@ -80,6 +187,18 @@ these.
   unchanged.
 - The AI explanation of `darb serve` is documented in docs/SERVE.md and
   docs/API.md, darb.yaml's `llm` section in docs/CONFIG.md.
+
+### Known limitations
+
+- `darb scan --terraform` with an absolute Windows path (for example
+  `C:\work\infra`) fails: the path is joined to the root `.` and not
+  found. A relative path works. Open, not fixed in this release (#71).
+- In the Arabic interface and the Arabic reports, the engine's own text
+  is still English: a finding's evidence, what decides it, and a fix's
+  description and TODO (#60). The labels around it, the rule titles and
+  the template explanation are Arabic.
+- `aws.sh` still has commands for the inline policies of roles, users
+  and groups only; every other change is a step by hand in `plan.md`.
 
 ## v0.2.0 (2026-12-07)
 

@@ -86,7 +86,35 @@ credentials in the server, run `darb scan`'s read-only pipeline one at a
 time, and withhold any event text that holds a secret. Its threats and
 controls are in [SERVE.md](SERVE.md).
 
+Since Phase 10 the page also reaches three things beyond names, each
+bounded:
+
+- **Local files:** only below a directory named with `--allow-dir`
+  (default: the current directory). Every path is resolved with its links
+  followed and refused if it leaves that directory or is not of the kind
+  its field needs; files are read only, with `darb scan`'s size limits;
+  the browse route returns names and kinds, never content; a binary plan
+  is refused, so terraform is never run.
+- **AWS keys typed in the page:** held in the server's memory for one
+  browser session, as a static credentials provider (no shared AWS file
+  is read with them); never in the environment, a file, `~/.aws`, a log,
+  an error, an event or a report; never returned (only the key ID's last
+  four characters and the account); forgotten on Forget, when the server
+  stops, or after 60 minutes unused. Checked with `sts:GetCallerIdentity`
+  first; any keys are accepted, a root user's with a warning; only the
+  read calls of a live scan are made.
+- **Writes:** a snapshot or a patch copy only into a new folder of
+  `--out`; a patch applied to the scanned files only after its diff is
+  read and confirmed by hash, under `remediate --write`'s conditions.
+
 ## 4. Residual risks (accepted)
+
+- AWS keys typed in `darb serve` stay in the process's memory until it is
+  reused (Go strings cannot be wiped): anyone who can read the memory of
+  the process can read them. darb does not, and will not, detect whether
+  those keys can write: that would take calls beyond the read set, so the
+  only warning is for a root user's keys (decided, not deferred). Use a
+  read-only key, short-lived when possible.
 
 - A user who scans with admin credentials gives the process admin rights; darb
   only issues read calls, but cannot prevent a compromised dependency from using them.

@@ -12,6 +12,9 @@ import { $, el, free, icon, ltr, shown } from "./dom.js";
 import { currentLang, num, ruleTitle, t, tx } from "./i18n.js";
 import { costText, decision, engineWords, isDecision, verb } from "./overview.js";
 import { shortName } from "./pathmap.js";
+import { HIDE } from "./newscan.js";
+import { gapsPlain, graphBlock, patchButtons } from "./pages.js";
+import { badge, glossed, mode, pathTerms, sentence, toggle as viewToggle } from "./simple.js";
 
 const PAGE = 25;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
@@ -47,6 +50,7 @@ export async function list(loadedAt, gaps) {
   root.replaceChildren(
     head(d, loadedAt),
     el("section", { cls: "panel sev-panel" }, chips(d), distribution(d), coverage(d)),
+    el("div", { cls: "view-bar" }, viewToggle(() => list(loadedAt, false))),
     toolbar(),
     el("div", { cls: "panel findings-list", attrs: { id: "findings-rows" } }),
     el("div", { cls: "findings-foot", attrs: { id: "findings-foot" } }),
@@ -88,8 +92,8 @@ function head(d, loadedAt) {
     el(
       "div",
       { cls: "view-actions" },
-      el("button", { cls: "ghost", attrs: { type: "button", disabled: true, title: t("soon") }, text: t("compare") }),
-      el("button", { cls: "ghost", attrs: { type: "button", disabled: true, title: t("soon") }, text: t("exportReport") }),
+      goTo("#/history", t("compare")),
+      goTo("#/reports", t("exportReport")),
     ),
   );
 }
@@ -180,7 +184,8 @@ function coverage(d) {
   if (!gaps.length) {
     return box;
   }
-  const listBox = el("ul", { cls: "gap-list", attrs: { id: "gap-list" } }, ...gaps.map(gap));
+  const listBox = mode() === "simple" ? gapsPlain(gaps) : el("ul", { cls: "gap-list" }, ...gaps.map(gap));
+  listBox.id = "gap-list";
   shown(listBox, view.gaps);
   const toggle = el("button", {
     cls: "link-button",
@@ -268,7 +273,9 @@ const rank = (s) => {
 
 function sorted(d) {
   const q = view.query.trim().toLowerCase();
-  const out = d.findings.filter((f) => (view.sev === "all" || f.severity === view.sev) && matches(f, q));
+  const floor = localStorage.getItem(HIDE) || "";
+  const visible = (f) => !floor || rank(f.severity) <= rank(floor);
+  const out = d.findings.filter((f) => (view.sev === "all" || f.severity === view.sev) && visible(f) && matches(f, q));
   if (view.sort === "rule") {
     return out.sort((a, b) => a.rule.localeCompare(b.rule) || b.score - a.score);
   }
@@ -364,6 +371,15 @@ export function sevChip(f) {
 
 function row(f) {
   const href = "#/findings/" + encodeURIComponent(f.fingerprint);
+  if (mode() === "simple") {
+    return el(
+      "div",
+      { cls: "finding-row simple" },
+      badge(f),
+      el("span", { cls: "row-text" }, el("span", { cls: "row-title" }, ...(f.kind === "path" ? sentence(f) : glossed(ruleTitle(f.rule, f.title))))),
+      el("a", { cls: "primary pressable small", attrs: { href } }, t("fixIt")),
+    );
+  }
   return el(
     "div",
     { cls: "finding-row" },
@@ -404,20 +420,37 @@ export async function detail(fp) {
   } else if (f.resource) {
     sub.push(ltr(f.resource, "mono"));
   }
+  const simple = mode() === "simple";
   const head = el(
     "div",
     { cls: "detail-head" },
-    el("div", { cls: "detail-tags" }, sevChip(f), el("span", { cls: "status-chip " + f.status, text: t("status_" + f.status) })),
-    el("h2", { cls: "detail-title", text: ruleTitle(f.rule, f.title) }),
-    el("p", { cls: "detail-sub" }, ...join(sub, " · ")),
+    el("div", { cls: "detail-tags" }, simple ? badge(f) : sevChip(f), el("span", { cls: "status-chip " + f.status, text: t("status_" + f.status) }), viewToggle(() => detail(fp))),
+    el("h2", { cls: "detail-title" }, ...(simple && f.kind === "path" ? sentence(f) : glossed(ruleTitle(f.rule, f.title)))),
+    simple ? null : el("p", { cls: "detail-sub" }, ...join(sub, " · ")),
   );
+
+  const pathStrip = f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null;
+  if (simple) {
+    // The evidence, the names and the scores are folded under Technical details.
+    const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f), graphBlock()));
+    const fix = f.kind === "path" ? fixPanel(f) : posturePanel(f);
+    root.replaceChildren(...present(back, head, f.kind === "path" ? pathTerms() : null, el("div", { cls: "detail-grid" }, fix, el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null)), tech));
+    return;
+  }
   const grid = el(
     "div",
     { cls: "detail-grid" },
     f.kind === "path" ? fixPanel(f) : posturePanel(f),
-    el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null, facts(f), explanation(f)),
+    el("aside", { cls: "detail-aside" }, aiBlock(f), f.kind === "path" ? alternative(f) : null, facts(f), explanation(f), graphBlock()),
   );
-  root.replaceChildren(...present(back, head, f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null, grid));
+  root.replaceChildren(...present(back, head, pathStrip, grid));
+}
+
+// goTo: a button that opens another page of the panel.
+function goTo(hash, label) {
+  const b = el("button", { cls: "ghost", attrs: { type: "button" }, text: label });
+  b.addEventListener("click", () => (location.hash = hash));
+  return b;
 }
 
 function join(parts, sep) {
@@ -514,6 +547,7 @@ function fixPanel(f) {
       "div",
       { cls: "fix-actions" },
       exporter.button(f.fingerprint, true),
+      patchButtons(f.fingerprint),
       el("span", { cls: "safety" }, icon("lock", 14), t("safety")),
     ),
   );
@@ -611,11 +645,21 @@ function aiBlock(f) {
   return el("section", { cls: "panel aside-block ai-block" }, ai.button("finding", f.fingerprint, out), out);
 }
 
+// explanation: the report's explanation of f or, when it has none, the
+// template (darb explain without --llm), asked in the page's language.
 function explanation(f) {
   const x = f.explanation;
   if (!x) {
-    return null;
+    const box = el("section", { cls: "panel aside-block" }, el("h2", { cls: "section-title", text: t("explanation") }), el("p", { cls: "hint", text: t("explLoading") }));
+    get("/api/v1/findings/" + encodeURIComponent(f.fingerprint) + "/explanation?lang=" + currentLang())
+      .then((e) => box.replaceWith(explained(e)))
+      .catch(() => box.replaceChildren(el("h2", { cls: "section-title", text: t("explanation") }), el("p", { cls: "hint", text: t("explFailed") })));
+    return box;
   }
+  return explained(x);
+}
+
+function explained(x) {
   return el(
     "section",
     { cls: "panel aside-block" },

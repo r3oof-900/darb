@@ -215,11 +215,16 @@ export async function open(kind, fp, out) {
   };
   consent.addEventListener("change", sync);
   let pretty = p.payload;
+  let sent = null;
   try {
-    pretty = JSON.stringify(JSON.parse(p.payload), null, 2);
+    sent = JSON.parse(p.payload);
+    pretty = JSON.stringify(sent, null, 2);
   } catch {
     // shown as it is
   }
+  // A summary sends every finding's evidence, the settings ones too: said
+  // before the payload, with how many.
+  const all = kind === "summary" && sent && Array.isArray(sent.findings) ? sent.findings.length : null;
   body.replaceChildren(
     el(
       "dl",
@@ -229,6 +234,7 @@ export async function open(kind, fp, out) {
       el("dt", { text: t("model") }),
       el("dd", {}, ltr(p.model, "mono")),
     ),
+    ...(all === null ? [] : [el("p", { cls: "info-line", attrs: { role: "note" }, text: t("sendSummaryAll", { n: all }) })]),
     el("p", { cls: "hint", text: t(p.redacted_identifiers ? "sendWhatTokens" : "sendWhatPlain") }),
     el("pre", { cls: "ai-payload", attrs: { dir: "ltr", tabindex: "0" }, text: pretty }),
     el(

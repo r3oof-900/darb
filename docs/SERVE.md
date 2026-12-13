@@ -4,9 +4,8 @@
 browser. The interface calls the same engine the command line runs; it has
 no analysis of its own. This page is its security design as of v0.3.0:
 the server, live scans, the overview, the findings and the fixes,
-remediation on demand, exported fixes and the AI explanation. The Scans screen, "Compare with
-earlier scan" and "Export report" are shown disabled ("Coming soon"): they
-are not in v0.2.0.
+remediation on demand, exported fixes, the AI explanation, and (Phase 10)
+local files, AWS keys typed in the page and every other command (below).
 
 ```sh
 darb serve                       # a free port; opens the browser
@@ -15,6 +14,7 @@ darb serve --port 8765           # a fixed port
 darb serve --no-browser          # prints the link instead
 darb serve --aws-region us-east-1 --aws-region ap-southeast-2   # regions live scans may choose
 darb serve --out ~/darb-fixes    # the page may export fixes into new folders of this directory
+darb serve --allow-dir ~/infra   # the page may scan files below this directory (repeatable; default .)
 ```
 
 The data comes from two places: `--snapshot DIR`, scanned at start exactly
@@ -23,8 +23,9 @@ starts by naming an AWS profile, regions and kubeconfig contexts among those
 the server read from your configuration files (`GET /api/v1/sources`). A
 live scan runs `darb scan --live-aws`'s pipeline, read only, one at a time,
 and its report replaces the one served. The API reads the report from
-memory (docs/API.md). No route takes a path, a credential or free text from
-the browser. Without `--out`, nothing is ever written; with it, a fix's
+memory (docs/API.md). Three routes take more than names: local paths, only below an
+`--allow-dir` directory; AWS keys typed in the page, kept in memory for
+the session; and assume-role ARNs (below). Without `--out`, nothing is ever written; with it, a fix's
 files are written only into a new folder of that directory, after you
 read them and confirm (below). Exit codes: `2` for a bad argument, `4` when the server cannot
 start (a port in use), `0` when it is stopped; a snapshot that cannot be
@@ -178,6 +179,86 @@ Arabic too. Free text from the engine or AWS (a fix's policy or
 suggestion, an SDK error, a gap's detail, an error message) is never
 inside a translated sentence: it is a left-to-right block of its own,
 under the page's own words.
+
+## Local files (`--allow-dir`)
+
+`darb serve --allow-dir DIR` (repeatable; the current directory when not
+given) names the directories the page may scan files from. Every
+directory is checked at start: it must exist and be a directory, or the
+server does not start (exit `2`).
+
+- **Browse** (`GET /api/v1/fs`) lists one directory below an allowed
+  root: names and kinds (`dir`, `json`, `yaml`) only, never a size, a
+  date or a file's content. Hidden entries are left out; a symbolic link
+  is listed only if it resolves inside the same root; at most 2000
+  entries.
+- **Scan** (`POST /api/v1/scans` with `local`) takes paths relative to one
+  root. Each is resolved with every symbolic link followed
+  (`filepath.EvalSymlinks`) and refused unless it is still inside that
+  root and of the kind its field needs: a directory for Terraform,
+  manifests and snapshots, a JSON file for a plan (a binary plan would
+  need `terraform show`, which the page never runs), YAML for `darb.yaml`
+  and JSON for a baseline. The scan then reads them exactly as
+  `darb scan --root ROOT …` does, with the same size limits, read only.
+- An error names the relative path, never the absolute one.
+
+## AWS keys from the page
+
+The New scan screen can take an access key ID, a secret access key, an
+optional session token and a region instead of a profile. Any keys are
+accepted, a root user's too; the page says whose they are.
+
+- `POST /api/v1/aws/credentials` checks them with `sts:GetCallerIdentity`
+  (30 seconds at most) before keeping them, and answers with the account
+  and the ARN. A root user's keys get an information line (use a
+  read-only IAM user or role instead); nothing is blocked. A live scan
+  with these keys makes the same 31 read calls as any live scan, and
+  assume-roles (`--aws-assume-role`) start from them.
+- **Where they live:** in the server's memory, bound to this browser
+  session, as a static credentials provider of the AWS SDK. When keys are
+  used, the SDK reads no shared config or credentials file. They are
+  never put in the environment, a file, `~/.aws`, a log, an error, an
+  event or a report; the request body is not logged, and an AWS error is
+  scrubbed of them before it is shown.
+- **What comes back:** `GET /api/v1/aws/credentials` and the answers above
+  return only `set`, the key ID's last four characters, the region, the
+  account, the ARN and the minutes since last use. The keys themselves
+  are never returned.
+- **How long:** until Forget (`DELETE /api/v1/aws/credentials`), the
+  server stopping, or 60 minutes without use, whichever comes first. The
+  page clears the fields as soon as it sends them and keeps no copy in a
+  JavaScript variable.
+- **Residual risks:** Go strings cannot be wiped, so the keys stay in the
+  process's memory until the garbage collector reuses it; anyone who can
+  read this process's memory (an administrator, a debugger) can read
+  them. darb does not check whether the keys can write, by decision:
+  write permissions could only be found with calls beyond the read set,
+  so the only warning is for a root user's keys. Prefer short-lived
+  keys (a session token) for a read-only role.
+
+## The other commands from the page
+
+Each one calls the function its command calls; there is no second path.
+
+- **Collect a snapshot** (`POST /api/v1/snapshots`, after the page asks
+  for confirmation): `darb collect-snapshot` into a new folder
+  `darb-snapshot-<UTC time>` of `--out`, read only, with its progress on
+  the scan's event stream. Without `--out` it is refused. A snapshot in
+  `--out` can be scanned from the page only if `--out` is below an
+  `--allow-dir` directory.
+- **A fix as a patch** (`POST /api/v1/fixes/{fingerprint}/patch`): the
+  diff `darb remediate` makes, to read first. **Copy** writes the diff and
+  the patched files into a new folder of `--out`; **Apply** writes them to
+  the scanned files under `remediate --write`'s conditions (a fix it
+  accepts, the files in a clean git work tree, and only for a scan of
+  local files), after you confirm with the patch's hash. `aws.sh` exports
+  are unchanged.
+- **Rules** (`GET /api/v1/rules`), **Environment** (`GET /api/v1/doctor`,
+  `darb doctor`'s checks, never a value), **Reports** (`GET
+  /api/v1/report`: HTML, Markdown, JSON, SARIF, JUnit, and the graph as
+  DOT or JSON, made in memory and served as a download), **History**
+  (`GET /api/v1/history`: this server's last 20 scans, to switch to and to
+  compare with the one before through the `--baseline` rule).
 
 ## Exported fixes
 

@@ -94,7 +94,7 @@ func TestChangeWithoutEdit(t *testing.T) {
 		},
 		{schema.Change{Kind: "revoke", Side: "trust", Edge: "ASSUMES a -> b"}, "- revoke the trust side of `ASSUMES a -> b`\n"},
 	} {
-		if got := change(&c.in); got != c.want || strings.Contains(got, "``") {
+		if got := change(&c.in, "en"); got != c.want || strings.Contains(got, "``") {
 			t.Errorf("change(%+v) = %q, want %q", c.in, got, c.want)
 		}
 	}

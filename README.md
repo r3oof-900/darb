@@ -14,8 +14,8 @@ Principles: no number without evidence; anything that cannot be evaluated is
 **UNKNOWN**, never safe; scanning is read-only and never modifies your files.
 
 > **Status: under development, before 1.0.** The latest release is
-> [v0.2.0](https://github.com/r3oof-900/darb/releases/tag/v0.2.0)
-> (2026-12-07).
+> [v0.3.0](https://github.com/r3oof-900/darb/releases/tag/v0.3.0)
+> (2026-12-13).
 > Tested read-only against one lab AWS account and its EKS cluster (live
 > scan, snapshot, and fix export); not yet tested on large production
 > accounts. The bundled AWS managed-policy snapshot holds every AWS
@@ -36,7 +36,7 @@ cosign verify-blob checksums.txt \
   --certificate-identity-regexp '^https://github.com/r3oof-900/darb/.github/workflows/release.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --ignore-missing -c checksums.txt
-gh attestation verify darb_0.2.0_linux_amd64.tar.gz --repo r3oof-900/darb --signer-workflow r3oof-900/darb/.github/workflows/release.yml
+gh attestation verify darb_0.3.0_linux_amd64.tar.gz --repo r3oof-900/darb --signer-workflow r3oof-900/darb/.github/workflows/release.yml
 ```
 
 To rebuild a release at its tag and compare it with the published archives,
@@ -109,7 +109,27 @@ fixes, and each path's verified remediation.
 ```sh
 darb serve --snapshot DIR        # scan a bundle once and serve its report
 darb serve --out ~/darb-fixes    # let the page export a fix's files
+darb serve --allow-dir ~/infra   # let the page scan files below this directory
 ```
+
+The page runs every command through the same functions as the command
+line: a New scan screen (local files below `--allow-dir`, a snapshot,
+live AWS with a profile or keys typed in the page and assume-roles,
+Kubernetes contexts, `--fixes`, a baseline), collecting a snapshot into
+`--out`, a fix as a patch (copied into `--out`, or applied to the
+scanned files under `remediate --write`'s conditions), the rules, the
+environment check (`doctor`, which shows no value), every report format
+to download (and the access graph as DOT or JSON), and this server's scan
+history with "compare with previous" (the `--baseline` rule). It opens on
+a short summary in plain words; a switch shows the technical view, and
+the page remembers it.
+
+AWS keys typed in the page stay in the server's memory for that browser
+session only: never in the environment, a file, `~/.aws`, a log, an error
+or a report, never sent back (only "keys set", the key ID's last four
+characters and the account), and forgotten on Forget, when the server
+stops, or after 60 minutes unused. Use a read-only key: see
+[docs/SERVE.md](docs/SERVE.md#aws-keys-from-the-page).
 
 With `--out`, "Preview & export fix" shows every file of a fix (`plan.md`,
 `aws.sh`, `before/`, `policies/`) and what the data is, and writes them
@@ -137,11 +157,11 @@ API: [docs/API.md](docs/API.md).
 
 | Command | What it does |
 |---|---|
-| `scan` | the analysis; `--format console\|json\|sarif\|html\|markdown\|junit`, `--fail-on`, `--ignore`, `--baseline`, `--fixes`, `--timestamps`, `--llm` |
+| `scan` | the analysis; `--format console\|json\|sarif\|html\|markdown\|junit`, `--fail-on`, `--ignore`, `--baseline`, `--fixes`, `--timestamps`, `--llm`, `--lang en\|ar`, `--no-color`, `--verbose` |
 | `remediate FINGERPRINT` | the fix of one finding: plan, in-memory and on-file verification, patch; `--write [--allow-revoke] [--force]` |
 | `explain FINGERPRINT` | one finding in plain words (template text, or an LLM with `--llm`) |
 | `collect-snapshot --out DIR` | live AWS collection into an offline bundle |
-| `serve` | the local web interface ([docs/SERVE.md](docs/SERVE.md)); `--snapshot`, `--out`, `--port`, `--no-browser`, `--aws-region` |
+| `serve` | the local web interface ([docs/SERVE.md](docs/SERVE.md)); `--snapshot`, `--out`, `--allow-dir`, `--port`, `--no-browser`, `--aws-region` |
 | `rules list`, `rules show ID` | the rule catalog with rationale, ATT&CK techniques and references |
 | `graph` | the whole access graph of the inputs, as Graphviz DOT or JSON |
 | `doctor` | what is installed and configured; `--probe-aws` / `--probe-k8s` to test access |
@@ -151,6 +171,20 @@ Global flags, accepted anywhere on the command line: `--log-format text|json`
 (logs on standard error, every record through the secret redactor; the report
 on standard output is unchanged) and `--debug` (info and debug records, and the
 stack trace of an internal error). Without `--debug` only warnings are logged.
+
+The console report is a header (source, version, and the time with
+`--timestamps`), the findings by severity, a table of the findings
+(#, severity, score, rule, from → to, fix cost) cut to the terminal's
+width (`COLUMNS`) with "…", each finding with its path as a tree and its
+fix and alternative, a table of the coverage gaps, and a last line with
+the exit code and its reason. Colours appear only on a terminal, and
+never with `NO_COLOR` set or `--no-color`. `--verbose` prints every
+evidence line and every gap (by default, three evidence lines and twenty
+gaps). The same report always gives the same text.
+
+`--lang ar` writes the HTML and Markdown reports' own words in Arabic,
+right to left (names, policies and details stay as they are); `en` is the
+default. JSON, SARIF and JUnit do not change with `--lang`.
 
 `--format markdown` is a summary for a pull request comment (at most 60000
 bytes; the rest is counted in a "more findings" line); `--format junit` makes

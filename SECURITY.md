@@ -52,3 +52,10 @@ threat model is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 Note: darb reports describe how an environment could be breached. Treat them
 as sensitive.
+
+The bidirectional isolates in Arabic reports and in `docs/examples`
+(U+2066/U+2068 ... U+2069, which make GitHub warn about "bidirectional Unicode
+text") are intended: they keep paths and identifiers left to right inside
+right-to-left text. They are not a Trojan Source issue. darb's Go source
+writes them only as escapes (`\u2066`), and gosec G116 checks for literal
+ones.

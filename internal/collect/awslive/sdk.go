@@ -148,3 +148,30 @@ func (f *sdkFactory) assumed(t Target) aws.CredentialsProvider {
 	f.creds[t] = p
 	return p
 }
+
+// Keys are access keys typed into darb serve's page (no profile on the
+// machine): held in that process's memory only, never written anywhere.
+type Keys struct {
+	AccessKeyID, SecretAccessKey, SessionToken string
+}
+
+// LoadKeysConfig is LoadConfig with k as the only credentials: a static
+// provider in this process. Neither the shared config nor the shared
+// credentials file is read (empty lists, not the defaults), and the
+// environment's keys are not used: the provider takes precedence.
+func LoadKeysConfig(ctx context.Context, k *Keys, region string, so SDKOptions) (aws.Config, error) {
+	creds := aws.Credentials{AccessKeyID: k.AccessKeyID, SecretAccessKey: k.SecretAccessKey, SessionToken: k.SessionToken, Source: "darb serve"}
+	opts := append(so.LoadOptions(),
+		config.WithSharedConfigFiles([]string{}),
+		config.WithSharedCredentialsFiles([]string{}),
+		config.WithCredentialsProvider(aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) { return creds, nil })),
+	)
+	if region != "" {
+		opts = append(opts, config.WithRegion(region))
+	}
+	cfg, err := config.LoadDefaultConfig(ctx, opts...)
+	if err != nil {
+		return aws.Config{}, fmt.Errorf("%s: the access keys: %w", Name, err)
+	}
+	return cfg, nil
+}

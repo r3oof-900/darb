@@ -164,3 +164,36 @@ func missingManagedPolicies(snap *awsraw.Snapshot, mp *managedpolicies.Snapshot)
 	}
 	return out
 }
+
+// AWSKeys are access keys typed into darb serve's page (awslive.Keys).
+type AWSKeys = awslive.Keys
+
+// AWSFactory makes the clients of a live collection.
+type AWSFactory = awslive.Factory
+
+// AWSKeyConnector is AWSConnector with keys instead of a profile.
+type AWSKeyConnector func(ctx context.Context, keys *AWSKeys, regions []string, so AWSRequests) (awslive.Factory, []string, error)
+
+// ConnectAWSKeys makes SDK clients whose only credentials are keys
+// (awslive.LoadKeysConfig): no AWS file is read. The keys carry no
+// region: one must be given.
+func ConnectAWSKeys(ctx context.Context, keys *AWSKeys, regions []string, so AWSRequests) (awslive.Factory, []string, error) {
+	if len(regions) == 0 {
+		return nil, nil, ErrNoRegion
+	}
+	cfg, err := awslive.LoadKeysConfig(ctx, keys, regions[0], so)
+	if err != nil {
+		return nil, nil, err
+	}
+	return awslive.NewFactory(&cfg), regions, nil
+}
+
+// KeysIdentity is sts:GetCallerIdentity with keys: the account and ARN
+// they belong to, shown before a scan uses them.
+func KeysIdentity(ctx context.Context, keys *AWSKeys, region string, so AWSRequests) (account, arn string, err error) {
+	f, _, err := ConnectAWSKeys(ctx, keys, []string{region}, so)
+	if err != nil {
+		return "", "", err
+	}
+	return awslive.CallerIdentity(ctx, f.Clients(AWSTarget{}, region))
+}

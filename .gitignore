@@ -19,3 +19,7 @@ dist/
 *.test.exe
 *.prof
 *.out
+
+# Snapshots collected for a lab or a test run stay out of the repository.
+/aws-snap/
+/*-snap/

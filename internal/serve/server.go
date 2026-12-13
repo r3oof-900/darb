@@ -53,6 +53,9 @@ type Options struct {
 	// LLM configures the AI explanation (Settings, "Explain with AI");
 	// its New nil: off.
 	LLM LLM
+	// AllowDirs are darb serve --allow-dir, checked (CheckAllowDirs): the
+	// directories whose files a scan may read. Empty: none.
+	AllowDirs []string
 	// NewLinks, when set, is read line by line: each line (Enter) makes a
 	// new launch token and prints its link, for a new tab or browser. The
 	// caller sets it only when standard input is an interactive terminal.
@@ -85,6 +88,11 @@ type Server struct {
 	// llm: the AI explanation's settings, key, consents and previews, in
 	// memory only.
 	llm *llmState
+	// allow: --allow-dir, resolved; keys: each session's AWS keys.
+	allow []string
+	keys  awsKeys
+	// hist: this server's scans (tools.go).
+	hist history
 }
 
 // loaded is the report the read API serves, when this server loaded it,
@@ -120,8 +128,11 @@ func (s *Server) loadedReport() *schema.Report {
 func (s *Server) Addr() string { return net.JoinHostPort(loopback, strconv.Itoa(s.port)) }
 
 func newServer(port int, log *slog.Logger, now func() time.Time, rep *schema.Report, fix Fixer) (*Server, error) {
-	s := &Server{port: port, log: log, launch: &launchFile{}, base: context.Background(), heartbeat: heartbeat, now: now, llm: newLLMState(LLM{})}
+	s := &Server{port: port, log: log, launch: &launchFile{}, base: context.Background(), heartbeat: heartbeat, now: now, llm: newLLMState(LLM{}), keys: awsKeys{now: now}}
 	s.load(rep, fix)
+	if rep != nil {
+		s.hist.add("snapshot at start", s.cur.Load())
+	}
 	s.sessions = newSessions(now, s.launch.remove)
 	h, err := s.routes()
 	if err != nil {
@@ -151,7 +162,8 @@ func Run(ctx context.Context, o *Options) error {
 		return err
 	}
 	defer s.launch.remove()
-	s.scanner, s.base, s.llm = o.Scanner, ctx, newLLMState(o.LLM)
+	s.scanner, s.base, s.llm, s.allow = o.Scanner, ctx, newLLMState(o.LLM), o.AllowDirs
+	go s.keys.janitor(ctx)
 	if o.ExportDir != "" {
 		root, rerr := os.OpenRoot(o.ExportDir)
 		if rerr != nil {

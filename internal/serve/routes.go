@@ -75,11 +75,23 @@ func (s *Server) routes() (http.Handler, error) {
 			_, _ = w.Write(data)
 		})
 	}
+	// The panel has no icon: a browser asks for one anyway, and a 404 here
+	// is an error on its console. No content, and nothing to load.
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	s.apiRoutes(mux)
+	return mux, nil
+}
+
+// apiRoutes: the session exchange, and the API behind a session.
+func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/session", s.exchangeToken)
 	mux.HandleFunc("GET /api/v1/status", s.authed(s.status))
 	mux.HandleFunc("GET /api/v1/findings", s.authed(s.findings))
 	mux.HandleFunc("GET /api/v1/paths", s.authed(s.paths))
 	mux.HandleFunc("GET /api/v1/graph", s.authed(s.graph))
+	mux.HandleFunc("GET /api/v1/findings/{fingerprint}/explanation", s.authed(s.explainTemplate))
 	mux.HandleFunc("GET /api/v1/fixes", s.authed(s.fixes))
 	mux.HandleFunc("GET /api/v1/fixes/{fingerprint}/remediation", s.authed(s.remediation))
 	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/export/preview", s.authed(s.exportPreview))
@@ -89,6 +101,20 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("POST /api/v1/scans", s.authed(s.startScan))
 	mux.HandleFunc("POST /api/v1/scans/{id}/cancel", s.authed(s.cancelScan))
 	mux.HandleFunc("GET /api/v1/scans/{id}/events", s.authed(s.scanEvents))
+	mux.HandleFunc("GET /api/v1/fs", s.authed(s.browse))
+	mux.HandleFunc("GET /api/v1/rules", s.authed(s.rules))
+	mux.HandleFunc("GET /api/v1/doctor", s.authed(s.doctor))
+	mux.HandleFunc("GET /api/v1/report", s.authed(s.download))
+	mux.HandleFunc("GET /api/v1/history", s.authed(s.historyList))
+	mux.HandleFunc("POST /api/v1/history/{id}/select", s.authed(s.historySelect))
+	mux.HandleFunc("GET /api/v1/history/{id}/compare", s.authed(s.historyCompare))
+	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/patch", s.authed(s.patchPreview))
+	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/patch/copy", s.authed(s.patchCopy))
+	mux.HandleFunc("POST /api/v1/fixes/{fingerprint}/patch/apply", s.authed(s.patchApply))
+	mux.HandleFunc("POST /api/v1/snapshots", s.authed(s.startCollect))
+	mux.HandleFunc("GET /api/v1/aws/credentials", s.authed(s.awsKeysStatus))
+	mux.HandleFunc("POST /api/v1/aws/credentials", s.authed(s.awsKeysSet))
+	mux.HandleFunc("DELETE /api/v1/aws/credentials", s.authed(s.awsKeysForget))
 	mux.HandleFunc("GET /api/v1/llm", s.authed(s.llmStatus))
 	mux.HandleFunc("POST /api/v1/llm/settings", s.authed(s.llmSettings))
 	mux.HandleFunc("POST /api/v1/llm/key", s.authed(s.llmKey))
@@ -96,7 +122,6 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("POST /api/v1/llm/test", s.authed(s.llmTest))
 	mux.HandleFunc("POST /api/v1/llm/previews", s.authed(s.llmPreview))
 	mux.HandleFunc("POST /api/v1/llm/explanations", s.authed(s.llmExplain))
-	return mux, nil
 }
 
 // statusBody is GET /api/v1/status: what this build is, whether a scan

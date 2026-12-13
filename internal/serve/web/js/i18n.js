@@ -1,7 +1,7 @@
 // The page's two languages and two themes. The choice is kept in
 // localStorage (this origin only); Arabic sets dir="rtl" on the whole page.
 
-import { ltr } from "./dom.js";
+import { ltr, maskAccounts } from "./dom.js";
 
 const STRINGS = {
   en: {
@@ -285,7 +285,7 @@ const STRINGS = {
     sendLocal: "{host} · on this machine: it does not leave it",
     sendRemote: "{host} · leaves this machine",
     sendWhatTokens: "This is exactly what is sent: secrets redacted, identifiers replaced with tokens.",
-    sendWhatPlain: "This is exactly what is sent: secrets redacted, identifiers as they are.",
+    sendWhatPlain: "This is exactly what is sent: secrets redacted, identifiers as they are (account IDs are sent whole, masked on this screen only).",
     consent: "I agree to send this to {host}",
     consentGiven: "You agreed to send to {host} in this session.",
     send: "Send",
@@ -453,7 +453,7 @@ const STRINGS = {
     kpiGapsNone: "لا فجوات",
     kpiGapsSome: "ما لم يستطع الفحص قراءته",
     details: "التفاصيل",
-    sev: { critical: "حرج", high: "عالٍ", medium: "متوسط", low: "منخفض", info: "معلومة" },
+    sev: { critical: "حرجة", high: "عالية", medium: "متوسطة", low: "منخفضة", info: "معلومة" },
     fixVerb_narrow: "ضيّق",
     fixVerb_revoke: "ألغِ",
     fixVerb_resolve: "احسم",
@@ -584,7 +584,7 @@ const STRINGS = {
     sendLocal: "{host} · على هذا الجهاز: لا يغادره",
     sendRemote: "{host} · يغادر هذا الجهاز",
     sendWhatTokens: "هذا بالضبط ما سيُرسَل: الأسرار محجوبة، والمعرّفات مستبدلة برموز.",
-    sendWhatPlain: "هذا بالضبط ما سيُرسَل: الأسرار محجوبة، والمعرّفات كما هي.",
+    sendWhatPlain: "هذا بالضبط ما سيُرسَل: الأسرار محجوبة، والمعرّفات كما هي (أرقام الحسابات تُرسَل كاملة، ومقنّعة على هذه الشاشة فقط).",
     consent: "أوافق على إرسال هذا إلى {host}",
     consentGiven: "وافقت على الإرسال إلى {host} في هذه الجلسة.",
     send: "إرسال",
@@ -605,32 +605,14 @@ const STRINGS = {
   },
 };
 
-// The rules' titles, by rule ID (darb rules list). The report gives the
-// English one: a rule this page does not know shows it.
-const RULES = {
-  "DARB-PATH-001": ["A workload can read crown-jewel data", "حمل عمل يستطيع قراءة بيانات حساسة"],
-  "DARB-PATH-002": ["Privilege escalation leads to crown-jewel data", "تصعيد صلاحيات يصل إلى بيانات حساسة"],
-  "DARB-PATH-003": ["Crown-jewel data is publicly readable", "بيانات حساسة يقرؤها أي أحد"],
-  "DARB-POST-001": ["IRSA trust policy accepts any service account", "سياسة ثقة IRSA تقبل أي حساب خدمة"],
-  "DARB-POST-002": ["Node group allows IMDSv1", "مجموعة العقد تسمح بـ IMDSv1"],
-  "DARB-POST-003": ["Container runs privileged", "حاوية تعمل بامتيازات كاملة (privileged)"],
-  "DARB-POST-004": [
-    "Service account token mounted in a workload whose account has RBAC permissions",
-    "رمز حساب الخدمة مركَّب في حمل عمل لحسابه صلاحيات RBAC",
-  ],
-  "DARB-POST-005": ["Crown-jewel bucket has Block Public Access off", "حظر الوصول العام معطّل على bucket حساس"],
-  "DARB-POST-006": ["KMS key rotation is off", "تدوير مفتاح KMS معطّل"],
-  "DARB-POST-007": [
-    "Namespace has no default-deny ingress NetworkPolicy",
-    "مساحة أسماء بلا NetworkPolicy تمنع الوارد افتراضياً",
-  ],
-  "DARB-POST-008": [
-    "Sensitive action granted on every resource or to every principal",
-    "إجراء حساس ممنوح على كل الموارد أو لكل الجهات",
-  ],
-  "DARB-POST-009": ["Root user has active access keys", "للمستخدم الجذر مفاتيح وصول فعّالة"],
-  "DARB-POST-010": ["Account S3 Block Public Access is off", "حظر الوصول العام في S3 معطّل على مستوى الحساب"],
-};
+// The rules' titles, by rule ID: [English, Arabic], from the rule catalog
+// (GET /api/v1/rules, setRules); a rule not in it shows the report's title.
+let RULES = {};
+
+// setRules: the catalog's rules (title, title_ar) for ruleTitle.
+export function setRules(list) {
+  RULES = Object.fromEntries(list.map((x) => [x.id, [x.title, x.title_ar || x.title]]));
+}
 
 // ruleTitle: rule id's title in the current language; fallback (the
 // report's title) for a rule this page does not know.
@@ -678,7 +660,7 @@ export function t(key, vars = {}) {
   if (typeof s !== "string") {
     return s;
   }
-  return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(typeof vars[k] === "number" ? num(vars[k]) : vars[k]) : m));
+  return maskAccounts(s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(typeof vars[k] === "number" ? num(vars[k]) : vars[k]) : m)));
 }
 
 // tx is t as parts: the text around each {name}, and the value itself in
@@ -704,9 +686,15 @@ export function tx(key, vars = {}) {
     at = m.index + m[0].length;
   }
   out.push(s.slice(at));
-  return out.filter((x) => x !== "");
+  return out.filter((x) => x !== "").map((x) => (typeof x === "string" ? maskAccounts(x) : x));
 }
 
+// extend adds a module's strings (each language's keys) to the page's.
+export function extend(more) {
+  for (const l of Object.keys(more)) {
+    Object.assign(STRINGS[l], more[l]);
+  }
+}
 
 export function currentLang() {
   return lang;

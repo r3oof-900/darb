@@ -116,3 +116,40 @@ func diffBaseline(active, all []rules.Finding, base *schema.Report, file string)
 	}
 	return added, b
 }
+
+// Comparison is a report against an earlier one, by darb scan
+// --baseline's rule (diffBaseline): new are the later report's active
+// findings the earlier lacks; resolved the earlier's findings the later
+// no longer has at all; unchanged the rest of the later's active ones.
+type Comparison struct {
+	New, Unchanged []schema.Finding
+	Resolved       []schema.ResolvedItem
+}
+
+// CompareReports compares cur with prev (both darb-report/v1).
+func CompareReports(cur, prev *schema.Report) *Comparison {
+	had := map[string]bool{}
+	for i := range prev.Findings {
+		had[prev.Findings[i].Fingerprint] = true
+	}
+	has := map[string]bool{}
+	c := &Comparison{New: []schema.Finding{}, Unchanged: []schema.Finding{}, Resolved: []schema.ResolvedItem{}}
+	for i := range cur.Findings {
+		f := cur.Findings[i]
+		has[f.Fingerprint] = true
+		if had[f.Fingerprint] {
+			c.Unchanged = append(c.Unchanged, f)
+		} else {
+			c.New = append(c.New, f)
+		}
+	}
+	for i := range cur.Suppressed {
+		has[cur.Suppressed[i].Fingerprint] = true // silenced, not resolved
+	}
+	for i := range prev.Findings {
+		if f := &prev.Findings[i]; !has[f.Fingerprint] {
+			c.Resolved = append(c.Resolved, schema.ResolvedItem{Fingerprint: f.Fingerprint, Rule: f.Rule, Entry: f.Entry, Jewel: f.Jewel, Resource: f.Resource})
+		}
+	}
+	return c
+}
