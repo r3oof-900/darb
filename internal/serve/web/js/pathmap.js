@@ -12,7 +12,7 @@ const W = 900;
 const NODE_W = 168;
 const NODE_H = 54;
 const TOP = 50; // below the lane labels
-const MIN_H = 520;
+const MIN_H = 300;
 
 // shortName: the part of an identity worth showing on a node (an ARN's
 // resource, a Kubernetes object's name); the full identity is in its label.
