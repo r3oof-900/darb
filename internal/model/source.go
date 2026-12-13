@@ -63,3 +63,19 @@ func (s *SourceLocation) String() string {
 	}
 	return out
 }
+
+// StatementSource is where a policy statement is written in a file, and
+// its conditions as written there (Terraform condition blocks).
+type StatementSource struct {
+	Location   SourceLocation
+	Conditions []ConditionSource
+}
+
+// ConditionSource is one condition block as written: its test and variable
+// as the statement has them (resolved), the variable's expression as
+// written ("" when not known), and the block's lines.
+type ConditionSource struct {
+	Test, Variable string
+	VariableText   string
+	Location       SourceLocation
+}

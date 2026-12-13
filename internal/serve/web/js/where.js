@@ -2,7 +2,8 @@
 // and its policy's kind, the statement that causes it as JSON with the
 // causing lines marked, where it is written (a file and its lines, or the
 // AWS Console page and a read-only command), what darb-probe is, and the
-// change, before and after, with what it may break. Everything shown is
+// change after it (the statement above is how it is now), with what it may
+// break. Everything shown is
 // the report's (finding.where): the page invents no line and no value.
 
 import { el, ltr } from "./dom.js";
@@ -25,19 +26,24 @@ extend({
     whereRead: "Read it (read only)",
     whereStatement: "Statement {n} of {of}",
     whereNoSid: "no Sid",
-    whereCause: "Highlighted: the part that lets in a service account this trust was not written for.",
+    whereCause: "The highlighted line lets any service account take on the role.",
+    whereCurrent: "Current",
+    whereSumAny: "Any service account, in any namespace of the cluster, can take on the role {role}: the trust policy accepts the pattern {pattern} instead of one service account's name.",
+    whereSumNs: "Any service account in the namespace {ns} can take on the role {role}: the trust policy accepts the pattern {pattern} instead of one service account's name.",
+    whereSumPattern: "Any service account matching {pattern} can take on the role {role}: the trust policy accepts a pattern instead of one service account's name.",
+    whereSumMissing: "Any service account of the cluster can take on the role {role}: the trust policy does not check the service account's name (it has no {sub} condition).",
     whereMissing: "This statement has no condition on {key}: any service account of the cluster passes.",
     whereProbeTitle: "What is darb-probe?",
     whereProbe:
       "A test name darb made up: a service account that is in none of your files. darb asked this trust whether {probe} may take on the role, and the answer was yes. Any new service account would get the same answer.",
     whereChange: "What to change",
-    whereBefore: "Before",
     whereAfter: "After",
+    whereAfterTf: "After, in Terraform",
+    whereHclReplace: "Put this block in place of the condition block at {place}:",
+    whereHclAdd: "Add this block inside the statement block at {place}:",
     whereVerified: "darb evaluated the change: darb-probe is refused.",
     whereKeeps: "These keep the role: {list}",
     wherePlaceholder: "No service account in your files uses this role: put yours in place of NAMESPACE and SERVICE_ACCOUNT.",
-    whereTfSub: "In Terraform: in this statement's condition block on {key}, set test to \"StringEquals\" and values to the exact service account.",
-    whereTfAdd: "In Terraform: add a condition block to this statement: test \"StringEquals\", variable {key}, values the exact service account.",
     whereBreaksTitle: "What may break",
     whereBreaks:
       "A pod whose service account is not listed loses this role: its AWS calls fail with AccessDenied. Before you apply, check who takes on the role (in CloudTrail: the AssumeRoleWithWebIdentity events for this role).",
@@ -58,19 +64,24 @@ extend({
     whereRead: "اقرأها (قراءة فقط)",
     whereStatement: "الجملة {n} من {of}",
     whereNoSid: "بلا Sid",
-    whereCause: "الجزء المظلَّل هو ما يُدخل حساب خدمة لم تُكتب هذه الثقة من أجله.",
+    whereCause: "السطر المظلل يسمح لأي حساب خدمة بتولي الدور.",
+    whereCurrent: "الحالي",
+    whereSumAny: "أي حساب خدمة، في أي namespace من العنقود، يستطيع تولّي الدور {role}، لأن سياسة الثقة تقبل النمط {pattern} بدل اسم حساب خدمة محدد.",
+    whereSumNs: "أي حساب خدمة في الـ namespace ‏{ns} يستطيع تولّي الدور {role}، لأن سياسة الثقة تقبل النمط {pattern} بدل اسم حساب خدمة محدد.",
+    whereSumPattern: "أي حساب خدمة يطابق النمط {pattern} يستطيع تولّي الدور {role}، لأن سياسة الثقة تقبل نمطاً بدل اسم حساب خدمة محدد.",
+    whereSumMissing: "أي حساب خدمة في العنقود يستطيع تولّي الدور {role}، لأن سياسة الثقة لا تتحقق من اسم حساب الخدمة (لا يوجد فيها شرط {sub}).",
     whereMissing: "لا شرط في هذه الجملة على {key}، فيمرّ أي حساب خدمة في العنقود.",
     whereProbeTitle: "ما darb-probe؟",
     whereProbe:
       "اسم اختباري اخترعه darb: حساب خدمة غير موجود في أي من ملفاتك. سأل darb سياسة الثقة هذه: هل تسمح لـ {probe} بتولّي الدور؟ فكان الجواب نعم. وسيكون الجواب نفسه لأي حساب خدمة جديد.",
     whereChange: "المطلوب تغييره",
-    whereBefore: "قبل",
     whereAfter: "بعد",
+    whereAfterTf: "بعد، في Terraform",
+    whereHclReplace: "ضع هذه الكتلة مكان كتلة condition في {place}:",
+    whereHclAdd: "أضف هذه الكتلة داخل كتلة statement في {place}:",
     whereVerified: "قيّم darb التغيير من جديد: يُرفض darb-probe.",
     whereKeeps: "ويبقى الدور متاحاً لـ: {list}",
     wherePlaceholder: "لا يوجد في ملفاتك حساب خدمة يستخدم هذا الدور: ضع حسابك مكان NAMESPACE و SERVICE_ACCOUNT.",
-    whereTfSub: "في Terraform: في كتلة condition الخاصة بـ {key} في هذه الجملة، اجعل test يساوي \"StringEquals\" و values اسم حساب الخدمة بالضبط.",
-    whereTfAdd: "في Terraform: أضف إلى هذه الجملة كتلة condition فيها test يساوي \"StringEquals\" و variable يساوي {key} و values اسم حساب الخدمة بالضبط.",
     whereBreaksTitle: "ما قد يتعطل",
     whereBreaks:
       "أي pod يعمل بحساب خدمة غير مذكور هنا سيفقد هذا الدور، وستفشل طلباته إلى AWS بخطأ AccessDenied. قبل التطبيق تحقّق ممن يتولّى الدور (في CloudTrail: أحداث AssumeRoleWithWebIdentity لهذا الدور).",
@@ -110,6 +121,7 @@ export function whereCard(f) {
     "section",
     { cls: "panel where-card" },
     el("div", { cls: "panel-head" }, el("h2", { cls: "section-title", text: t("whereTitle") })),
+    el("p", { cls: "where-summary" }, ...summary(w)),
     facts,
   );
   for (const s of w.statements || []) {
@@ -132,17 +144,7 @@ export function changeCard(f) {
   const c = w.change || {};
   const card = el("section", { cls: "panel fix-panel where-change" }, el("div", { cls: "panel-head" }, el("h2", { cls: "section-title", text: t("whereChange") })));
   for (const s of stmts) {
-    card.append(
-      el(
-        "div",
-        { cls: "before-after" },
-        el("div", { cls: "ba-side" }, el("h3", { cls: "fact-title", text: t("whereBefore") }), code(s.json, s.highlight, "del")),
-        el("div", { cls: "ba-side" }, el("h3", { cls: "fact-title", text: t("whereAfter") }), code(s.after, s.after_highlight, "add")),
-      ),
-    );
-    if (s.location && s.location.file) {
-      card.append(el("p", { cls: "aside-text" }, ...tx(s.missing ? "whereTfAdd" : "whereTfSub", { key: ltr(subKey(s), "mono") })));
-    }
+    card.append(s.hcl ? hclAfter(s.hcl) : el("div", { cls: "where-after" }, el("h3", { cls: "fact-title", text: t("whereAfter") }), code(s.after, s.after_highlight, "add")));
   }
   if (c.verified) {
     card.append(el("p", { cls: "verified where-verified", text: t("whereVerified") }));
@@ -162,7 +164,7 @@ function statement(s) {
   const head = el(
     "div",
     { cls: "where-stmt-head" },
-    el("h3", { cls: "fact-title" }, ...tx("whereStatement", { n: s.index + 1, of: s.of })),
+    el("h3", { cls: "fact-title" }, t("whereCurrent"), " · ", ...tx("whereStatement", { n: s.index + 1, of: s.of })),
     s.sid ? ltr("Sid: " + s.sid, "mono") : el("span", { cls: "hint", text: t("whereNoSid") }),
   );
   const note = s.missing ? el("p", { cls: "aside-text" }, ...tx("whereMissing", { key: ltr(s.missing, "mono") })) : el("p", { cls: "aside-text", text: t("whereCause") });
@@ -191,13 +193,39 @@ function quote(a) {
   return /^[\w./:=@+,-]+$/.test(a) ? a : "'" + String(a).replaceAll("'", "'\\''") + "'";
 }
 
-// subKey: the :sub condition key a statement's change names (its Missing
-// key, or the last of its marked lines' keys).
-function subKey(s) {
-  if (s.missing) {
-    return s.missing;
+// hclAfter: the change as the Terraform file writes it: where it goes
+// (the condition block it replaces, or the statement block to add it to)
+// and the block, its new lines marked (a replacement keeps the variable
+// as written).
+function hclAfter(h) {
+  const lines = String(h.text).split("\n");
+  const marks = lines.map((l, i) => (!h.replace || /^\s*(test|values)\s*=/.test(l) ? i + 1 : 0)).filter(Boolean);
+  return el(
+    "div",
+    { cls: "where-after" },
+    el("h3", { cls: "fact-title", text: t("whereAfterTf") }),
+    el("p", { cls: "aside-text" }, ...tx(h.replace ? "whereHclReplace" : "whereHclAdd", { place: fileLine(h.location) })),
+    code(h.text, marks, "add"),
+  );
+}
+
+// summary: who can take on the role and why, in plain words, from the
+// report's own facts (the patterns that let them in, or the :sub
+// condition the statement lacks).
+function summary(w) {
+  const role = ltr(String(w.resource).split("/").pop(), "mono");
+  const stmts = w.statements || [];
+  if (stmts.some((s) => s.missing)) {
+    return tx("whereSumMissing", { role, sub: ltr(":sub", "mono") });
   }
-  const lines = String(s.after).split("\n");
-  const m = (s.after_highlight || []).map((n) => /^\s*"([^"]+)":/.exec(lines[n - 1] || "")).find(Boolean);
-  return m ? m[1] : ":sub";
+  const p = stmts.flatMap((s) => s.admits || [])[0] || "";
+  const pattern = ltr(p, "mono");
+  const m = /^system:serviceaccount:([^:]*):(.*)$/.exec(p);
+  if (p === "*" || (m && m[1] === "*" && m[2] === "*")) {
+    return tx("whereSumAny", { role, pattern });
+  }
+  if (m && m[2] === "*" && !/[*?]/.test(m[1])) {
+    return tx("whereSumNs", { role, pattern, ns: ltr(m[1], "mono") });
+  }
+  return tx("whereSumPattern", { role, pattern });
 }

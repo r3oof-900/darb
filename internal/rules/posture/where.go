@@ -69,13 +69,15 @@ func trustWhere(in *rules.Input, t *model.TrustRelationship, role *model.Princip
 func whereStatement(doc *model.PolicyDocument, s *model.Statement, c *model.Cluster, subjects []string) (rules.WhereStatement, *model.StatementInput) {
 	before := s.Input()
 	ws := rules.WhereStatement{Index: s.Index(), Of: len(doc.Statements()), Sid: s.Sid(), JSON: statementJSON(before)}
-	if l, ok := doc.StatementSource(s.Index()); ok {
-		ws.Location = l
-	}
+	src, written := doc.StatementSource(s.Index())
+	ws.Location = src.Location
 	causes, key, hasSub := subConditions(before.Conditions, c)
 	switch {
 	case len(causes) > 0:
 		ws.Highlight = highlight(ws.JSON, key)
+		for _, i := range causes {
+			ws.Admits = append(ws.Admits, before.Conditions[i].Values()...)
+		}
 	case !hasSub:
 		ws.Missing = key
 	default:
@@ -91,7 +93,50 @@ func whereStatement(doc *model.PolicyDocument, s *model.Statement, c *model.Clus
 	after.Conditions = append(after.Conditions, model.NewCondition("StringEquals", key, subjects))
 	ws.After = statementJSON(after)
 	ws.AfterHighlight = highlight(ws.After, key)
+	if written {
+		ws.HCL = conditionHCL(&src, before.Conditions, causes, key, subjects)
+	}
 	return ws, after
+}
+
+// conditionHCL: the change as a Terraform condition block, only from what
+// the file says: the block that causes it replaced, its variable kept as
+// written; or, for a missing :sub, a block added whose variable is the
+// :aud block's as written, ":aud" made ":sub". Nil when the file does
+// not say (no condition blocks, the variable not known as written, or
+// more than one block to change).
+func conditionHCL(src *model.StatementSource, conds []model.Condition, causes []int, key string, subjects []string) *rules.WhereHCL {
+	if !strings.Contains(src.Location.Address(), "aws_iam_policy_document") {
+		return nil
+	}
+	var found []model.ConditionSource
+	variable := ""
+	replace := len(causes) > 0
+	for i := range src.Conditions {
+		cs := &src.Conditions[i]
+		switch {
+		case replace && cs.Variable == key && cs.Test == conds[causes[0]].Operator():
+			found = append(found, *cs)
+			variable = cs.VariableText
+		case !replace && strings.HasSuffix(strings.ToLower(cs.Variable), ":aud") && key == cs.Variable[:len(cs.Variable)-len(":aud")]+":sub" && strings.HasSuffix(cs.VariableText, `:aud"`):
+			found = append(found, *cs)
+			variable = strings.TrimSuffix(cs.VariableText, `:aud"`) + `:sub"`
+		}
+	}
+	if len(found) != 1 || variable == "" || len(causes) > 1 {
+		return nil
+	}
+	vals := make([]string, len(subjects))
+	for i, s := range subjects {
+		q, _ := json.Marshal(s)
+		vals[i] = string(q)
+	}
+	text := "condition {\n  test     = \"StringEquals\"\n  variable = " + variable + "\n  values   = [" + strings.Join(vals, ", ") + "]\n}"
+	h := &rules.WhereHCL{Text: text, Location: src.Location, Replace: replace}
+	if replace {
+		h.Location = found[0].Location
+	}
+	return h
 }
 
 // subConditions: the conditions on the issuer's :sub key whose value is a

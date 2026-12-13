@@ -13,7 +13,7 @@ import (
 
 // whereOf runs DARB-POST-001 on one role and its trust and returns the
 // finding's Where (failing unless there is exactly one finding).
-func whereOf(t *testing.T, role *model.Principal, trust string, srcs []model.SourceLocation, sas ...*model.ServiceAccount) (*rules.Finding, *rules.Where) {
+func whereOf(t *testing.T, role *model.Principal, trust string, srcs []model.StatementSource, sas ...*model.ServiceAccount) (*rules.Finding, *rules.Where) {
 	t.Helper()
 	d, err := iampolicy.Parse([]byte(trust), &iampolicy.Options{ID: "trust", Kind: model.PolicyResource, StatementSources: srcs})
 	if err != nil {
@@ -75,7 +75,7 @@ func TestWhereLiveWildcard(t *testing.T) {
 		t.Fatalf("statements %+v", w.Statements)
 	}
 	s := w.Statements[0]
-	if s.Index != 1 || s.Of != 2 || s.Sid != "Any" || !s.Location.IsZero() || s.Missing != "" {
+	if s.Index != 1 || s.Of != 2 || s.Sid != "Any" || !s.Location.IsZero() || s.Missing != "" || s.HCL != nil || !slices.Equal(s.Admits, []string{"system:serviceaccount:*:*"}) {
 		t.Errorf("statement %+v", s)
 	}
 	if m := marked(s.JSON, s.Highlight); len(m) != 1 || !strings.Contains(m[0], `"oidc.example/id/X:sub": "system:serviceaccount:*:*"`) {
@@ -107,7 +107,11 @@ func TestWhereFileAudOnly(t *testing.T) {
 	role := model.NewPrincipal(model.KindIAMRole, "arn:aws:iam::111122223333:role/r", "111122223333", &src)
 	trust := `{"Version":"2012-10-17","Statement":[{"Effect":"Allow",` + federated + `,"Condition":{"StringEquals":{"oidc.example/id/X:aud":"sts.amazonaws.com"}}}]}`
 	stmt := model.FileLocation("terraform/trust.tf", 2, 18, "data.aws_iam_policy_document.t")
-	_, w := whereOf(t, role, trust, []model.SourceLocation{stmt})
+	aud := model.ConditionSource{
+		Test: "StringEquals", Variable: "oidc.example/id/X:aud", VariableText: "\"${local.oidc_host}:aud\"",
+		Location: model.FileLocation("terraform/trust.tf", 8, 12, "data.aws_iam_policy_document.t"),
+	}
+	_, w := whereOf(t, role, trust, []model.StatementSource{{Location: stmt, Conditions: []model.ConditionSource{aud}}})
 	if len(w.Console) != 0 || len(w.Read) != 0 {
 		t.Errorf("console %q read %q for a file", w.Console, w.Read)
 	}
@@ -115,11 +119,16 @@ func TestWhereFileAudOnly(t *testing.T) {
 		t.Fatalf("statements %+v", w.Statements)
 	}
 	s := w.Statements[0]
-	if s.Index != 0 || s.Of != 1 || s.Sid != "" || s.Missing != "oidc.example/id/X:sub" || len(s.Highlight) != 0 || s.Location != stmt {
+	if s.Index != 0 || s.Of != 1 || s.Sid != "" || s.Missing != "oidc.example/id/X:sub" || len(s.Highlight) != 0 || len(s.Admits) != 0 || s.Location != stmt {
 		t.Errorf("statement %+v", s)
 	}
 	if !strings.Contains(s.After, `"oidc.example/id/X:sub": "`+placeholderSubject+`"`) || !strings.Contains(s.After, `"oidc.example/id/X:aud": "sts.amazonaws.com"`) {
 		t.Errorf("after:\n%s", s.After)
+	}
+	// Added to the statement block, the variable the :aud block's as written.
+	want := "condition {\n  test     = \"StringEquals\"\n  variable = \"${local.oidc_host}:sub\"\n  values   = [\"" + placeholderSubject + "\"]\n}"
+	if h := s.HCL; h == nil || h.Replace || h.Location != stmt || h.Text != want {
+		t.Errorf("hcl %+v, want text\n%s", h, want)
 	}
 	if len(w.Keeps) != 0 || !w.Placeholder || !w.Verified {
 		t.Errorf("change: keeps %q placeholder %v verified %v", w.Keeps, w.Placeholder, w.Verified)
@@ -136,6 +145,39 @@ func TestRoleName(t *testing.T) {
 	} {
 		if got := roleName(arn); got != want {
 			t.Errorf("roleName(%q) = %q, want %q", arn, got, want)
+		}
+	}
+}
+
+// A wildcard :sub in a condition block: the block is replaced, its
+// variable kept as written; with no condition block, or the variable not
+// known as written (a plan), no HCL.
+func TestWhereHCLReplace(t *testing.T) {
+	src := model.FileLocation("terraform/role.tf", 1, 4, "aws_iam_role.r")
+	role := model.NewPrincipal(model.KindIAMRole, "arn:aws:iam::111122223333:role/r", "111122223333", &src)
+	trust := `{"Version":"2012-10-17","Statement":[{"Effect":"Allow",` + federated + `,"Condition":{"StringLike":{"oidc.example/id/X:sub":"system:serviceaccount:*:*"}}}]}`
+	stmt := model.FileLocation("terraform/trust.tf", 2, 18, "data.aws_iam_policy_document.t")
+	block := model.FileLocation("terraform/trust.tf", 8, 12, "data.aws_iam_policy_document.t")
+	api := &model.ServiceAccount{Namespace: "payments", Name: "api", RoleARN: role.Identity(), Audience: "sts.amazonaws.com"}
+	for name, c := range map[string]struct {
+		conds []model.ConditionSource
+		want  string
+	}{
+		"as written": {
+			[]model.ConditionSource{{Test: "StringLike", Variable: "oidc.example/id/X:sub", VariableText: "\"${local.host}:sub\"", Location: block}},
+			"condition {\n  test     = \"StringEquals\"\n  variable = \"${local.host}:sub\"\n  values   = [\"system:serviceaccount:payments:api\"]\n}",
+		},
+		"not written":   {[]model.ConditionSource{{Test: "StringLike", Variable: "oidc.example/id/X:sub", Location: block}}, ""},
+		"no blocks":     {nil, ""},
+		"another block": {[]model.ConditionSource{{Test: "StringEquals", Variable: "oidc.example/id/X:sub", VariableText: "\"x:sub\"", Location: block}}, ""},
+	} {
+		_, w := whereOf(t, role, trust, []model.StatementSource{{Location: stmt, Conditions: c.conds}}, &model.ServiceAccount{Namespace: api.Namespace, Name: api.Name, RoleARN: api.RoleARN, Audience: api.Audience})
+		h := w.Statements[0].HCL
+		switch {
+		case c.want == "" && h != nil:
+			t.Errorf("%s: hcl %+v, want none", name, h)
+		case c.want != "" && (h == nil || !h.Replace || h.Location != block || h.Text != c.want):
+			t.Errorf("%s: hcl %+v, want\n%s", name, h, c.want)
 		}
 	}
 }

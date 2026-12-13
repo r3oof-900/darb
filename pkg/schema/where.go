@@ -31,15 +31,28 @@ type WhereStatement struct {
 	Sid   string `json:"sid,omitempty"`
 	// JSON: the statement as IAM JSON; Highlight: the lines of JSON (from
 	// 1) that cause the finding; Missing: the condition key whose absence
-	// causes it.
-	JSON      string `json:"json"`
-	Highlight []int  `json:"highlight,omitempty"`
-	Missing   string `json:"missing,omitempty"`
+	// causes it; Admits: the patterns of the conditions that cause it.
+	JSON      string   `json:"json"`
+	Highlight []int    `json:"highlight,omitempty"`
+	Missing   string   `json:"missing,omitempty"`
+	Admits    []string `json:"admits,omitempty"`
 	// Location: where the statement is written, when the files say.
 	Location *Location `json:"location,omitempty"`
 	// After: the statement changed; AfterHighlight: its changed lines.
 	After          string `json:"after,omitempty"`
 	AfterHighlight []int  `json:"after_highlight,omitempty"`
+	// HCL: the change as the Terraform file writes it, when the file says
+	// how.
+	HCL *WhereHCL `json:"hcl,omitempty"`
+}
+
+// WhereHCL is a change as a Terraform condition block: Text; Location:
+// the condition block it replaces (Replace), or the statement block it is
+// added to.
+type WhereHCL struct {
+	Text     string    `json:"text"`
+	Location *Location `json:"location"`
+	Replace  bool      `json:"replace"`
 }
 
 // WhereChange is what a Where's change keeps. Keeps: the subjects of the input that use the resource and

@@ -136,7 +136,7 @@ func (n *norm) parsePolicy(r *tfraw.Resource, id string, kind model.PolicyKind, 
 // parsePolicyAt is parsePolicy with where each statement is written
 // (statementSources), kept only when there are no more of them than
 // statements.
-func (n *norm) parsePolicyAt(r *tfraw.Resource, id string, kind model.PolicyKind, text string, ok bool, stmts []model.SourceLocation) *model.PolicyDocument {
+func (n *norm) parsePolicyAt(r *tfraw.Resource, id string, kind model.PolicyKind, text string, ok bool, stmts []model.StatementSource) *model.PolicyDocument {
 	s := src(r)
 	if from, merged := n.incomplete[text]; ok && merged {
 		text = n.withUnknownStatements(text, from+".merged", kind == model.PolicyResource)
@@ -166,11 +166,12 @@ func (n *norm) unknownDoc(id string, kind model.PolicyKind, s *model.SourceLocat
 
 // statementSources: where each statement of the policy written as v is,
 // when the files say: the statement blocks of the data
-// "aws_iam_policy_document" v references (.json), or the elements of a
-// jsonencode'd Statement list. Nil when they do not (a plan, a heredoc, a
-// dynamic block, or a jsonencode value read whole, whose elements carry
-// only its own position): the policy's source is then all that is known.
-func (n *norm) statementSources(root string, v *tfraw.Value) []model.SourceLocation {
+// "aws_iam_policy_document" v references (.json), with their condition
+// blocks, or the elements of a jsonencode'd Statement list. Nil when they
+// do not (a plan, a heredoc, a dynamic block, or a jsonencode value read
+// whole, whose elements carry only its own position): the policy's source
+// is then all that is known.
+func (n *norm) statementSources(root string, v *tfraw.Value) []model.StatementSource {
 	if v == nil {
 		return nil
 	}
@@ -180,35 +181,74 @@ func (n *norm) statementSources(root string, v *tfraw.Value) []model.SourceLocat
 		if t == nil || t.Type != "aws_iam_policy_document" {
 			return nil
 		}
-		return elementSources(attr(t, "statement"), t.Address, nil)
+		return n.elementSources(root, attr(t, "statement"), t.Address, nil)
 	case v.Kind == tfraw.KObject && v.Obj != nil:
 		st, _ := v.Obj.Get("Statement")
-		return elementSources(st, "", &v.Pos)
+		return n.elementSources(root, st, "", &v.Pos)
 	}
 	return nil
 }
 
 // elementSources: the position of each element of list (one object: its
-// own), or nil when one is not an object written in a file, or carries
-// only the position of the value around it (whole).
-func elementSources(list *tfraw.Value, address string, whole *tfraw.Pos) []model.SourceLocation {
+// own) and of its condition blocks, or nil when one is not an object
+// written in a file, or carries only the position of the value around it
+// (whole).
+func (n *norm) elementSources(root string, list *tfraw.Value, address string, whole *tfraw.Pos) []model.StatementSource {
+	items := objects(list)
+	if items == nil {
+		return nil
+	}
+	out := make([]model.StatementSource, 0, len(items))
+	for _, it := range items {
+		if !written(it) || (whole != nil && it.Pos == *whole) {
+			return nil
+		}
+		s := model.StatementSource{Location: model.FileLocation(it.Pos.File, it.Pos.StartLine, it.Pos.EndLine, address)}
+		if address != "" {
+			s.Conditions = n.conditionSources(root, it.Obj, address)
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// conditionSources: a statement block's condition blocks as written; nil
+// unless every one is written in a file.
+func (n *norm) conditionSources(root string, st *tfraw.Object, address string) []model.ConditionSource {
+	v, _ := st.Get("condition")
+	blocks := objects(v)
+	out := make([]model.ConditionSource, 0, len(blocks))
+	for _, b := range blocks {
+		if !written(b) {
+			return nil
+		}
+		test, _ := n.str(root, valueOf(b.Obj, "test"))
+		variable, _ := n.str(root, valueOf(b.Obj, "variable"))
+		out = append(out, model.ConditionSource{
+			Test: test, Variable: variable, VariableText: valueOf(b.Obj, "variable").Src,
+			Location: model.FileLocation(b.Pos.File, b.Pos.StartLine, b.Pos.EndLine, address),
+		})
+	}
+	return out
+}
+
+// objects: the objects of a list of blocks or elements (one object: it);
+// nil for anything else.
+func objects(list *tfraw.Value) []*tfraw.Value {
 	if list == nil {
 		return nil
 	}
-	items := list.List
 	switch list.Kind {
 	case tfraw.KObject:
-		items = []*tfraw.Value{list}
+		return []*tfraw.Value{list}
 	case tfraw.KList:
+		return list.List
 	case tfraw.KNull, tfraw.KString, tfraw.KNumber, tfraw.KBool, tfraw.KRef, tfraw.KTemplate, tfraw.KUnresolved, tfraw.KUnknownAfterApply:
-		return nil
 	}
-	out := make([]model.SourceLocation, 0, len(items))
-	for _, it := range items {
-		if it.Kind != tfraw.KObject || it.Pos.File == "" || it.Pos.StartLine == 0 || (whole != nil && it.Pos == *whole) {
-			return nil
-		}
-		out = append(out, model.FileLocation(it.Pos.File, it.Pos.StartLine, it.Pos.EndLine, address))
-	}
-	return out
+	return nil
+}
+
+// written: an object with a position in a file.
+func written(v *tfraw.Value) bool {
+	return v.Kind == tfraw.KObject && v.Obj != nil && v.Pos.File != "" && v.Pos.StartLine > 0
 }

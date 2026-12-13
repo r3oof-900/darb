@@ -41,13 +41,27 @@ type WhereStatement struct {
 	Index, Of int
 	Sid       string
 	// JSON: the statement as IAM JSON; Highlight: the lines of JSON (from
-	// 1) that cause it; Missing: the condition key whose absence causes it.
+	// 1) that cause it; Missing: the condition key whose absence causes it;
+	// Admits: the patterns of the conditions that cause it.
 	JSON      string
 	Highlight []int
 	Missing   string
+	Admits    []string
 	// Location: where the statement is written, when the files say.
 	Location model.SourceLocation
 	// After: the statement changed; AfterHighlight: its changed lines.
 	After          string
 	AfterHighlight []int
+	// HCL: the change as the Terraform file writes it, when the file says
+	// how (a condition block of a data "aws_iam_policy_document").
+	HCL *WhereHCL
+}
+
+// WhereHCL is a change as a Terraform condition block: Text; Location: the
+// condition block it replaces (Replace), or the statement block it is
+// added to.
+type WhereHCL struct {
+	Text     string
+	Location model.SourceLocation
+	Replace  bool
 }

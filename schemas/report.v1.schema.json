@@ -104,9 +104,20 @@
         "json": {"type": "string"},
         "highlight": {"type": "array", "items": {"type": "integer", "minimum": 1}},
         "missing": {"type": "string"},
+        "admits": {"description": "The patterns of the conditions that cause it.", "type": "array", "items": {"type": "string"}},
         "location": {"$ref": "#/$defs/location"},
         "after": {"type": "string"},
-        "after_highlight": {"type": "array", "items": {"type": "integer", "minimum": 1}}
+        "after_highlight": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+        "hcl": {
+          "description": "The change as a Terraform condition block, when the file says how: it replaces the condition block at location (replace), or is added to the statement block at location.",
+          "type": "object", "additionalProperties": false,
+          "required": ["text", "location", "replace"],
+          "properties": {
+            "text": {"type": "string"},
+            "location": {"$ref": "#/$defs/location"},
+            "replace": {"type": "boolean"}
+          }
+        }
       }
     },
     "factors": {

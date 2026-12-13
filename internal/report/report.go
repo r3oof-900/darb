@@ -196,8 +196,11 @@ func where(w *rules.Where) *schema.Where {
 		s := &w.Statements[i]
 		out.Statements = append(out.Statements, schema.WhereStatement{
 			Index: s.Index, Of: s.Of, Sid: s.Sid, JSON: s.JSON, Highlight: s.Highlight, Missing: s.Missing,
-			Location: location(&s.Location), After: s.After, AfterHighlight: s.AfterHighlight,
+			Location: location(&s.Location), After: s.After, AfterHighlight: s.AfterHighlight, Admits: s.Admits,
 		})
+		if h := s.HCL; h != nil {
+			out.Statements[i].HCL = &schema.WhereHCL{Text: h.Text, Location: location(&h.Location), Replace: h.Replace}
+		}
 	}
 	return out
 }

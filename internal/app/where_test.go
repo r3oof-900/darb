@@ -62,6 +62,16 @@ func TestWhereFromTerraform(t *testing.T) {
 				if c == nil || !c.Verified || c.Placeholder || len(c.Keeps) != 1 || c.Keeps[0] != "system:serviceaccount:payments:api" {
 					t.Errorf("change %+v", c)
 				}
+				// The change as the file writes it: the variable as written
+				// (a local), the block replaced or, for :aud only, added
+				// to the statement block.
+				h := s.HCL
+				if h == nil || h.Replace == missing || !strings.Contains(h.Text, `variable = "${local.oidc_host}:sub"`) ||
+					!strings.Contains(h.Text, `values   = ["system:serviceaccount:payments:api"]`) || h.Location == nil || h.Location.File != "terraform/trust.tf" {
+					t.Errorf("hcl %+v", h)
+				} else if h.Replace && !strings.HasPrefix(strings.TrimSpace(lines[h.Location.StartLine-1]), "condition {") {
+					t.Errorf("hcl replaces line %d: %q", h.Location.StartLine, lines[h.Location.StartLine-1])
+				}
 				if !strings.Contains(s.After, `:sub": "system:serviceaccount:payments:api"`) {
 					t.Errorf("after:\n%s", s.After)
 				}

@@ -256,10 +256,10 @@ type PolicyInput struct {
 	Version    string
 	Source     SourceLocation
 	Statements []*StatementInput
-	// StatementSources: where statement i is written, when the input says
-	// (a Terraform statement block or jsonencode element); shorter than
-	// Statements, or nil, where it does not.
-	StatementSources []SourceLocation
+	// StatementSources: where statement i is written, and its conditions,
+	// when the input says (a Terraform statement block or jsonencode
+	// element); shorter than Statements, or nil, where it does not.
+	StatementSources []StatementSource
 }
 
 // PolicyDocument is an immutable policy.
@@ -269,7 +269,7 @@ type PolicyDocument struct {
 	version     string
 	source      SourceLocation
 	statements  []*Statement
-	stmtSources []SourceLocation
+	stmtSources []StatementSource
 }
 
 // NewPolicyDocument validates in. Resource-based policies and RCPs require a
@@ -315,11 +315,13 @@ func (d *PolicyDocument) Source() *SourceLocation { s := d.source; return &s }
 
 // StatementSource returns where statement i is written, when the input
 // said (false otherwise: the policy's Source is all that is known).
-func (d *PolicyDocument) StatementSource(i int) (SourceLocation, bool) {
-	if i < 0 || i >= len(d.stmtSources) || d.stmtSources[i].IsZero() {
-		return SourceLocation{}, false
+func (d *PolicyDocument) StatementSource(i int) (StatementSource, bool) {
+	if i < 0 || i >= len(d.stmtSources) || d.stmtSources[i].Location.IsZero() {
+		return StatementSource{}, false
 	}
-	return d.stmtSources[i], true
+	s := d.stmtSources[i]
+	s.Conditions = slices.Clone(s.Conditions)
+	return s, true
 }
 
 // Statements returns the statements in document order.

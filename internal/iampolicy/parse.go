@@ -21,7 +21,7 @@ type Options struct {
 	Placeholders bool
 	// StatementSources: where each statement is written, when the caller
 	// knows (model.PolicyInput.StatementSources).
-	StatementSources []model.SourceLocation
+	StatementSources []model.StatementSource
 }
 
 // ErrReservedText is returned when a document contains darb's reserved

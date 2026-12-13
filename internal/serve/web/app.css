@@ -3145,8 +3145,9 @@ abbr.term { text-decoration: underline dotted; cursor: help; }
 .where-code .code-line.hl.add { background: var(--good-soft); border-inline-start-color: var(--good); }
 .where-probe { padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); display: flex; flex-direction: column; gap: 6px; line-height: 1.7; }
 .where-probe p { margin: 0; }
-.before-after { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.ba-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.where-after { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.where-after .aside-text { margin: 0; }
+.where-summary { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.8; }
 .where-warn { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--amber); background: var(--amber-soft); display: flex; flex-direction: column; gap: 6px; line-height: 1.7; }
 .where-warn p { margin: 0; }
 .where-warn .fact-title { color: var(--amber); }
