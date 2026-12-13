@@ -2,15 +2,59 @@ package app
 
 import "path/filepath"
 
-// namedPath returns a path named in --terraform or --plan (a plan or its
-// configuration directory) as the scan reads it (#71). A relative path is
-// returned as it is. An absolute path under the root is the same input as
-// its path relative to the root, so the report, its digests and its
-// fingerprints do not depend on how the input was named. One outside the
-// root keeps its absolute path, slash-separated: a Terraform directory is
-// read where it is (as one named by "../"), a plan stays confined to the
-// root and is refused.
-func namedPath(root, p string) string {
+// NamePaths names the input paths as the scan reads them (#71). Load calls
+// it before anything reads them, and everything after Load (Remediate:
+// the patch, copyInputs, the rescan) reads the same names. It sets new
+// slices; it does not write into the caller's.
+//
+// A relative path stays as it is. An absolute path under the root becomes
+// its path relative to the root, so the report, its digests, its
+// fingerprints (Terraform IDs carry the path) and a remediation are those
+// of the relative path. An absolute path outside the root stays absolute:
+// a Terraform directory is read where it is (as one named by "../"),
+// slash-separated; a plan stays confined to the root and is refused;
+// --k8s and --aws-snapshot read it as given (items 6 and 46).
+func (in *Inputs) NamePaths() {
+	in.TerraformDirs = each(in.TerraformDirs, func(d string) string { return terraformPath(in.Root, d) })
+	in.TerraformPlans = each(in.TerraformPlans, func(p PlanInput) PlanInput {
+		p.Path = terraformPath(in.Root, p.Path)
+		if p.ConfigDir != "" {
+			p.ConfigDir = terraformPath(in.Root, p.ConfigDir)
+		}
+		return p
+	})
+	in.K8sDirs = each(in.K8sDirs, func(k K8sDir) K8sDir {
+		k.Path = underRoot(in.Root, k.Path)
+		return k
+	})
+	in.AWSSnapshots = each(in.AWSSnapshots, func(s string) string { return underRoot(in.Root, s) })
+}
+
+// each: a new slice of f of every element (nil for nil).
+func each[T any](in []T, f func(T) T) []T {
+	if in == nil {
+		return nil
+	}
+	out := make([]T, len(in))
+	for i, v := range in {
+		out[i] = f(v)
+	}
+	return out
+}
+
+// terraformPath: underRoot, and an absolute path left outside the root
+// slash-separated (its resources' locations are written from it).
+func terraformPath(root, p string) string {
+	p = underRoot(root, p)
+	if full := filepath.FromSlash(p); filepath.IsAbs(full) {
+		return filepath.ToSlash(filepath.Clean(full))
+	}
+	return p
+}
+
+// underRoot: an absolute path under the root as its slash-separated path
+// relative to the root; any other path as it is.
+func underRoot(root, p string) string {
 	full := filepath.FromSlash(p)
 	if !filepath.IsAbs(full) {
 		return p
@@ -18,7 +62,7 @@ func namedPath(root, p string) string {
 	full = filepath.Clean(full)
 	base, err := filepath.Abs(root)
 	if err != nil {
-		return filepath.ToSlash(full)
+		return p
 	}
 	if rel, ok := relUnder(base, full); ok {
 		return filepath.ToSlash(rel)
@@ -32,7 +76,7 @@ func namedPath(root, p string) string {
 			return filepath.ToSlash(rel)
 		}
 	}
-	return filepath.ToSlash(full)
+	return p
 }
 
 // relUnder: full relative to base, when it is base or below it.
