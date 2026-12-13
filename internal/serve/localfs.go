@@ -267,6 +267,10 @@ func (s *Server) checkLocal(l *LocalInputs) error {
 			if err != nil {
 				return err
 			}
+			// A plan is read as resolved: the path checked is the path opened.
+			if kind == kindJSON && !jsonText(filepath.Join(root, filepath.FromSlash(rel))) {
+				return &errLocal{rel + " is not a plan in JSON (terraform show -json): a binary plan is not read from the page"}
+			}
 			l.Dir, ps[i] = root, rel
 		}
 		return nil
@@ -274,11 +278,6 @@ func (s *Server) checkLocal(l *LocalInputs) error {
 	for _, e := range []error{each(l.Terraform, kindDir), each(l.K8s, kindDir), each(l.Snapshots, kindDir), each(l.Plans, kindJSON)} {
 		if e != nil {
 			return e
-		}
-	}
-	for _, p := range l.Plans {
-		if !jsonText(filepath.Join(l.Dir, filepath.FromSlash(p))) {
-			return &errLocal{p + " is not a plan in JSON (terraform show -json): a binary plan is not read from the page"}
 		}
 	}
 	one := func(p *string, kind string) error {

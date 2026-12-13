@@ -228,6 +228,11 @@ func TestPanelPathsStayBelowAllowDir(t *testing.T) {
 			t.Errorf("scan %s: %d %s", p, code, data)
 		}
 	}
+	// A plan that is not JSON text (a binary plan would need terraform).
+	writeTestFile(t, filepath.Join(dir, "binary.json"), "\x00tfplan")
+	if code, data, _ := c.call(http.MethodPost, "/api/v1/scans", `{"local":{"root":0,"terraform":["terraform"],"plans":["binary.json"]}}`); code != http.StatusBadRequest || !strings.Contains(string(data), "not a plan in JSON") {
+		t.Errorf("a binary plan: %d %s", code, data)
+	}
 	// A file where a directory is expected, and a root that does not exist.
 	if code, _, _ := c.call(http.MethodPost, "/api/v1/scans", `{"local":{"root":0,"terraform":["terraform/role.tf"]}}`); code != http.StatusBadRequest {
 		t.Errorf("a file as the Terraform directory: %d", code)
