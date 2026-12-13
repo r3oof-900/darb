@@ -54,7 +54,9 @@ type AccountPublicAccessBlock struct {
 	// reject new public ACLs and policies (S3 User Guide › Blocking public
 	// access to your Amazon S3 storage).
 	BlockPublicAcls, IgnorePublicAcls, BlockPublicPolicy, RestrictPublicBuckets Tri
-	Source                                                                      SourceLocation
+	// Settings: where each of the four is written (Settings).
+	Settings Settings
+	Source   SourceLocation
 }
 
 // Off reports whether all four settings are known off (an account with no
@@ -169,7 +171,10 @@ type NodeGroup struct {
 	HTTPTokens   string // "required", "optional", or "" when unknown
 	HopLimit     int    // 0 when unknown
 	HTTPEndpoint string // "enabled", "disabled", or "" when unknown
-	Source       SourceLocation
+	// Settings: where the IMDS settings are written (the launch template's
+	// metadata_options), by name (Settings).
+	Settings Settings
+	Source   SourceLocation
 }
 
 // RBACRule is one Kubernetes RBAC rule.

@@ -157,6 +157,7 @@ func build(in *rules.Input, p *paths.Pair, s *selection, jewels int) rules.Findi
 	annotate(in, p, s, &res, &f)
 	f.Hops = hops(g, primary, res.Ways)
 	f.Branches = branches(g, primary, p.Jewel, res.Ways)
+	f.Where = pathWhere(in, primary, res.Ways, new(in.Entries[p.Entry]))
 	if len(f.WorstCasePath) > 0 {
 		f.WorstCaseHops = hops(g, worst, res.Ways)
 	}

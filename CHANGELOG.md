@@ -5,9 +5,45 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
-## Unreleased
+## v0.4.0 (2026-12-14)
+
+"Where is the problem" for every rule, a risk matrix of the paths, and an
+advisory NIST SP 800-53 mapping on the rules page. Additive only: the
+findings, fingerprints, scores and exit codes are unchanged, and
+`darb-report/v1` keeps its shape (the new `where` fields are optional).
 
 ### Added
+
+- Every rule states `where` (additive, optional): `DARB-PATH-002` and
+  `DARB-PATH-003` as `DARB-PATH-001` does, and `DARB-POST-002` to
+  `DARB-POST-010` with `where.settings`: each setting that causes the
+  finding, its value now and the value the rule passes with, the line that
+  writes it (`http_tokens` in the launch template, the four account
+  settings, `restrict_public_buckets` in its block; a Terraform plan value
+  has no line and says none), or the documented default a setting took
+  when no file writes it, and the change as that line in HCL or as the
+  YAML to add under the kind's pod spec. A Kubernetes field has no line of
+  its own in darb's inputs: the card names where the object is defined.
+  `where.rbac` names the grants that give a mounted token its permissions
+  (`DARB-POST-004`); `where.reach` the entry points that reach a broad
+  grant (`DARB-POST-008`), whose statements mark their `Resource` or
+  `Principal` line and say which one is too broad (`scope`). For a
+  resource read from an account: the Console page and read-only AWS CLI
+  or kubectl commands; the root user's active key (`DARB-POST-009`) with
+  its creation and last-use dates.
+- `darb serve`: the "Where is the problem" card for all thirteen rules,
+  in English and Arabic, in the style of `DARB-POST-001`'s: one sentence
+  saying what is wrong, the setting now and wanted, where it is written,
+  and only the line or block to add.
+- `darb serve`: a risk matrix of the paths on the overview (and of one
+  path in its technical details): likelihood across, impact up, both the
+  engine's own factors, over the severity bands drawn exactly
+  (score = likelihood × impact ÷ 1000; critical from 700, high from 450,
+  medium from 250, low from 100). A path raised to high because it takes
+  over an administrator is ringed and says so.
+- `darb serve`: the rules page maps each rule to NIST SP 800-53 Rev. 5
+  controls, marked "Advisory mapping": a guide, not a compliance
+  assessment, and in no report.
 
 - `darb-report/v1`: an optional `where` on a finding (additive; no other
   field, fingerprint or score changes). It says where the problem is
@@ -26,6 +62,29 @@ these.
   (who can do what and why, in one sentence, then the statement as it is)
   and the change after it, in HCL for Terraform, in the simple view, in English and
   Arabic (account IDs masked).
+- `DARB-PATH-001` states `where` too (additive, optional): `start`, how
+  the attacker starts (the entry's reason), `exposures`, the Service or
+  Ingress that exposes the first workload and where it is defined (or the
+  read-only kubectl command that shows it), and `steps`, each edge of the
+  path, a derived read drawn as the read, the decrypt and the key that
+  protects the data. A step has the actions it grants, its granting
+  statements (each with its policy and kind, and its file and lines, the
+  policy's own block, `default` for a documented default written in no
+  file, or for an account the Console page and read-only commands), where
+  a Kubernetes object is defined, and `cut`: the change the fix makes to it
+  and who uses the principal that loses it. The serve card says where the
+  attacker starts and what data they reach, then each step and where it
+  is written; the step the fix cuts shows only the statement or lines to
+  add (the whole patch folded) and what may break. In the simple view the
+  cheapest fix and the alternative move into the technical details; the
+  preview and apply buttons stay in sight.
+- `darb serve`: every command and statement on the "Where is the problem"
+  cards has a copy button that copies the full values (account IDs
+  included) and says so; the page still shows them masked.
+- Terraform: the statements of a role's inline policies, of
+  `aws_iam_role_policy`, `aws_iam_policy`, a bucket policy, a key policy
+  and a secret's policy keep where each is written, as a role's trust
+  already did (the findings, fingerprints and scores are unchanged).
 
 ### Fixed
 
@@ -53,8 +112,8 @@ these.
 
 ### Documentation
 
-- README: the darb serve screenshot shows the redesigned interface
-  (synthetic data).
+- README: the darb serve screenshots show the redesigned interface, the
+  "Where is the problem" card and the risk matrix (synthetic data).
 
 ## v0.3.0 (2026-12-13)
 

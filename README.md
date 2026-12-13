@@ -14,8 +14,8 @@ Principles: no number without evidence; anything that cannot be evaluated is
 **UNKNOWN**, never safe; scanning is read-only and never modifies your files.
 
 > **Status: under development, before 1.0.** The latest release is
-> [v0.3.0](https://github.com/r3oof-900/darb/releases/tag/v0.3.0)
-> (2026-12-13).
+> [v0.4.0](https://github.com/r3oof-900/darb/releases/tag/v0.4.0)
+> (2026-12-14).
 > Tested read-only against one lab AWS account and its EKS cluster (live
 > scan, snapshot, and fix export); not yet tested on large production
 > accounts. The bundled AWS managed-policy snapshot holds every AWS
@@ -137,7 +137,18 @@ into a new folder only after you confirm. darb runs nothing: you read the
 files and run `aws.sh` yourself; it stops if the account changed since the
 scan.
 
-![darb serve: the overview of a scan (synthetic data)](docs/images/serve-overview.png)
+![darb serve: the overview of a scan, with the risk matrix of its paths (synthetic data)](docs/images/serve-overview.png)
+
+Every finding has a "Where is the problem" card: what is wrong in one
+sentence, the setting or statement as it is, the file and line that write
+it (or the Console page and read-only commands for an account), and only
+the line or block to add. Copy buttons copy the full values; the page
+shows account IDs masked. The overview's risk matrix places each path by
+the engine's own likelihood and impact over the severity bands, and the
+rules page maps each rule to NIST SP 800-53 controls (an advisory
+mapping, not a compliance assessment).
+
+![darb serve: where a node group allows IMDSv1, and the line to change (synthetic data)](docs/images/serve-where.png)
 
 Its security design and threat model: [docs/SERVE.md](docs/SERVE.md); its
 API: [docs/API.md](docs/API.md).

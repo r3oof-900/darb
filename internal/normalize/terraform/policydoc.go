@@ -133,6 +133,13 @@ func (n *norm) parsePolicy(r *tfraw.Resource, id string, kind model.PolicyKind, 
 	return n.parsePolicyAt(r, id, kind, text, ok, nil)
 }
 
+// parsePolicyOf parses the policy written as v (policyText), with where
+// its statements are written (statementSources).
+func (n *norm) parsePolicyOf(r *tfraw.Resource, id string, kind model.PolicyKind, v *tfraw.Value) *model.PolicyDocument {
+	text, ok := n.policyText(r.Root, v)
+	return n.parsePolicyAt(r, id, kind, text, ok, n.statementSources(r.Root, v))
+}
+
 // parsePolicyAt is parsePolicy with where each statement is written
 // (statementSources), kept only when there are no more of them than
 // statements.

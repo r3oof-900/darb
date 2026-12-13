@@ -190,17 +190,64 @@ func where(w *rules.Where) *schema.Where {
 	}
 	out := &schema.Where{
 		Resource: w.Resource, PolicyKind: w.PolicyKind, Policy: w.Policy, Console: w.Console, ReadCommand: w.Read, Probe: w.Probe,
-		Change: &schema.WhereChange{Keeps: w.Keeps, Placeholder: w.Placeholder, Verified: w.Verified},
+		Statements: whereStatements(w.Statements), Start: w.Start,
 	}
-	for i := range w.Statements {
-		s := &w.Statements[i]
-		out.Statements = append(out.Statements, schema.WhereStatement{
+	if w.Probe != "" {
+		out.Change = &schema.WhereChange{Keeps: w.Keeps, Placeholder: w.Placeholder, Verified: w.Verified}
+	}
+	for i := range w.Exposures {
+		x := &w.Exposures[i]
+		out.Exposures = append(out.Exposures, schema.WhereExposure{Via: x.Via, Location: location(&x.Location), ReadCommands: x.Read})
+	}
+	out.Settings, out.RBAC, out.Reach = whereSettings(w.Settings), whereGrants(w.RBAC), w.Reach
+	for i := range w.Steps {
+		s := &w.Steps[i]
+		st := schema.WhereStep{
+			Kind: s.Kind, From: s.From, To: s.To, FromKind: s.FromKind, ToKind: s.ToKind, Actions: s.Actions,
+			Statements: whereStatements(s.Statements), Location: location(&s.Location), ReadCommands: s.Read,
+		}
+		if c := s.Cut; c != nil {
+			st.Cut = &schema.WhereCut{Side: c.Side, Kind: c.Kind, Policy: c.Policy, Actions: c.Actions, Statements: c.Statements, Users: c.Users}
+		}
+		out.Steps = append(out.Steps, st)
+	}
+	return out
+}
+
+func whereStatements(ws []rules.WhereStatement) []schema.WhereStatement {
+	var out []schema.WhereStatement
+	for i := range ws {
+		s := &ws[i]
+		out = append(out, schema.WhereStatement{
 			Index: s.Index, Of: s.Of, Sid: s.Sid, JSON: s.JSON, Highlight: s.Highlight, Missing: s.Missing,
 			Location: location(&s.Location), After: s.After, AfterHighlight: s.AfterHighlight, Admits: s.Admits,
+			Policy: s.Policy, PolicyKind: s.PolicyKind, Console: s.Console, ReadCommands: s.Read, Default: s.Default,
+			Actions: s.Actions, Scope: s.Scope,
 		})
 		if h := s.HCL; h != nil {
-			out.Statements[i].HCL = &schema.WhereHCL{Text: h.Text, Location: location(&h.Location), Replace: h.Replace}
+			out[i].HCL = &schema.WhereHCL{Text: h.Text, Location: location(&h.Location), Replace: h.Replace}
 		}
+	}
+	return out
+}
+
+func whereSettings(ss []rules.WhereSetting) []schema.WhereSetting {
+	var out []schema.WhereSetting
+	for i := range ss {
+		s := &ss[i]
+		out = append(out, schema.WhereSetting{
+			Name: s.Name, Value: s.Value, Want: s.Want, Default: s.Default, Location: location(&s.Location), Block: location(&s.Block),
+			After: s.After, Lang: s.Lang, Container: s.Container, Created: s.Created, LastUsed: s.LastUsed, Console: s.Console, ReadCommands: s.Read,
+		})
+	}
+	return out
+}
+
+func whereGrants(gs []rules.WhereGrant) []schema.WhereGrant {
+	var out []schema.WhereGrant
+	for i := range gs {
+		g := &gs[i]
+		out = append(out, schema.WhereGrant{RoleKind: g.RoleKind, RoleName: g.RoleName, Location: location(&g.Location)})
 	}
 	return out
 }

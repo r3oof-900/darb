@@ -16,6 +16,9 @@ import { HIDE } from "./newscan.js";
 import { gapsPlain, graphBlock, patchButtons } from "./pages.js";
 import { badge, glossed, mode, pathTerms, sentence, toggle as viewToggle } from "./simple.js";
 import { changeCard, whereCard } from "./where.js";
+import { pathCard } from "./wherepath.js";
+import { settingCard } from "./wheresetting.js";
+import { riskMatrix } from "./riskmatrix.js";
 
 const PAGE = 25;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
@@ -433,14 +436,24 @@ export async function detail(fp) {
   const pathStrip = f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null;
   if (simple) {
     // The evidence, the names and the scores are folded under Technical details.
-    const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f), graphBlock()));
+    const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f), f.kind === "path" ? riskMatrix([f], f.fingerprint) : null, graphBlock()));
     // A setting whose report says where it is written: that card first,
     // then the change, before and after, full width (the JSON lines are
     // long, and their marked part is at their end).
-    const where = f.kind === "path" ? null : whereCard(f);
-    const change = where ? changeCard(f) : null;
-    if (where && change) {
+    const where = f.kind === "path" ? pathCard(f) : f.rule === "DARB-POST-001" ? whereCard(f) : settingCard(f);
+    const change = where && f.rule === "DARB-POST-001" ? changeCard(f) : null;
+    if (where && f.kind !== "path") {
       root.replaceChildren(...present(back, head, where, change, el("aside", { cls: "detail-aside" }, aiBlock(f)), tech));
+      return;
+    }
+    // A path whose report says where each step is: the card, then the
+    // fix's buttons; the cheapest fix and the alternative, in the engine's
+    // words, are technical details.
+    if (where && f.kind === "path") {
+      const noFix = f.no_fix_within_constraints || !(f.fix || []).length;
+      tech.append(fixPanel(f, false), alternative(f));
+      const acts = noFix ? null : el("section", { cls: "panel fix-actions-panel" }, fixActions(f));
+      root.replaceChildren(...present(back, head, pathTerms(), where, acts, el("aside", { cls: "detail-aside" }, aiBlock(f)), tech));
       return;
     }
     const fix = f.kind === "path" ? fixPanel(f) : posturePanel(f);
@@ -512,7 +525,7 @@ function strip(f, lanes) {
 // fixPanel: the cheapest fix, a step per change: the verb (a line of its
 // own), the engine's words for it, the edge it breaks, what it needs
 // along, and its side, kind and cost.
-function fixPanel(f) {
+function fixPanel(f, actions = true) {
   const steps = f.fix || [];
   const rem = f.remediation;
   const verified = Boolean(rem && (rem.fixes || []).some((x) => x.verified_in_memory));
@@ -552,16 +565,22 @@ function fixPanel(f) {
   if (words.length) {
     panel.append(el("div", { cls: "engine-says" }, el("span", { cls: "engine-label", text: t("engineSays") }), ...words.map((w) => free(w, "engine-note"))));
   }
-  panel.append(
-    el(
-      "div",
-      { cls: "fix-actions" },
-      exporter.button(f.fingerprint, true),
-      patchButtons(f.fingerprint),
-      el("span", { cls: "safety" }, icon("lock", 14), t("safety")),
-    ),
-  );
+  if (actions) {
+    panel.append(fixActions(f));
+  }
   return panel;
+}
+
+// fixActions: a fix's preview and export, its patch buttons, and the
+// promise that nothing is written before the person confirms.
+function fixActions(f) {
+  return el(
+    "div",
+    { cls: "fix-actions" },
+    exporter.button(f.fingerprint, true),
+    patchButtons(f.fingerprint),
+    el("span", { cls: "safety" }, icon("lock", 14), t("safety")),
+  );
 }
 
 // step: one change as a numbered card: its verb (a line of its own), the

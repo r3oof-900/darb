@@ -24,8 +24,7 @@ func (n *norm) iam(rs []*tfraw.Resource) {
 		switch r.Type {
 		case "aws_iam_role_policy":
 			if targets := n.roleTargets(r, attr(r, "role"), roles); len(targets) > 0 {
-				text, ok := n.policyText(r.Root, attr(r, "policy"))
-				n.attach(r, targets, n.parsePolicy(r, r.Address, model.PolicyIdentity, text, ok))
+				n.attach(r, targets, n.parsePolicyOf(r, r.Address, model.PolicyIdentity, attr(r, "policy")))
 			}
 		case "aws_iam_role_policy_attachment":
 			if targets := n.roleTargets(r, attr(r, "role"), roles); len(targets) > 0 {
@@ -41,9 +40,7 @@ func (n *norm) role(r *tfraw.Resource) model.ID {
 	s := src(r)
 	p := model.NewPrincipal(model.KindIAMRole, n.arnOf(r), n.account(r), &s)
 	n.b.AddPrincipal(p)
-	trust := attr(r, "assume_role_policy")
-	text, ok := n.policyText(r.Root, trust)
-	doc := n.parsePolicyAt(r, r.Address+".assume_role_policy", model.PolicyResource, text, ok, n.statementSources(r.Root, trust))
+	doc := n.parsePolicyOf(r, r.Address+".assume_role_policy", model.PolicyResource, attr(r, "assume_role_policy"))
 	n.b.AddTrust(model.NewTrustRelationship(p.ID(), doc))
 	// Unconfigured inline_policy and managed_policy_arns are computed by the
 	// provider and add nothing: "If this attribute is not configured,
@@ -55,9 +52,8 @@ func (n *norm) role(r *tfraw.Resource) model.ID {
 	}
 	for i, ip := range r.Attrs.Blocks("inline_policy") {
 		name, _ := n.str(r.Root, valueOf(ip, "name"))
-		text, ok := n.policyText(r.Root, valueOf(ip, "policy"))
 		id := fmt.Sprintf("%s.inline_policy[%d](%s)", r.Address, i, name)
-		n.b.AddPolicy(&model.AttachedPolicy{Target: p.ID(), Doc: n.parsePolicy(r, id, model.PolicyIdentity, text, ok)})
+		n.b.AddPolicy(&model.AttachedPolicy{Target: p.ID(), Doc: n.parsePolicyOf(r, id, model.PolicyIdentity, valueOf(ip, "policy"))})
 	}
 	if v, ok := r.Attrs.Get("managed_policy_arns"); ok && !v.Computed() {
 		for _, item := range listItems(v) {
@@ -95,8 +91,7 @@ func listItems(v *tfraw.Value) []*tfraw.Value {
 func (n *norm) managed(r *tfraw.Resource, v *tfraw.Value, kind model.PolicyKind) *model.PolicyDocument {
 	if v != nil && v.Kind == tfraw.KRef {
 		if t := n.lookup(r.Root, v.Ref.Address); t != nil && t.Type == "aws_iam_policy" {
-			text, ok := n.policyText(t.Root, attr(t, "policy"))
-			return n.parsePolicy(t, n.arnOf(t), kind, text, ok)
+			return n.parsePolicyOf(t, n.arnOf(t), kind, attr(t, "policy"))
 		}
 	}
 	policyARN, ok := n.str(r.Root, v)

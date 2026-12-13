@@ -12,6 +12,9 @@ import { extend, t, tx } from "./i18n.js";
 extend({
   en: {
     whereTitle: "Where is the problem",
+    whereCopy: "Copy",
+    whereCopied: "Copied with the full values, account IDs included (the page masks them). Paste it only into your terminal or editor, never anywhere public.",
+    whereCopyFail: "The browser refused the clipboard: nothing was copied.",
     whereResource: "Resource",
     wherePolicyKind: "Policy type",
     whereKind_trust: "Trust policy: who may take on this role",
@@ -50,6 +53,9 @@ extend({
   },
   ar: {
     whereTitle: "أين المشكلة",
+    whereCopy: "نسخ",
+    whereCopied: "نُسخ بالقيم الكاملة، ومنها أرقام الحسابات التي تخفيها الصفحة. الصقه في طرفيتك أو محررك فقط، لا في مكان عام.",
+    whereCopyFail: "رفض المتصفح الوصول إلى الحافظة: لم يُنسخ شيء.",
     whereResource: "المورد",
     wherePolicyKind: "نوع السياسة",
     whereKind_trust: "سياسة ثقة: من يُسمح له بتولّي هذا الدور",
@@ -115,7 +121,7 @@ export function whereCard(f) {
     row(t("whereConsole"), ltr(w.console.join(" › "), "mono"));
   }
   if ((w.read_command || []).length) {
-    row(t("whereRead"), el("code", { cls: "where-cmd", attrs: { dir: "ltr" }, text: w.read_command.map(quote).join(" ") }));
+    row(t("whereRead"), command(w.read_command));
   }
   const card = el(
     "section",
@@ -144,7 +150,7 @@ export function changeCard(f) {
   const c = w.change || {};
   const card = el("section", { cls: "panel fix-panel where-change" }, el("div", { cls: "panel-head" }, el("h2", { cls: "section-title", text: t("whereChange") })));
   for (const s of stmts) {
-    card.append(s.hcl ? hclAfter(s.hcl) : el("div", { cls: "where-after" }, el("h3", { cls: "fact-title", text: t("whereAfter") }), code(s.after, s.after_highlight, "add")));
+    card.append(s.hcl ? hclAfter(s.hcl) : el("div", { cls: "where-after" }, el("h3", { cls: "fact-title", text: t("whereAfter") }), copyable(code(s.after, s.after_highlight, "add"), s.after)));
   }
   if (c.verified) {
     card.append(el("p", { cls: "verified where-verified", text: t("whereVerified") }));
@@ -168,11 +174,11 @@ function statement(s) {
     s.sid ? ltr("Sid: " + s.sid, "mono") : el("span", { cls: "hint", text: t("whereNoSid") }),
   );
   const note = s.missing ? el("p", { cls: "aside-text" }, ...tx("whereMissing", { key: ltr(s.missing, "mono") })) : el("p", { cls: "aside-text", text: t("whereCause") });
-  return el("div", { cls: "where-stmt" }, head, code(s.json, s.highlight, "del"), note);
+  return el("div", { cls: "where-stmt" }, head, copyable(code(s.json, s.highlight, "del"), s.json), note);
 }
 
 // code: JSON text, a line per element, the lines of marks (from 1) marked.
-function code(text, marks, kind) {
+export function code(text, marks, kind) {
   const hl = new Set(marks || []);
   const lines = String(text).split("\n");
   return el(
@@ -182,14 +188,37 @@ function code(text, marks, kind) {
   );
 }
 
+// copyable: a block shown as the page shows it (account IDs masked), with
+// a button that copies raw, the report's full value, and says so: a
+// person never copies a masked XXXX… into a policy or a command.
+export function copyable(node, raw) {
+  const note = el("p", { cls: "where-copied hint", attrs: { role: "status" } });
+  const b = el("button", { cls: "ghost pressable small where-copy", attrs: { type: "button" }, text: t("whereCopy") });
+  b.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(String(raw));
+      note.textContent = t("whereCopied");
+    } catch {
+      note.textContent = t("whereCopyFail");
+    }
+  });
+  return el("div", { cls: "where-copyable" }, node, el("div", { cls: "where-copy-bar" }, b, note));
+}
+
+// command: a read-only command (argv) as a shell reads it, copyable.
+export function command(argv) {
+  const text = argv.map(quote).join(" ");
+  return copyable(el("code", { cls: "where-cmd", attrs: { dir: "ltr" }, text }), text);
+}
+
 // fileLine: a file and its lines, and the address, left to right.
-function fileLine(l) {
+export function fileLine(l) {
   const lines = l.start_line ? (l.end_line && l.end_line !== l.start_line ? t("whereLines", { a: l.start_line, b: l.end_line }) : t("whereLine", { a: l.start_line })) : "";
   return el("span", { cls: "where-file" }, ltr(l.file, "mono"), lines ? " · " + lines : "", l.address ? el("span", {}, " · ", ltr(l.address, "mono")) : null);
 }
 
 // quote: an argument as a shell reads it (single quotes when needed).
-function quote(a) {
+export function quote(a) {
   return /^[\w./:=@+,-]+$/.test(a) ? a : "'" + String(a).replaceAll("'", "'\\''") + "'";
 }
 
@@ -205,7 +234,7 @@ function hclAfter(h) {
     { cls: "where-after" },
     el("h3", { cls: "fact-title", text: t("whereAfterTf") }),
     el("p", { cls: "aside-text" }, ...tx(h.replace ? "whereHclReplace" : "whereHclAdd", { place: fileLine(h.location) })),
-    code(h.text, marks, "add"),
+    copyable(code(h.text, marks, "add"), h.text),
   );
 }
 

@@ -1,7 +1,6 @@
 package posture
 
 import (
-	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -68,13 +67,13 @@ func trustWhere(in *rules.Input, t *model.TrustRelationship, role *model.Princip
 // exact (nil when darb cannot tell which condition to change).
 func whereStatement(doc *model.PolicyDocument, s *model.Statement, c *model.Cluster, subjects []string) (rules.WhereStatement, *model.StatementInput) {
 	before := s.Input()
-	ws := rules.WhereStatement{Index: s.Index(), Of: len(doc.Statements()), Sid: s.Sid(), JSON: statementJSON(before)}
+	ws := rules.WhereStatement{Index: s.Index(), Of: len(doc.Statements()), Sid: s.Sid(), JSON: rules.StatementJSON(before)}
 	src, written := doc.StatementSource(s.Index())
 	ws.Location = src.Location
 	causes, key, hasSub := subConditions(before.Conditions, c)
 	switch {
 	case len(causes) > 0:
-		ws.Highlight = highlight(ws.JSON, key)
+		ws.Highlight = rules.Highlight(ws.JSON, key)
 		for _, i := range causes {
 			ws.Admits = append(ws.Admits, before.Conditions[i].Values()...)
 		}
@@ -91,8 +90,8 @@ func whereStatement(doc *model.PolicyDocument, s *model.Statement, c *model.Clus
 		}
 	}
 	after.Conditions = append(after.Conditions, model.NewCondition("StringEquals", key, subjects))
-	ws.After = statementJSON(after)
-	ws.AfterHighlight = highlight(ws.After, key)
+	ws.After = rules.StatementJSON(after)
+	ws.AfterHighlight = rules.Highlight(ws.After, key)
 	if written {
 		ws.HCL = conditionHCL(&src, before.Conditions, causes, key, subjects)
 	}
@@ -230,105 +229,4 @@ func roleName(arn string) string {
 	}
 	rest := arn[i+len(":role/"):]
 	return rest[strings.LastIndex(rest, "/")+1:]
-}
-
-// stmtDoc is a statement in IAM JSON, its elements in the usual order.
-type stmtDoc struct {
-	Sid          string                    `json:"Sid,omitempty"`
-	Effect       string                    `json:"Effect"`
-	Principal    any                       `json:"Principal,omitempty"`
-	NotPrincipal any                       `json:"NotPrincipal,omitempty"`
-	Action       any                       `json:"Action,omitempty"`
-	NotAction    any                       `json:"NotAction,omitempty"`
-	Resource     any                       `json:"Resource,omitempty"`
-	NotResource  any                       `json:"NotResource,omitempty"`
-	Condition    map[string]map[string]any `json:"Condition,omitempty"`
-}
-
-// statementJSON renders a statement as indented IAM JSON: a single value
-// as a string, more as a list.
-func statementJSON(s *model.StatementInput) string {
-	d := stmtDoc{
-		Sid: s.Sid, Effect: s.Effect.String(), Principal: principalJSON(s.Principal), NotPrincipal: principalJSON(s.NotPrincipal),
-		Action: one(s.Action), NotAction: one(s.NotAction), Resource: one(s.Resource), NotResource: one(s.NotResource),
-	}
-	for i := range s.Conditions {
-		c := &s.Conditions[i]
-		if d.Condition == nil {
-			d.Condition = map[string]map[string]any{}
-		}
-		if d.Condition[c.Operator()] == nil {
-			d.Condition[c.Operator()] = map[string]any{}
-		}
-		vals := c.Values()
-		if prev, ok := d.Condition[c.Operator()][c.Key()]; ok {
-			vals = append(values(prev), vals...)
-		}
-		d.Condition[c.Operator()][c.Key()] = one(vals)
-	}
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	_ = enc.Encode(d) // strings, maps and slices only
-	return strings.TrimSuffix(b.String(), "\n")
-}
-
-func principalJSON(p *model.PrincipalSpec) any {
-	if p == nil {
-		return nil
-	}
-	if p.Wildcard() {
-		return "*"
-	}
-	byType := map[string][]string{}
-	for _, r := range p.Refs() {
-		byType[string(r.Type)] = append(byType[string(r.Type)], r.Value)
-	}
-	out := make(map[string]any, len(byType))
-	for k, v := range byType {
-		out[k] = one(v)
-	}
-	return out
-}
-
-func one(vs []string) any {
-	switch len(vs) {
-	case 0:
-		return nil
-	case 1:
-		return vs[0]
-	}
-	return vs
-}
-
-func values(v any) []string {
-	switch x := v.(type) {
-	case string:
-		return []string{x}
-	case []string:
-		return x
-	}
-	return nil
-}
-
-// highlight: the lines of js (from 1) that hold key, with the lines of
-// its list of values.
-func highlight(js, key string) []int {
-	q, _ := json.Marshal(key)
-	head := string(q) + ":"
-	var out []int
-	inList := false
-	for i, line := range strings.Split(js, "\n") {
-		t := strings.TrimSpace(line)
-		switch {
-		case inList:
-			out = append(out, i+1)
-			inList = !strings.HasPrefix(t, "]")
-		case strings.HasPrefix(t, head):
-			out = append(out, i+1)
-			inList = strings.HasSuffix(t, "[")
-		}
-	}
-	return out
 }

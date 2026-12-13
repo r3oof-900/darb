@@ -20,6 +20,8 @@ type bucketFacts struct {
 	restrict     model.Tri
 	ignore       model.Tri
 	restrictSeen bool
+	// at: where restrict_public_buckets and ignore_public_acls are written.
+	at model.Settings
 	// ownership: aws_s3_bucket_ownership_controls (ownershipSeen), and the
 	// public grants of aws_s3_bucket_acl.
 	ownership     string
@@ -75,8 +77,7 @@ func (n *norm) bucketPart(r *tfraw.Resource, buckets map[string]*bucketFacts) {
 	}
 	switch r.Type {
 	case "aws_s3_bucket_policy":
-		text, ok := n.policyText(r.Root, attr(r, "policy"))
-		f.policies = append(f.policies, n.parsePolicy(r, r.Address, model.PolicyResource, text, ok))
+		f.policies = append(f.policies, n.parsePolicyOf(r, r.Address, model.PolicyResource, attr(r, "policy")))
 	case "aws_s3_bucket_server_side_encryption_configuration":
 		f.encDefault = false
 		f.enc.BucketKey = model.Unknown
@@ -105,11 +106,16 @@ func (n *norm) bucketPart(r *tfraw.Resource, buckets map[string]*bucketFacts) {
 // unknown.
 func publicAccessPart(r *tfraw.Resource, f *bucketFacts) {
 	f.restrictSeen = true
+	if f.at == nil {
+		f.at = model.Settings{}
+	}
 	if v, ok := r.Attrs.Get("restrict_public_buckets"); ok && v.Kind == tfraw.KBool {
 		f.restrict = model.TriOf(v.Bool)
+		setAt(f.at, "restrict_public_buckets", r, v)
 	}
 	if v, ok := r.Attrs.Get("ignore_public_acls"); ok && v.Kind == tfraw.KBool {
 		f.ignore = model.TriOf(v.Bool)
+		setAt(f.at, "ignore_public_acls", r, v)
 	}
 }
 
@@ -209,7 +215,7 @@ func (n *norm) addBuckets(buckets map[string]*bucketFacts) {
 		}
 		res := model.NewResource(&model.ResourceInput{
 			Kind: model.KindS3Bucket, ARN: n.arnOf(r), Account: n.account(r), Region: n.region(r), Tags: tags(r),
-			Encryption: f.enc, S3: s3, Defaulted: defaulted, Source: s,
+			Encryption: f.enc, S3: s3, Defaulted: defaulted, Settings: f.at, Source: s,
 		})
 		n.b.AddResource(res)
 		for _, d := range f.policies {
@@ -242,8 +248,10 @@ func (n *norm) accountBlock(r *tfraw.Resource) {
 	if v := attr(r, "account_id"); v != nil && v.Kind == tfraw.KString {
 		account = v.Str
 	}
+	at := model.Settings{}
 	setting := func(name string) model.Tri {
 		if v := attr(r, name); v != nil && v.Kind == tfraw.KBool {
+			setAt(at, name, r, v)
 			return model.TriOf(v.Bool)
 		}
 		n.gap(coverage.KindUnresolved, r, name+" of the account's Block Public Access is not known statically; unknown")
@@ -251,32 +259,36 @@ func (n *norm) accountBlock(r *tfraw.Resource) {
 	}
 	n.b.AddAccountBlock(&model.AccountPublicAccessBlock{
 		Account: account, BlockPublicAcls: setting("block_public_acls"), IgnorePublicAcls: setting("ignore_public_acls"),
-		BlockPublicPolicy: setting("block_public_policy"), RestrictPublicBuckets: setting("restrict_public_buckets"), Source: src(r),
+		BlockPublicPolicy: setting("block_public_policy"), RestrictPublicBuckets: setting("restrict_public_buckets"), Settings: at, Source: src(r),
 	})
 }
 
 func (n *norm) kmsKey(r *tfraw.Resource) {
 	s := src(r)
-	rotation, defaulted := model.Unknown, []string(nil)
+	rotation, defaulted, at := model.Unknown, []string(nil), model.Settings{}
 	switch v := attr(r, "enable_key_rotation"); {
 	case v == nil || v.Kind == tfraw.KNull || v.Computed():
 		rotation, defaulted = model.False, []string{model.DefaultKeyRotationTF}
 	case v.Kind == tfraw.KBool:
 		rotation = model.TriOf(v.Bool)
+		setAt(at, "enable_key_rotation", r, v)
 	default:
 		n.gap(coverage.KindUnresolved, r, "enable_key_rotation is not known statically")
 	}
 	key := model.NewResource(&model.ResourceInput{
 		Kind: model.KindKMSKey, ARN: n.arnOf(r), Account: n.account(r), Region: n.region(r), Tags: tags(r),
-		KeyRotation: rotation, Grants: model.GrantsTerraform, Defaulted: defaulted, Source: s,
+		KeyRotation: rotation, Grants: model.GrantsTerraform, Defaulted: defaulted, Settings: at, Source: s,
 	})
 	n.b.AddResource(key)
-	text, ok := n.policyText(r.Root, attr(r, "policy"))
-	def := ""
+	id, def := r.Address+".policy", ""
+	var doc *model.PolicyDocument
 	if v := attr(r, "policy"); v == nil || v.Kind == tfraw.KNull || v.Computed() {
-		text, ok, def = defaultKeyPolicy(n.opts.Partition, n.account(r)), true, model.DefaultKeyPolicy
+		def = model.DefaultKeyPolicy
+		doc = n.parsePolicy(r, id, model.PolicyResource, defaultKeyPolicy(n.opts.Partition, n.account(r)), true)
+	} else {
+		doc = n.parsePolicyOf(r, id, model.PolicyResource, v)
 	}
-	n.b.AddPolicy(&model.AttachedPolicy{Target: key.ID(), Doc: n.parsePolicy(r, r.Address+".policy", model.PolicyResource, text, ok), Default: def})
+	n.b.AddPolicy(&model.AttachedPolicy{Target: key.ID(), Doc: doc, Default: def})
 }
 
 func defaultKeyPolicy(partition, account string) string {
@@ -332,7 +344,7 @@ func (n *norm) addon(r *tfraw.Resource) {
 // are unknown (EKS defaults are not assumed).
 func (n *norm) nodeGroup(r *tfraw.Resource, templates map[string]*tfraw.Resource) {
 	get := func(k string) string { s, _ := n.str(r.Root, attr(r, k)); return s }
-	ng := &model.NodeGroup{Cluster: n.clusterKey(r, get("cluster_name")), Name: get("node_group_name"), RoleARN: get("node_role_arn"), Source: src(r)}
+	ng := &model.NodeGroup{Cluster: n.clusterKey(r, get("cluster_name")), Name: get("node_group_name"), RoleARN: get("node_role_arn"), Settings: model.Settings{}, Source: src(r)}
 	for _, lt := range r.Attrs.Blocks("launch_template") {
 		if v, ok := lt.Get("id"); ok && v.Kind == tfraw.KRef {
 			if t := templates[r.Root+"|"+v.Ref.Address]; t != nil {
@@ -349,6 +361,7 @@ func (n *norm) nodeGroup(r *tfraw.Resource, templates map[string]*tfraw.Resource
 func (n *norm) imds(t *tfraw.Resource, ng *model.NodeGroup) {
 	for _, mo := range t.Attrs.Blocks("metadata_options") {
 		ng.HTTPTokens, _ = n.str(t.Root, valueOf(mo, "http_tokens"))
+		setAt(ng.Settings, "http_tokens", t, valueOf(mo, "http_tokens"))
 		ng.HTTPEndpoint, _ = n.str(t.Root, valueOf(mo, "http_endpoint"))
 		if s, ok := n.str(t.Root, valueOf(mo, "http_put_response_hop_limit")); ok {
 			ng.HopLimit, _ = strconv.Atoi(s)
