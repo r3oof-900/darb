@@ -38,13 +38,16 @@ const (
 
 // Value is a Terraform value, possibly partially symbolic.
 type Value struct {
-	Kind   Kind
-	Str    string // KString; number text for KNumber
-	Bool   bool
-	List   []*Value // KList; parts for KTemplate
-	Obj    *Object
-	Ref    *Ref
-	Expr   string // source text for KUnresolved/KUnknownAfterApply; for KObject, "jsonencode" when the object was JSON-encoded
+	Kind Kind
+	Str  string // KString; number text for KNumber
+	Bool bool
+	List []*Value // KList; parts for KTemplate
+	Obj  *Object
+	Ref  *Ref
+	Expr string // source text for KUnresolved/KUnknownAfterApply; for KObject, "jsonencode" when the object was JSON-encoded
+	// Src: an attribute's expression as written (static HCL only; "" from
+	// a plan): what a change shown in HCL keeps of it.
+	Src    string
 	Pos    Pos
 	Reason string // why a value is unresolved
 }

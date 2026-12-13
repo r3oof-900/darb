@@ -71,7 +71,10 @@ func (m *rootModule) body(body *hclsyntax.Body, address string) *tfraw.Object {
 	o := tfraw.NewObject()
 	for _, a := range sortedAttrs(body.Attributes) {
 		if !isMetaArg(a.Name) {
-			o.Set(a.Name, m.exprValue(a.Expr, address))
+			v := m.exprValue(a.Expr, address)
+			r := a.Expr.Range()
+			v.Src = strings.TrimSpace(string(r.SliceBytes(m.src[r.Filename])))
+			o.Set(a.Name, v)
 		}
 	}
 	blocks := map[string]*tfraw.Value{}

@@ -7,7 +7,30 @@ these.
 
 ## Unreleased
 
+### Added
+
+- `darb-report/v1`: an optional `where` on a finding (additive; no other
+  field, fingerprint or score changes). It says where the problem is
+  written, as far as the inputs say: the resource and its policy's kind
+  (`trust`, `identity`, `resource`, `rbac`), the statements that cause it
+  (index, Sid, the statement as IAM JSON, the lines that cause it and
+  their patterns, or the condition key it lacks, and the file and lines of
+  a Terraform statement block or `jsonencode` element when the files say;
+  for a condition block of a data `aws_iam_policy_document`, the change as
+  that block in HCL, its `variable` kept as written), for a resource read
+  from an account the AWS Console page and a read-only AWS CLI command,
+  the made-up subject the rule tested, and the change (before and after,
+  what it keeps, whether darb evaluated it again). `DARB-POST-001` states
+  it first.
+- `darb serve`: a finding with `where` shows a "Where is the problem" card
+  (who can do what and why, in one sentence, then the statement as it is)
+  and the change after it, in HCL for Terraform, in the simple view, in English and
+  Arabic (account IDs masked).
+
 ### Fixed
+
+- `darb serve`: the cards under "Technical details" touched its edges and
+  each other; they have a margin and a gap.
 
 - An absolute input path (`C:\...` on Windows, `/...` elsewhere) works
   with the default root `.` (#71). `--terraform`, `--plan` and the paths

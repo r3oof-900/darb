@@ -216,6 +216,7 @@ type Finding struct {
 	DefaultsUsed      []Default `json:"defaults_used"`
 	Evidence          []string  `json:"evidence,omitempty"`
 	Location          *Location `json:"location,omitempty"`
+	Where             *Where    `json:"where,omitempty"` // optional, added after v0.3.0 (where.go)
 	Fingerprint       string    `json:"fingerprint"`
 	// Remediation: with scan --fixes, the finding's verified fixes.
 	Remediation *Remediation `json:"remediation,omitempty"`

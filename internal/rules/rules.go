@@ -221,6 +221,9 @@ type Finding struct {
 	DefaultsUsed []string             `json:"defaults_used"`
 	Evidence     []string             `json:"evidence,omitempty"`
 	Fingerprint  string               `json:"fingerprint"`
+	// Where: where the problem is written, for the rules that say it
+	// (DARB-POST-001); it changes neither the score nor the fingerprint.
+	Where *Where `json:"-"`
 }
 
 // CutFinite reports whether the finding has a cut.

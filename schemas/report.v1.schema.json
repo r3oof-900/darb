@@ -71,6 +71,55 @@
         "api": {"type": "string"}
       }
     },
+    "where": {
+      "description": "Where a finding's problem is written, as far as the inputs say (added after v0.3.0; optional).",
+      "type": "object", "additionalProperties": false,
+      "required": ["resource", "policy_kind"],
+      "properties": {
+        "resource": {"type": "string"},
+        "policy_kind": {"enum": ["trust", "identity", "resource", "rbac"]},
+        "policy": {"type": "string"},
+        "statements": {"type": "array", "items": {"$ref": "#/$defs/whereStatement"}},
+        "console": {"description": "The AWS Console page that shows the resource, for one read from an account.", "type": "array", "items": {"type": "string"}},
+        "read_command": {"description": "A read-only AWS CLI command (argv), for a resource read from an account.", "type": "array", "items": {"type": "string"}},
+        "probe": {"description": "The made-up subject the rule tested.", "type": "string"},
+        "change": {
+          "type": "object", "additionalProperties": false,
+          "required": ["verified"],
+          "properties": {
+            "keeps": {"type": "array", "items": {"type": "string"}},
+            "placeholder": {"type": "boolean"},
+            "verified": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "whereStatement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["index", "of", "json"],
+      "properties": {
+        "index": {"type": "integer", "minimum": 0},
+        "of": {"type": "integer", "minimum": 1},
+        "sid": {"type": "string"},
+        "json": {"type": "string"},
+        "highlight": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+        "missing": {"type": "string"},
+        "admits": {"description": "The patterns of the conditions that cause it.", "type": "array", "items": {"type": "string"}},
+        "location": {"$ref": "#/$defs/location"},
+        "after": {"type": "string"},
+        "after_highlight": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+        "hcl": {
+          "description": "The change as a Terraform condition block, when the file says how: it replaces the condition block at location (replace), or is added to the statement block at location.",
+          "type": "object", "additionalProperties": false,
+          "required": ["text", "location", "replace"],
+          "properties": {
+            "text": {"type": "string"},
+            "location": {"$ref": "#/$defs/location"},
+            "replace": {"type": "boolean"}
+          }
+        }
+      }
+    },
     "factors": {
       "description": "The score's factors, per mille (SCORING.md).",
       "type": "object", "additionalProperties": false,
@@ -280,6 +329,7 @@
         "defaults_used": {"type": ["array", "null"], "items": {"$ref": "#/$defs/default"}},
         "evidence": {"type": "array", "items": {"type": "string"}},
         "location": {"$ref": "#/$defs/location"},
+        "where": {"$ref": "#/$defs/where"},
         "fingerprint": {"description": "sha256 of the rule, its major version and the entry and jewel (or the resource): the problem, not its fix.", "type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
       "allOf": [
