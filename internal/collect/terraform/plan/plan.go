@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -40,6 +41,11 @@ type Options struct {
 // symbolic references when the configuration names the referenced
 // attribute, else KUnknownAfterApply; each such value is a coverage gap.
 func Collect(ctx context.Context, in *collect.Input, opts *Options, rec *coverage.Recorder) (*tfraw.Module, error) {
+	if filepath.IsAbs(filepath.FromSlash(in.Path)) {
+		// One under the root arrives relative (#71); a plan stays confined
+		// to the root, as one named by "../".
+		return nil, fmt.Errorf("%s: %w: %s", Name, safeio.ErrOutsideRoot, in.Path)
+	}
 	data, err := safeio.ReadFile(in.Root, in.Path, in.Limits)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", Name, err)

@@ -144,6 +144,10 @@ func (l *loader) terraform(ctx context.Context) error {
 	in := l.in
 	opts := terraformOptions(in.Config)
 	for _, p := range in.TerraformPlans {
+		p.Path = namedPath(in.Root, p.Path)
+		if p.ConfigDir != "" {
+			p.ConfigDir = namedPath(in.Root, p.ConfigDir)
+		}
 		m, err := plan.Collect(ctx, input(in, p.Path), &plan.Options{TerraformBin: in.TerraformBin, ConfigDir: p.ConfigDir}, l.rec)
 		if err != nil {
 			return err
@@ -154,6 +158,7 @@ func (l *loader) terraform(ctx context.Context) error {
 		l.terraformUsers(m)
 	}
 	for _, d := range in.TerraformDirs {
+		d = namedPath(in.Root, d)
 		m, err := hclstatic.Collect(ctx, input(in, d), l.rec)
 		if err != nil {
 			return err

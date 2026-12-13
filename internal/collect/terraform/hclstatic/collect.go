@@ -27,6 +27,16 @@ const Name = "terraform-hcl"
 // rest of the scan continues.
 func Collect(ctx context.Context, in *collect.Input, rec *coverage.Recorder) (*tfraw.Module, error) {
 	base := filepath.Join(in.Root, filepath.FromSlash(in.Path))
+	if filepath.IsAbs(filepath.FromSlash(in.Path)) {
+		// Named by an absolute path outside the root (#71; one under it
+		// arrives relative): read where it is, as one named by "../" or
+		// in --k8s (item 46). Its files stay confined to it.
+		abs, err := safeio.ResolveNamed(in.Root, in.Path)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", Name, err)
+		}
+		base = abs
+	}
 	files, err := safeio.Walk(base, []string{".tf", ".tfvars"})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", Name, err)
