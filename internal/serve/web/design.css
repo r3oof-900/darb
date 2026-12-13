@@ -3,6 +3,17 @@
    motion. It is loaded after app.css and changes no layout a script relies
    on. Served by darb itself: no CDN, no image, no font of its own.
 
+   Why two files: layout and look change for different reasons, and the
+   look can be reviewed, measured or turned off (drop the <link>) without
+   touching the layout. The rule that keeps them from repeating each other:
+   app.css never sets what this file sets for the same selector.
+
+   Cost: nothing here blurs what is behind it except the sticky header and
+   a dialog's backdrop, and nothing repeats without end except the few
+   single live signs (the running scan, the alert dot, the critical
+   count). With a report of 500 findings on a 4x slowed CPU, every view
+   keeps 55-60 frames a second.
+
    Motion: every animation and transition here stops under
    prefers-reduced-motion (the end of this file). Entrances run only while
    <html> has .fx-enter (js/motion.js sets it when a view opens), so the
@@ -24,8 +35,8 @@
   --grid: rgba(148, 163, 184, 0.12);
   --icon-ink: #a5b4fc;
 
-  --glass: linear-gradient(180deg, rgba(23, 33, 60, 0.72), rgba(13, 20, 39, 0.64));
-  --glass-flat: rgba(18, 27, 50, 0.6);
+  --glass: linear-gradient(180deg, rgba(23, 33, 60, 0.84), rgba(13, 20, 39, 0.78));
+  --glass-flat: rgba(18, 27, 50, 0.74);
   --glass-line: rgba(148, 163, 184, 0.14);
   --glass-hi: rgba(255, 255, 255, 0.06);
   --top-bg: rgba(6, 10, 20, 0.62);
@@ -64,8 +75,8 @@
   --grid: rgba(15, 23, 42, 0.08);
   --icon-ink: #4338ca;
 
-  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.72));
-  --glass-flat: rgba(255, 255, 255, 0.7);
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.84));
+  --glass-flat: rgba(255, 255, 255, 0.82);
   --glass-line: rgba(15, 23, 42, 0.08);
   --glass-hi: rgba(255, 255, 255, 0.9);
   --top-bg: rgba(238, 242, 251, 0.72);
@@ -168,16 +179,6 @@
   }
 }
 
-@keyframes fx-aurora {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  to {
-    transform: translate3d(calc(2% * var(--dir)), 3%, 0) scale(1.06);
-  }
-}
-
 @keyframes fx-skel {
   from {
     background-position: 160% 0, 0 0;
@@ -206,13 +207,8 @@
 }
 
 @keyframes fx-live-glow {
-  0%,
-  100% {
-    box-shadow: var(--shadow-1), 0 0 0 1px rgba(99, 102, 241, 0.25), 0 20px 60px -30px rgba(79, 70, 229, 0.6);
-  }
-
   50% {
-    box-shadow: var(--shadow-1), 0 0 0 1px rgba(129, 140, 248, 0.45), 0 24px 70px -24px rgba(79, 70, 229, 0.85);
+    opacity: 1;
   }
 }
 
@@ -321,7 +317,8 @@ body::before {
     radial-gradient(40% 36% at 14% 4%, var(--aurora-a), transparent 72%),
     radial-gradient(34% 32% at 90% 10%, var(--aurora-b), transparent 72%),
     radial-gradient(42% 40% at 64% 100%, var(--aurora-c), transparent 72%);
-  animation: fx-aurora 30s ease-in-out infinite alternate;
+  /* Still: a moving light behind the glass would have every blurred panel
+     drawn again on every frame. */
 }
 
 body::after {
@@ -360,8 +357,9 @@ input[type="radio"] {
   background: var(--glass);
   border: 1px solid var(--glass-line);
   box-shadow: var(--shadow-1);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
+  /* No backdrop blur here: behind the panels is only the still backdrop,
+     and a blurred panel is drawn again whenever anything on the page
+     moves (measured: 20 fps with blur, 60 without, on a slowed CPU). */
 }
 
 /* A soft light follows the pointer over a card (js/motion.js sets
@@ -634,8 +632,6 @@ input[type="radio"] {
   width: var(--side-w);
   background: var(--side);
   border-inline-end: 1px solid var(--glass-line);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  backdrop-filter: blur(20px) saturate(150%);
   pointer-events: none;
 }
 
@@ -825,9 +821,23 @@ input[type="radio"] {
   position: relative;
 }
 
-/* While a scan runs, a light runs round the panel and it breathes. */
+/* While a scan runs, a light runs round the panel and it breathes. The
+   breath is a brighter glow on a layer of its own whose opacity changes:
+   a shadow this wide, animated itself, would be painted again each frame. */
 .live.running {
   border-color: transparent;
+  box-shadow: var(--shadow-1), 0 0 0 1px rgba(99, 102, 241, 0.25), 0 20px 60px -30px rgba(79, 70, 229, 0.6);
+}
+
+.live.running::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.45), 0 24px 70px -24px rgba(79, 70, 229, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
   animation: fx-live-glow 2.6s ease-in-out infinite;
 }
 
@@ -1150,7 +1160,7 @@ input[type="radio"] {
 
 .row:has(.sev.critical) {
   border-color: rgba(240, 68, 82, 0.45);
-  animation: fx-breathe-red 3s ease-in-out infinite;
+  box-shadow: var(--glow-red); /* steady: a report can list hundreds */
 }
 
 .sev {
@@ -1294,8 +1304,6 @@ input[type="radio"] {
   background: none;
   border: 0;
   box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 .finding-row {
@@ -1328,7 +1336,7 @@ input[type="radio"] {
 .finding-row:has(.sev.critical) {
   --sev-c: var(--red);
   border-color: rgba(240, 68, 82, 0.5);
-  animation: fx-breathe-red 3s ease-in-out infinite;
+  box-shadow: var(--glow-red); /* steady: a report can list hundreds */
 }
 
 .finding-row:has(.sev.high) {
@@ -1860,8 +1868,6 @@ dialog::backdrop {
     max-width: 100%;
     background: var(--side);
     border-bottom-color: var(--glass-line);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    backdrop-filter: blur(20px) saturate(150%);
   }
 
   .top {

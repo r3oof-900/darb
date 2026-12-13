@@ -93,6 +93,25 @@ new MutationObserver(() => {
   }
 }).observe(view, { childList: true });
 
+// A view that fails to load draws nothing new: the page shows its error in
+// #notice (or, for a lapsed session, the "gone" page) instead. The wait
+// ends there, and the view keeps what it had, as it does without motion.
+function failed() {
+  const n = document.getElementById("notice");
+  const g = document.getElementById("gone");
+  const error = (n && !n.hidden && n.classList.contains("error")) || (g && !g.hidden);
+  if (arriving && error) {
+    arriving = 0;
+    drop("fx-await");
+  }
+}
+for (const id of ["notice", "gone"]) {
+  const box = document.getElementById(id);
+  if (box) {
+    new MutationObserver(failed).observe(box, { childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
+  }
+}
+
 // The first load: what is in the page rises in; the cards when they come.
 if (calm.matches) {
   root.classList.remove("fx-enter");
