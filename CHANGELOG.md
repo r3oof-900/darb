@@ -9,15 +9,24 @@ these.
 
 ### Fixed
 
-- `darb scan --terraform` and `--plan` read an absolute path (`C:\...` on
-  Windows, `/...` elsewhere) with the default root `.` (#71). It was joined
-  to the root (`.\C:\...`) and not found. An absolute path under the root
-  gives the report of its relative path, byte for byte: the same input
-  paths, digests and fingerprints. A Terraform directory outside the root
-  is read where it is, as one named by `../`; a plan stays confined to the
-  root and is refused with "outside the scan root". `--k8s` and
-  `--aws-snapshot` already read absolute paths and are unchanged. Relative
-  paths are unchanged.
+- An absolute input path (`C:\...` on Windows, `/...` elsewhere) works
+  with the default root `.` (#71). `--terraform`, `--plan` and the paths
+  of `darb scan PATH...` were joined to the root (`.\C:\...`) and not
+  found; `remediate` then failed its check on the patched files. Input
+  paths are now named once, when the scan loads them, and everything after
+  (the report, `remediate`, `--write`, `darb serve`'s fixes) reads the same
+  names:
+  - An absolute path under the root is its path relative to the root: the
+    report, `remediate`'s verifications and patch, and what `--write`
+    writes are those of the relative path, byte for byte (input paths,
+    locations, digests, fingerprints). This also applies to `--k8s` and
+    `--aws-snapshot`, whose report named such a path's files by the
+    absolute path before.
+  - Outside the root: a Terraform directory, or a directory of
+    `darb scan PATH...`, is read where it is, as one named by `../`; a
+    plan stays confined to the root ("outside the scan root"); `--k8s` and
+    `--aws-snapshot` are read as given, as before.
+  - Relative paths are unchanged.
 
 ### Documentation
 

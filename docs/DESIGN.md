@@ -284,12 +284,17 @@ symlinks are followed (`safeio.ResolveNamed`; a symlinked bundle works, item
 the bundle's directory. What darb finds by itself stays confined: the
 default `darb.yaml` and `.darb-ignore.yaml` of the root, the files inside a
 bundle, and every directory a positional path's walk discovers
-(`TestNamedPathsOutsideTheRoot`). `--terraform` and `--plan` (#71): an
-absolute path under the root is read as its path relative to the root, so
-the report, its digests and its fingerprints are those of the relative
-path (`TestInputFlagsTakeAbsolutePaths`); a Terraform directory outside
-the root is read where it is, as one named by `../`, its files confined to
-it; a plan and its configuration directory stay confined to the root
+(`TestNamedPathsOutsideTheRoot`). Absolute paths (#71): `app.Load` first names
+every input path as the scan reads it (`Inputs.NamePaths`), and
+everything after it (`Remediate`: the patch, the copy of the inputs, the
+rescan) reads those names. An absolute path under the root, in any input
+flag or `darb scan PATH...`, is its path relative to the root, so the
+report, its digests, its fingerprints and a remediation are those of the
+relative path (`TestInputFlagsTakeAbsolutePaths`,
+`TestPositionalAbsolutePaths`, `TestRemediateTakesAbsolutePaths`). Outside
+the root, a Terraform directory or a positional path is read where it is,
+as one named by `../`, its files confined to it; a plan and its
+configuration directory stay confined to the root
 (`TestTerraformOutsideTheRoot`).
 
 ### 4.1 Terraform
