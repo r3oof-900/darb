@@ -5,6 +5,34 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
+## Unreleased
+
+### Fixed
+
+- An absolute input path (`C:\...` on Windows, `/...` elsewhere) works
+  with the default root `.` (#71). `--terraform`, `--plan` and the paths
+  of `darb scan PATH...` were joined to the root (`.\C:\...`) and not
+  found; `remediate` then failed its check on the patched files. Input
+  paths are now named once, when the scan loads them, and everything after
+  (the report, `remediate`, `--write`, `darb serve`'s fixes) reads the same
+  names:
+  - An absolute path under the root is its path relative to the root: the
+    report, `remediate`'s verifications and patch, and what `--write`
+    writes are those of the relative path, byte for byte (input paths,
+    locations, digests, fingerprints). This also applies to `--k8s` and
+    `--aws-snapshot`, whose report named such a path's files by the
+    absolute path before.
+  - Outside the root: a Terraform directory, or a directory of
+    `darb scan PATH...`, is read where it is, as one named by `../`; a
+    plan stays confined to the root ("outside the scan root"); `--k8s` and
+    `--aws-snapshot` are read as given, as before.
+  - Relative paths are unchanged.
+
+### Documentation
+
+- README: the darb serve screenshot shows the redesigned interface
+  (synthetic data).
+
 ## v0.3.0 (2026-12-13)
 
 Everything since `v0.2.0` (2026-12-07): bring your own model (phase 9,

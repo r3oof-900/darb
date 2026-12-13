@@ -46,7 +46,13 @@ func DetectInputs(root string, paths, names []string) (*Detected, error) {
 	d := &Detected{}
 	for i, p := range paths {
 		name := names[i]
-		full := filepath.Join(root, filepath.FromSlash(p))
+		// An absolute path under the root is its relative path; one outside
+		// it is walked where it is, as one named by "../" (#71).
+		p = underRoot(root, p)
+		full := filepath.FromSlash(p)
+		if !filepath.IsAbs(full) {
+			full = filepath.Join(root, full)
+		}
 		fi, err := os.Stat(full)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -71,9 +77,14 @@ func DetectInputs(root string, paths, names []string) (*Detected, error) {
 	return d, nil
 }
 
+// detectUnder: the inputs under p, each named relative to root, or by its
+// absolute path when p is absolute (outside the root).
 func detectUnder(root, p string) (*Detected, error) {
 	d := &Detected{}
-	base := filepath.Join(root, filepath.FromSlash(p))
+	base, abs := filepath.FromSlash(p), filepath.IsAbs(filepath.FromSlash(p))
+	if !abs {
+		base = filepath.Join(root, base)
+	}
 	err := filepath.WalkDir(base, func(full string, e fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -84,11 +95,10 @@ func detectUnder(root, p string) (*Detected, error) {
 		if full != base && strings.HasPrefix(e.Name(), ".") {
 			return filepath.SkipDir
 		}
-		rel, err := filepath.Rel(root, full)
+		dir, err := detectedName(root, full, abs)
 		if err != nil {
 			return err
 		}
-		dir := path.Clean(filepath.ToSlash(rel))
 		if isSnapshot(full) {
 			d.Snapshots = append(d.Snapshots, dir)
 			return filepath.SkipDir // its JSON files are not manifests
@@ -109,6 +119,19 @@ func detectUnder(root, p string) (*Detected, error) {
 		return nil, fmt.Errorf("%s: %w", p, err)
 	}
 	return d, nil
+}
+
+// detectedName: a directory found under a path, slash-separated: relative
+// to root, or absolute when the path was (outside the root).
+func detectedName(root, full string, abs bool) (string, error) {
+	if abs {
+		return path.Clean(filepath.ToSlash(full)), nil
+	}
+	rel, err := filepath.Rel(root, full)
+	if err != nil {
+		return "", err
+	}
+	return path.Clean(filepath.ToSlash(rel)), nil
 }
 
 // kinds says whether a directory itself (not its subdirectories) holds

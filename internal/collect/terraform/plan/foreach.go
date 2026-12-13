@@ -117,7 +117,7 @@ func (s *configSource) load(dir string) *moduleConfig {
 	}
 	mc := &moduleConfig{forEach: map[string]hclsyntax.Expression{}, variables: map[string]hclsyntax.Expression{}}
 	s.modules[dir] = mc
-	if dir == ".." || strings.HasPrefix(dir, "../") || path.IsAbs(dir) {
+	if dir == ".." || strings.HasPrefix(dir, "../") || path.IsAbs(dir) || filepath.IsAbs(filepath.FromSlash(dir)) {
 		s.rec.Add(&coverage.Gap{Kind: coverage.KindUnsupported, Source: Name, File: dir, Detail: "module directory is outside the scan root; not read"})
 		return mc
 	}

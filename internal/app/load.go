@@ -92,8 +92,11 @@ type Loaded struct {
 	unoptimized bool
 }
 
-// Load collects every input and normalizes it into one inventory.
+// Load collects every input and normalizes it into one inventory. It first
+// names in's paths as the scan reads them (NamePaths), so whatever reads in
+// after Load (Remediate) reads the same names.
 func Load(ctx context.Context, in *Inputs) (*Loaded, error) {
+	in.NamePaths()
 	mp, err := managedpolicies.Load()
 	if err != nil {
 		return nil, err
