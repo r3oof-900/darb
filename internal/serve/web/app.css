@@ -309,6 +309,8 @@ code.id {
   background: var(--accent-soft);
   overflow-wrap: anywhere;
   unicode-bidi: isolate;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .sr-only {
@@ -1761,9 +1763,10 @@ code.id {
 /* The engine's words under it: a left-to-right block of their own. */
 .fix-text {
   margin-top: -8px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.75;
+  color: var(--text);
 }
 
 .fix-more {
@@ -3236,3 +3239,201 @@ abbr.term { text-decoration: underline dotted; cursor: help; }
 .diff .del { color: var(--red-text); }
 .problem p { margin: 4px 0; }
 .gap-list details pre { white-space: pre-wrap; font-size: 12px; }
+
+/* ---------- Layout polish ---------- */
+
+/* The sidebar stays in view while a long page scrolls. */
+.side {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+/* New scan: the "This scan reads" panel has the same padding as the
+   panel above it, and its parts are spaced alike. */
+.panel.chosen {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel.chosen h2 {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.panel.chosen .hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* A folder's name starts at its column's start, as a file's does. */
+.fs-row {
+  min-height: 46px;
+  padding: 6px 12px;
+}
+
+.fs-row .link-button {
+  justify-self: start;
+  text-align: start;
+  padding-inline: 0;
+}
+
+/* Tables: a row with buttons is centred on its buttons; an identifier
+   never breaks inside itself. */
+.table tr:has(button) > td {
+  vertical-align: middle;
+}
+
+.table td:has(> button) {
+  white-space: nowrap;
+  text-align: end;
+}
+
+.table td:has(> button) > button + button {
+  margin-inline-start: 6px;
+}
+
+.table td.mono:first-child,
+.table td.mono:last-child {
+  white-space: nowrap;
+}
+
+.table tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover > td {
+  background: var(--accent-soft);
+}
+
+/* Environment check: the button is as wide as its words. */
+.probe > button {
+  align-self: flex-start;
+}
+
+.facts-list {
+  padding: 4px 0;
+}
+
+/* Reports: the list has no line under its last row. */
+.report-row:last-child {
+  border-bottom: 0;
+}
+
+/* Inputs and selects of the pages: one height, a visible focus. */
+.field input,
+.field select,
+.fs-head select {
+  min-height: 38px;
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible,
+.fs-head select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 760px) {
+  .side {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+    position: static;
+    height: auto;
+    overflow: visible;
+    padding: 12px 12px 10px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    margin: 0 6px 10px;
+  }
+
+  .navs {
+    min-width: 0;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .nav {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 38px;
+    padding: 8px 12px;
+    white-space: nowrap;
+  }
+
+  .nav-label {
+    flex: none;
+  }
+
+  .side-heading {
+    margin-top: 12px;
+  }
+
+  .side-foot {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding-top: 0;
+  }
+
+  .side-foot .segmented {
+    flex: 1 1 150px;
+  }
+
+  .local-note {
+    flex: 1 1 100%;
+  }
+
+  .top {
+    padding: 14px 16px;
+  }
+
+  .search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .main {
+    padding: 16px 16px 32px;
+    gap: 16px;
+  }
+
+  .live {
+    padding: 16px;
+  }
+
+  .radar-col {
+    flex-basis: 100%;
+  }
+
+  .kpis {
+    gap: 10px;
+  }
+
+  .page,
+  .panel.new-scan,
+  .panel.chosen {
+    padding: 16px;
+  }
+
+  .fs-row {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .fs-adds {
+    grid-column: 1 / -1;
+  }
+}
