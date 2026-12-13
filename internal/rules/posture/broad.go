@@ -122,6 +122,17 @@ type broadHit struct {
 	evidence []string
 	// toEveryone: a grant to every principal (a resource or trust policy).
 	toEveryone bool
+	stmts      []broadStmt
+}
+
+// broadStmt is a statement of a broadHit: its policy, the sensitive
+// actions it grants, and whether to every principal (else on every
+// resource).
+type broadStmt struct {
+	doc        *model.PolicyDocument
+	s          *model.Statement
+	actions    []string
+	toEveryone bool
 }
 
 // broadSet collects the broad grants per principal or resource.
@@ -137,6 +148,7 @@ func (b broadSet) add(target model.ID, doc *model.PolicyDocument, s *model.State
 		h.toEveryone = true
 	}
 	h.evidence = append(h.evidence, doc.ID()+" "+s.Label()+": "+strings.Join(actions, ", ")+" "+what)
+	h.stmts = append(h.stmts, broadStmt{doc: doc, s: s, actions: actions, toEveryone: what == "to every principal"})
 }
 
 // attached: identity statements on every resource (that the boundary
@@ -209,7 +221,7 @@ func broadGrants(in *rules.Input) []hit {
 		if len(from) == 0 {
 			base, ev = scoring.BaseMedium, "reachable_from: none"
 		}
-		out = append(out, hit{base: base, resource: names[id], id: id, location: h.location, evidence: append(h.evidence, ev)})
+		out = append(out, hit{base: base, resource: names[id], id: id, location: h.location, evidence: append(h.evidence, ev), where: broadWhere(names[id], h, from)})
 	}
 	return out
 }

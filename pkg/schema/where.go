@@ -28,6 +28,46 @@ type Where struct {
 	// Exposures: how the path's first workload is reached from outside,
 	// where each object is defined.
 	Exposures []WhereExposure `json:"exposures,omitempty"`
+	// Settings: the settings that cause a posture finding, each with where
+	// it is written and how it reads after the change.
+	Settings []WhereSetting `json:"settings,omitempty"`
+	// RBAC: the RBAC grants that give a service account its permissions
+	// (DARB-POST-004).
+	RBAC []WhereGrant `json:"rbac,omitempty"`
+	// Reach: the entry points that reach the principal holding a broad
+	// grant (DARB-POST-008).
+	Reach []string `json:"reach,omitempty"`
+}
+
+// WhereSetting is one setting of a resource: its name as the input writes
+// it, its value now and the value the rule passes with (default: the
+// documented default it took, not written anywhere); where it is written
+// (location: its own lines; block: the block or object it is in or goes
+// in); after: the setting as it would be written, in lang ("hcl" or
+// "yaml"); for a resource read from an account, the Console page and
+// read-only commands.
+type WhereSetting struct {
+	Name         string     `json:"name"`
+	Value        string     `json:"value,omitempty"`
+	Want         string     `json:"want,omitempty"`
+	Default      string     `json:"default,omitempty"`
+	Location     *Location  `json:"location,omitempty"`
+	Block        *Location  `json:"block,omitempty"`
+	After        string     `json:"after,omitempty"`
+	Lang         string     `json:"lang,omitempty"`
+	Container    string     `json:"container,omitempty"`
+	Created      string     `json:"created,omitempty"`
+	LastUsed     string     `json:"last_used,omitempty"`
+	Console      []string   `json:"console,omitempty"`
+	ReadCommands [][]string `json:"read_commands,omitempty"`
+}
+
+// WhereGrant is an RBAC grant: the role it binds and where the binding is
+// written.
+type WhereGrant struct {
+	RoleKind string    `json:"role_kind,omitempty"`
+	RoleName string    `json:"role_name,omitempty"`
+	Location *Location `json:"location,omitempty"`
 }
 
 // WhereExposure is an object that exposes a workload (a Service or an
@@ -104,6 +144,10 @@ type WhereStatement struct {
 	// Default: the policy is a documented default the input does not
 	// state (a defaults_used key): it is written in no file.
 	Default string `json:"default,omitempty"`
+	// Actions: the sensitive actions it grants; Scope: "resource" (on
+	// every resource) or "principal" (to every principal) (DARB-POST-008).
+	Actions []string `json:"actions,omitempty"`
+	Scope   string   `json:"scope,omitempty"`
 }
 
 // WhereHCL is a change as a Terraform condition block: Text; Location:

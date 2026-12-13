@@ -162,9 +162,16 @@ func (n *norm) addWorkload(o *k8sraw.Object, spec *corev1.PodSpec, labels map[st
 		n.gap(coverage.KindUnresolved, o, "service account "+o.Namespace+"/"+sa+" is not in the input")
 	}
 	automount, defaulted := automountOf(spec, acct, declared || sa == "default")
+	from := ""
+	switch {
+	case spec.AutomountServiceAccountToken != nil:
+		from = model.AutomountFromPod
+	case acct != nil && acct.AutomountServiceAccountToken != nil:
+		from = model.AutomountFromServiceAccount
+	}
 	w := model.NewWorkload(&model.WorkloadInput{
 		Cluster: n.cluster, Namespace: o.Namespace, Kind: o.Kind, Name: o.Name, ServiceAccount: sa,
-		HostNetwork: spec.HostNetwork, Privileged: privileged(spec), AutomountToken: automount, Defaulted: defaulted,
+		HostNetwork: spec.HostNetwork, PrivilegedContainers: privileged(spec), AutomountToken: automount, AutomountFrom: from, Defaulted: defaulted,
 		ProjectedAudiences: projectedAudiences(spec), SecretRefs: secretRefs(spec), Source: loc(o),
 	})
 	n.b.AddWorkload(w)
@@ -260,17 +267,19 @@ func envSecrets(env []corev1.EnvVar, from []corev1.EnvFromSource) []string {
 	return out
 }
 
-// privileged: any container or init container with securityContext.privileged
-// true (unset is false, the documented default).
-func privileged(spec *corev1.PodSpec) bool {
+// privileged: the containers and init containers (init first) whose
+// securityContext.privileged is true (unset is false, the documented
+// default), by name.
+func privileged(spec *corev1.PodSpec) []string {
+	var out []string
 	for _, cs := range [][]corev1.Container{spec.InitContainers, spec.Containers} {
 		for i := range cs {
 			if sc := cs[i].SecurityContext; sc != nil && sc.Privileged != nil && *sc.Privileged {
-				return true
+				out = append(out, cs[i].Name)
 			}
 		}
 	}
-	return false
+	return out
 }
 
 // addServiceAccounts adds every declared service account, plus the

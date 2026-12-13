@@ -73,7 +73,9 @@ type ResourceInput struct {
 	// Defaulted lists the settings that took a documented default
 	// (DocumentedDefaults keys).
 	Defaulted []string
-	Source    SourceLocation
+	// Settings: where each setting is written (Settings).
+	Settings Settings
+	Source   SourceLocation
 }
 
 // How far a KMS key's grants are known.
@@ -104,6 +106,7 @@ type Resource struct {
 	grants         string
 	token          ServiceAccountToken
 	defaulted      []string
+	settings       Settings
 	source         SourceLocation
 }
 
@@ -118,7 +121,7 @@ func NewResource(in *ResourceInput) *Resource {
 		id: NewID(in.Kind, in.ARN), kind: in.Kind, arn: in.ARN, account: in.Account, region: in.Region,
 		tags: tags, classification: in.Classification, classifiedBy: in.ClassifiedBy,
 		encryption: in.Encryption, s3: in.S3.clone(), keyRotation: in.KeyRotation, tier: in.Tier, grants: in.Grants, token: in.Token,
-		defaulted: sortedSet(in.Defaulted), source: in.Source,
+		defaulted: sortedSet(in.Defaulted), settings: cloneSettings(in.Settings), source: in.Source,
 	}
 }
 
@@ -209,7 +212,12 @@ type WorkloadInput struct {
 	ServiceAccount string
 	HostNetwork    bool
 	Privileged     bool // any container runs privileged
-	AutomountToken Tri  // Unknown when not stated and not derivable
+	// PrivilegedContainers: the containers that run privileged, by name
+	// (Privileged is true when there is one); AutomountFrom: where
+	// AutomountToken is stated (AutomountFrom*; "" for the default).
+	PrivilegedContainers []string
+	AutomountFrom        string
+	AutomountToken       Tri // Unknown when not stated and not derivable
 	// ProjectedAudiences are the audiences of serviceAccountToken volumes the
 	// pod spec projects itself (no annotation needed).
 	ProjectedAudiences []string
@@ -231,11 +239,15 @@ type Workload struct {
 	serviceAccount string
 	hostNetwork    bool
 	privileged     bool
-	projected      []string
-	secretRefs     []string
-	automountToken Tri
-	defaulted      []string
-	source         SourceLocation
+	// privilegedNames and automountFrom: PrivilegedContainers and
+	// AutomountFrom.
+	privilegedNames []string
+	automountFrom   string
+	projected       []string
+	secretRefs      []string
+	automountToken  Tri
+	defaulted       []string
+	source          SourceLocation
 }
 
 // NewWorkload copies in. The ID derives from K8sIdentity.
@@ -243,7 +255,8 @@ func NewWorkload(in *WorkloadInput) *Workload {
 	identity := K8sIdentity(in.Cluster, in.Namespace, in.Kind, in.Name)
 	return &Workload{
 		id: NewID(KindK8sWorkload, identity), cluster: in.Cluster, namespace: in.Namespace, kind: in.Kind,
-		name: in.Name, serviceAccount: in.ServiceAccount, hostNetwork: in.HostNetwork, privileged: in.Privileged,
+		name: in.Name, serviceAccount: in.ServiceAccount, hostNetwork: in.HostNetwork, privileged: in.Privileged || len(in.PrivilegedContainers) > 0,
+		privilegedNames: slices.Clone(in.PrivilegedContainers), automountFrom: in.AutomountFrom,
 		projected: sortedSet(in.ProjectedAudiences), secretRefs: sortedSet(in.SecretRefs), automountToken: in.AutomountToken, defaulted: sortedSet(in.Defaulted), source: in.Source,
 	}
 }

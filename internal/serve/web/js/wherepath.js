@@ -32,6 +32,26 @@ extend({
     pw_CAN_DECRYPT: "{from} can decrypt with the key {to}.",
     pw_PROTECTS: "The key {from} encrypts the data of {to}: reading it needs a decrypt with this key.",
     pw_other: "{from} → {to} ({kind}).",
+    pw_CAN_ESCALATE: "{from} can become {to}: {how}.",
+    pw_CAN_READ_PLAINTEXT: "{from} can read {to} in plaintext.",
+    pw_CAN_READ_PLAINTEXT_mount: "{from} is given {to}: its pod spec names it (no RBAC read needed).",
+    "pw_CAN_READ_PLAINTEXT_pod-create": "{from} can read {to}: it may create a pod that names it.",
+    pw_HOLDS_KEY: "The leaked access key is {to}'s.",
+    pw_NODE_ROLE: "{from} can take the node's role {to} through the instance metadata.",
+    pw_MAPS_TO: "{from} is mapped to {to}.",
+    pwHow: "by {sub}",
+    "pwHow_iam:passrole": "by passing a role to a new service resource (iam:PassRole)",
+    pwHow_rbac: "through its Kubernetes RBAC permissions",
+    "pwHow_rbac-bind": "by binding a role to itself (RBAC bind)",
+    "pwHow_rbac-escalate": "by rewriting the role it is bound to (RBAC escalate)",
+    "pwHow_rewrite-resource-policy": "by rewriting the resource's policy",
+    "pwHow_iam:modify-policy": "by changing a policy of it",
+    "pwHow_iam:boundary": "by removing its permissions boundary",
+    "pwHow_iam:set-default-version": "by switching a managed policy's default version",
+    "pwHow_iam:add-to-group": "by adding a user to a group",
+    "pwHow_iam:create-access-key": "by creating an access key for it",
+    "pwHow_iam:login-profile": "by setting its console password",
+    "pwHow_sa-token": "by reading the service account's token",
     pwActions: "Grants: {list}",
     pwWrittenAt: "Written in",
     pwK8sAt: "Defined in",
@@ -90,6 +110,26 @@ extend({
     pw_CAN_DECRYPT: "{from} يستطيع فك التشفير بالمفتاح {to}.",
     pw_PROTECTS: "المفتاح {from} يشفّر بيانات {to}، فقراءتها تحتاج فك تشفير بهذا المفتاح.",
     pw_other: "{from} إلى {to} ({kind}).",
+    pw_CAN_ESCALATE: "{from} يستطيع أن يصبح {to}: {how}.",
+    pw_CAN_READ_PLAINTEXT: "{from} يستطيع قراءة {to} نصاً واضحاً.",
+    pw_CAN_READ_PLAINTEXT_mount: "{from} يُعطى {to} لأن مواصفات الـ pod تذكره (دون حاجة لصلاحية قراءة RBAC).",
+    "pw_CAN_READ_PLAINTEXT_pod-create": "{from} يستطيع قراءة {to} لأنه يستطيع إنشاء pod يذكره.",
+    pw_HOLDS_KEY: "مفتاح الوصول المسرّب يخص {to}.",
+    pw_NODE_ROLE: "{from} يستطيع أخذ دور العقدة {to} عبر بيانات المثيل الوصفية.",
+    pw_MAPS_TO: "{from} مربوط بـ {to}.",
+    pwHow: "عبر {sub}",
+    "pwHow_iam:passrole": "بتمرير دور إلى مورد خدمة جديد (iam:PassRole)",
+    pwHow_rbac: "عبر صلاحياته في Kubernetes RBAC",
+    "pwHow_rbac-bind": "بربط دور بنفسه (RBAC bind)",
+    "pwHow_rbac-escalate": "بتعديل الدور المربوط به (RBAC escalate)",
+    "pwHow_rewrite-resource-policy": "بإعادة كتابة سياسة المورد",
+    "pwHow_iam:modify-policy": "بتعديل إحدى سياساته",
+    "pwHow_iam:boundary": "بإزالة حدود صلاحياته (permissions boundary)",
+    "pwHow_iam:set-default-version": "بتبديل النسخة الافتراضية لسياسة مُدارة",
+    "pwHow_iam:add-to-group": "بإضافة مستخدم إلى مجموعة",
+    "pwHow_iam:create-access-key": "بإنشاء مفتاح وصول له",
+    "pwHow_iam:login-profile": "بتعيين كلمة مرور الدخول إلى Console له",
+    "pwHow_sa-token": "بقراءة رمز حساب الخدمة",
     pwActions: "تمنح: {list}",
     pwWrittenAt: "مكتوبة في",
     pwK8sAt: "مُعرَّف في",
@@ -208,11 +248,20 @@ function reach(f, n) {
   return tx("pwReachData", { jewel, n });
 }
 
+// how: how an escalation goes, in words (its sub as the engine names it
+// when there are none for it).
+function how(sub) {
+  const k = "pwHow_" + (sub.startsWith("iam:passrole:") ? "iam:passrole" : sub);
+  return hasKey(k) ? t(k) : el("span", {}, ...tx("pwHow", { sub: ltr(sub, "mono") }));
+}
+
 // step: one step, what it allows, where it is written, and, when the fix
 // cuts it, the change and what it may break.
 function step(f, s, i, steps) {
-  const key = "pw_" + String(s.kind).replace(/\[.*$/, "");
-  const vars = { from: ltr(shortName(s.from), "mono"), to: ltr(shortName(s.to), "mono"), kind: ltr(s.kind, "mono") };
+  const base = "pw_" + String(s.kind).replace(/\[.*$/, "");
+  const sub = (/\[(.*)\]$/.exec(String(s.kind)) || [])[1] || "";
+  const key = hasKey(base + "_" + sub) ? base + "_" + sub : base;
+  const vars = { from: ltr(shortName(s.from), "mono"), to: ltr(shortName(s.to), "mono"), kind: ltr(s.kind, "mono"), how: how(sub) };
   const text = el("p", { cls: "where-step-text" }, ...tx(hasKey(key) ? key : "pw_other", vars));
   const head = el(
     "div",

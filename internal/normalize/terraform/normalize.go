@@ -72,6 +72,14 @@ func src(r *tfraw.Resource) model.SourceLocation {
 	return model.FileLocation(r.Pos.File, r.Pos.StartLine, r.Pos.EndLine, r.Address)
 }
 
+// setAt records in s where the setting name of r is written: v's own
+// lines, when a file states it (a plan's values have no position).
+func setAt(s model.Settings, name string, r *tfraw.Resource, v *tfraw.Value) {
+	if v != nil && v.Pos.File != "" && v.Pos.StartLine > 0 {
+		s[name] = model.FileLocation(v.Pos.File, v.Pos.StartLine, v.Pos.EndLine, r.Address)
+	}
+}
+
 // provider returns the AWS provider configuration of a resource.
 func (n *norm) provider(r *tfraw.Resource) *tfraw.Provider {
 	key := r.Provider

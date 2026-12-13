@@ -73,7 +73,7 @@ func granting(docs map[string]policyDoc, e *graph.Edge, s *rules.WhereStep) map[
 			if _, ok := seen[gr]; ok {
 				continue
 			}
-			if ws, ok := whereStatementOf(docs[gr.Policy], gr.Statement); ok {
+			if ws, ok := rules.StatementWhere(docs[gr.Policy].doc, docs[gr.Policy].def, gr.Statement); ok {
 				seen[gr] = len(s.Statements)
 				s.Statements = append(s.Statements, ws)
 			}
@@ -126,10 +126,10 @@ func protects(in *rules.Input, decrypt *graph.Edge) rules.WhereStep {
 	if loc := rules.SourceOf(in.Inventory, data.ID); loc.File() != "" || loc.ARN() == "" {
 		return s
 	}
-	a := parseARN(data.Identity)
+	a := rules.ParseARN(data.Identity)
 	reads := map[model.NodeKind][]string{
-		model.KindS3Bucket: {"aws", "s3api", "get-bucket-encryption", "--bucket", a.name},
-		model.KindSecret:   {"aws", "secretsmanager", "describe-secret", "--secret-id", data.Identity, "--query", "KmsKeyId", "--region", a.region},
+		model.KindS3Bucket: {"aws", "s3api", "get-bucket-encryption", "--bucket", a.Name},
+		model.KindSecret:   {"aws", "secretsmanager", "describe-secret", "--secret-id", data.Identity, "--query", "KmsKeyId", "--region", a.Region},
 	}
 	if r, ok := reads[data.Kind]; ok {
 		s.Read = [][]string{r}
@@ -160,129 +160,6 @@ func users(g *graph.Graph, n graph.NodeID) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// whereStatementOf: statement index of d as JSON, with where it is written:
-// its lines when the files say, else the policy's own place in a file, or
-// for a policy read from an account the Console page and the read-only
-// commands that show it.
-func whereStatementOf(pd policyDoc, index int) (rules.WhereStatement, bool) {
-	d := pd.doc
-	if d == nil {
-		return rules.WhereStatement{}, false
-	}
-	stmts := d.Statements()
-	for _, st := range stmts {
-		if st.Index() != index {
-			continue
-		}
-		ws := rules.WhereStatement{
-			Index: index, Of: len(stmts), Sid: st.Sid(), JSON: rules.StatementJSON(st.Input()),
-			Policy: d.ID(), PolicyKind: policyKind(d),
-		}
-		src := d.Source()
-		switch s, written := d.StatementSource(index); {
-		case pd.def != "":
-			ws.Default = pd.def // not written anywhere
-		case written:
-			ws.Location = s.Location
-		case src.File() != "" && !strings.Contains(d.ID(), ":aws:policy/"):
-			ws.Location = *src
-		case src.File() == "" && src.ARN() != "":
-			ws.Console, ws.Read = console(d.ID())
-		}
-		return ws, true
-	}
-	return rules.WhereStatement{}, false
-}
-
-func policyKind(d *model.PolicyDocument) string {
-	switch {
-	case strings.HasSuffix(d.ID(), "#trust") || strings.HasSuffix(d.ID(), ".assume_role_policy"):
-		return rules.WhereTrust
-	case d.Kind() == model.PolicyResource:
-		return rules.WhereResource
-	}
-	return rules.WhereIdentity
-}
-
-// console: the Console page and read-only AWS CLI commands of a policy read
-// from an account, by the ID the snapshot gives it; none for an ID of
-// another form.
-func console(id string) (page []string, read [][]string) {
-	base, part, _ := strings.Cut(id, "#")
-	a := parseARN(base)
-	if a.service == "iam" {
-		return iamConsole(base, part, a)
-	}
-	switch {
-	case part == "key-policy" && a.typ == "key":
-		return []string{"KMS", "Customer managed keys", a.name, "Key policy"},
-			[][]string{{"aws", "kms", "get-key-policy", "--key-id", base, "--policy-name", "default", "--region", a.region}}
-	case strings.HasPrefix("#"+part, model.GrantDocMarker) && a.typ == "key":
-		return nil, [][]string{{"aws", "kms", "list-grants", "--key-id", base, "--region", a.region}}
-	case part == "bucket-policy" && a.service == "s3":
-		return []string{"S3", "Buckets", a.name, "Permissions", "Bucket policy"},
-			[][]string{{"aws", "s3api", "get-bucket-policy", "--bucket", a.name, "--query", "Policy", "--output", "text"}}
-	case part == "resource-policy" && a.service == "secretsmanager":
-		return []string{"Secrets Manager", "Secrets", a.name, "Resource permissions"},
-			[][]string{{"aws", "secretsmanager", "get-resource-policy", "--secret-id", base, "--region", a.region}}
-	case strings.HasPrefix(part, "resource-policy/") && a.service == "ssm":
-		return nil, [][]string{{"aws", "ssm", "get-resource-policies", "--resource-arn", base, "--region", a.region}}
-	}
-	return nil, nil
-}
-
-// iamConsole: console for an IAM policy: a role's trust, an inline
-// policy of a role, user or group, or a managed policy.
-func iamConsole(base, part string, a arnParts) (page []string, read [][]string) {
-	switch {
-	case part == "trust" && a.typ == "role":
-		return []string{"IAM", "Roles", a.name, "Trust relationships"},
-			[][]string{{"aws", "iam", "get-role", "--role-name", a.name, "--query", "Role.AssumeRolePolicyDocument"}}
-	case strings.HasPrefix(part, "inline/"):
-		policy := strings.TrimPrefix(part, "inline/")
-		switch a.typ {
-		case "role":
-			return []string{"IAM", "Roles", a.name, "Permissions", policy},
-				[][]string{{"aws", "iam", "get-role-policy", "--role-name", a.name, "--policy-name", policy}}
-		case "user":
-			return []string{"IAM", "Users", a.name, "Permissions", policy},
-				[][]string{{"aws", "iam", "get-user-policy", "--user-name", a.name, "--policy-name", policy}}
-		case "group":
-			return []string{"IAM", "User groups", a.name, "Permissions", policy},
-				[][]string{{"aws", "iam", "get-group-policy", "--group-name", a.name, "--policy-name", policy}}
-		}
-	case part == "" && a.typ == "policy":
-		return []string{"IAM", "Policies", a.name}, [][]string{
-			{"aws", "iam", "get-policy", "--policy-arn", base, "--query", "Policy.DefaultVersionId"},
-			{"aws", "iam", "get-policy-version", "--policy-arn", base, "--version-id", "DEFAULT_VERSION_ID"},
-		}
-	}
-	return nil, nil
-}
-
-// arnParts are the parts of an ARN console needs: service, region, the
-// resource type and the resource's last name.
-type arnParts struct{ service, region, typ, name string }
-
-func parseARN(s string) arnParts {
-	f := strings.SplitN(s, ":", 6)
-	if len(f) < 6 || f[0] != "arn" {
-		return arnParts{}
-	}
-	p := arnParts{service: f[2], region: f[3]}
-	res := f[5]
-	switch f[2] {
-	case "s3":
-		p.name = res
-	case "secretsmanager":
-		p.typ, p.name, _ = strings.Cut(res, ":")
-	default:
-		typ, rest, _ := strings.Cut(res, "/")
-		p.typ, p.name = typ, rest[strings.LastIndex(rest, "/")+1:]
-	}
-	return p
 }
 
 // policyDoc is a policy document and, for a documented default the

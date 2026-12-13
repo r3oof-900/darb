@@ -17,6 +17,8 @@ import { gapsPlain, graphBlock, patchButtons } from "./pages.js";
 import { badge, glossed, mode, pathTerms, sentence, toggle as viewToggle } from "./simple.js";
 import { changeCard, whereCard } from "./where.js";
 import { pathCard } from "./wherepath.js";
+import { settingCard } from "./wheresetting.js";
+import { riskMatrix } from "./riskmatrix.js";
 
 const PAGE = 25;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
@@ -434,13 +436,13 @@ export async function detail(fp) {
   const pathStrip = f.kind === "path" ? strip(f, d.lanes[f.fingerprint] || []) : null;
   if (simple) {
     // The evidence, the names and the scores are folded under Technical details.
-    const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f), graphBlock()));
+    const tech = el("details", { cls: "panel tech-details" }, el("summary", { text: t("techDetails") }), ...present(el("p", { cls: "detail-sub" }, ...join(sub, " · ")), pathStrip, facts(f), explanation(f), f.kind === "path" ? riskMatrix([f], f.fingerprint) : null, graphBlock()));
     // A setting whose report says where it is written: that card first,
     // then the change, before and after, full width (the JSON lines are
     // long, and their marked part is at their end).
-    const where = f.kind === "path" ? pathCard(f) : whereCard(f);
-    const change = where && f.kind !== "path" ? changeCard(f) : null;
-    if (where && change) {
+    const where = f.kind === "path" ? pathCard(f) : f.rule === "DARB-POST-001" ? whereCard(f) : settingCard(f);
+    const change = where && f.rule === "DARB-POST-001" ? changeCard(f) : null;
+    if (where && f.kind !== "path") {
       root.replaceChildren(...present(back, head, where, change, el("aside", { cls: "detail-aside" }, aiBlock(f)), tech));
       return;
     }

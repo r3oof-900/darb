@@ -241,7 +241,7 @@ func imdsV1(in *rules.Input) []hit {
 	for _, ng := range in.Inventory.NodeGroups {
 		if ng.HTTPTokens == "optional" {
 			id := "eks-nodegroup:" + ng.Cluster + "/" + ng.Name
-			out = append(out, hit{resource: id, id: model.NewID(model.KindEKSNodeGroup, id), location: ng.Source, evidence: []string{"http_tokens = optional at " + ng.Source.String()}})
+			out = append(out, hit{resource: id, id: model.NewID(model.KindEKSNodeGroup, id), location: ng.Source, evidence: []string{"http_tokens = optional at " + ng.Source.String()}, where: imdsWhere(ng)})
 		}
 	}
 	return out
@@ -251,7 +251,7 @@ func privileged(in *rules.Input) []hit {
 	var out []hit
 	for _, w := range in.Inventory.Workloads {
 		if w.Privileged() {
-			out = append(out, hit{resource: w.Identity(), id: w.ID(), location: *w.Source(), evidence: []string{"privileged: true at " + w.Source().String()}})
+			out = append(out, hit{resource: w.Identity(), id: w.ID(), location: *w.Source(), evidence: []string{"privileged: true at " + w.Source().String()}, where: privilegedWhere(w)})
 		}
 	}
 	return out
@@ -261,15 +261,19 @@ func automount(in *rules.Input) []hit {
 	// A grant to the account, or to a group every account of its namespace
 	// is in (system:serviceaccounts[:<ns>], system:authenticated): both are
 	// the account's RBAC (item 22 found the group case missing).
-	hasRBAC := func(w *model.Workload) bool {
-		return slices.ContainsFunc(in.Inventory.RBAC, func(g *model.RBACGrant) bool {
-			return (len(g.Rules) > 0 || g.Unresolved != "") && model.GrantCovers(g, w.Cluster(), w.Namespace(), w.ServiceAccount())
-		})
+	grantsOf := func(w *model.Workload) []*model.RBACGrant {
+		var out []*model.RBACGrant
+		for _, g := range in.Inventory.RBAC {
+			if (len(g.Rules) > 0 || g.Unresolved != "") && model.GrantCovers(g, w.Cluster(), w.Namespace(), w.ServiceAccount()) {
+				out = append(out, g)
+			}
+		}
+		return out
 	}
 	var out []hit
 	for _, w := range in.Inventory.Workloads {
-		if w.AutomountToken() == model.True && hasRBAC(w) {
-			h := hit{resource: w.Identity(), id: w.ID(), location: *w.Source(), evidence: []string{"service account " + w.ServiceAccount() + " has RBAC permissions"}}
+		if grants := grantsOf(w); w.AutomountToken() == model.True && len(grants) > 0 {
+			h := hit{resource: w.Identity(), id: w.ID(), location: *w.Source(), evidence: []string{"service account " + w.ServiceAccount() + " has RBAC permissions"}, where: automountWhere(in.Inventory, w, grants)}
 			if slices.Contains(w.Defaulted(), model.DefaultAutomountToken) {
 				h.defaults = []string{model.DefaultAutomountToken}
 			}
@@ -294,7 +298,7 @@ func publicAccessOff(in *rules.Input) []hit {
 					ev = append(ev, "account "+a.Account+" restrict_public_buckets = false at "+a.Source.String())
 				}
 			}
-			out = append(out, hit{resource: j.ARN(), id: j.ID(), location: *j.Source(), evidence: ev})
+			out = append(out, hit{resource: j.ARN(), id: j.ID(), location: *j.Source(), evidence: ev, where: bucketBlockWhere(in.Inventory, j)})
 		}
 	}
 	return out
@@ -304,7 +308,7 @@ func keyRotation(in *rules.Input) []hit {
 	var out []hit
 	for _, r := range in.Inventory.Resources {
 		if r.Kind() == model.KindKMSKey && r.KeyRotation() == model.False {
-			h := hit{resource: r.ARN(), id: r.ID(), location: *r.Source(), evidence: []string{"key at " + r.Source().String()}}
+			h := hit{resource: r.ARN(), id: r.ID(), location: *r.Source(), evidence: []string{"key at " + r.Source().String()}, where: keyRotationWhere(r)}
 			if slices.Contains(r.Defaulted(), model.DefaultKeyRotationTF) {
 				h.defaults = []string{model.DefaultKeyRotationTF}
 			}
@@ -330,7 +334,7 @@ func defaultDeny(in *rules.Input) []hit {
 		}
 		seen[key] = true
 		id := model.K8sIdentity(w.Cluster(), "", "Namespace", w.Namespace())
-		out = append(out, hit{resource: id, id: model.NewID(model.KindK8sNamespace, id), location: *w.Source(), evidence: []string{"no NetworkPolicy selects every pod for ingress with no rules"}})
+		out = append(out, hit{resource: id, id: model.NewID(model.KindK8sNamespace, id), location: *w.Source(), evidence: []string{"no NetworkPolicy selects every pod for ingress with no rules"}, where: defaultDenyWhere(w.Source(), w.Namespace())})
 	}
 	return out
 }

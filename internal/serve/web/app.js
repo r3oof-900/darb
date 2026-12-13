@@ -11,6 +11,7 @@ import * as findings from "./js/findings.js";
 import * as fixes from "./js/fixes.js";
 import * as ai from "./js/llm.js";
 import * as overview from "./js/overview.js";
+import { riskMatrix } from "./js/riskmatrix.js";
 import { draw, empty, fit } from "./js/pathmap.js";
 import * as newscan from "./js/newscan.js";
 import * as pages from "./js/pages.js";
@@ -247,6 +248,7 @@ function merge(a, b) {
 // draw0: no report loaded.
 function draw0() {
   $("kpis").replaceChildren();
+  $("risk").replaceChildren();
   shown($("ai-panel"), false);
   $("paths").replaceChildren(el("p", { cls: "empty", text: t("noReport") }));
   empty($("map"), t("noReport"));
@@ -264,6 +266,7 @@ function drawAll() {
   }
   const d = state.data;
   overview.kpis(d, state.firstLoad);
+  $("risk").replaceChildren(riskMatrix(d.paths, state.selected));
   aiPanel();
   overview.badge(d.summary.findings);
   overview.alerts((d.summary.by_severity || {}).critical || 0);
@@ -438,6 +441,7 @@ function wire() {
     scan.render();
     if (state.data) {
       overview.kpis(state.data, false);
+      $("risk").replaceChildren(riskMatrix(state.data.paths, state.selected));
       aiPanel();
       drawPaths();
       drawMap();

@@ -32,7 +32,7 @@ func rootKeys(in *rules.Input) []hit {
 		if c.ActiveKey() != model.True {
 			continue
 		}
-		h := hit{resource: p.Identity(), id: p.ID(), location: *p.Source(), evidence: c.Evidence()}
+		h := hit{resource: p.Identity(), id: p.ID(), location: *p.Source(), evidence: c.Evidence(), where: rootKeyWhere(p, c)}
 		out = append(out, h)
 	}
 	return out
