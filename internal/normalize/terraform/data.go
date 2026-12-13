@@ -75,8 +75,7 @@ func (n *norm) bucketPart(r *tfraw.Resource, buckets map[string]*bucketFacts) {
 	}
 	switch r.Type {
 	case "aws_s3_bucket_policy":
-		text, ok := n.policyText(r.Root, attr(r, "policy"))
-		f.policies = append(f.policies, n.parsePolicy(r, r.Address, model.PolicyResource, text, ok))
+		f.policies = append(f.policies, n.parsePolicyOf(r, r.Address, model.PolicyResource, attr(r, "policy")))
 	case "aws_s3_bucket_server_side_encryption_configuration":
 		f.encDefault = false
 		f.enc.BucketKey = model.Unknown
@@ -271,12 +270,15 @@ func (n *norm) kmsKey(r *tfraw.Resource) {
 		KeyRotation: rotation, Grants: model.GrantsTerraform, Defaulted: defaulted, Source: s,
 	})
 	n.b.AddResource(key)
-	text, ok := n.policyText(r.Root, attr(r, "policy"))
-	def := ""
+	id, def := r.Address+".policy", ""
+	var doc *model.PolicyDocument
 	if v := attr(r, "policy"); v == nil || v.Kind == tfraw.KNull || v.Computed() {
-		text, ok, def = defaultKeyPolicy(n.opts.Partition, n.account(r)), true, model.DefaultKeyPolicy
+		def = model.DefaultKeyPolicy
+		doc = n.parsePolicy(r, id, model.PolicyResource, defaultKeyPolicy(n.opts.Partition, n.account(r)), true)
+	} else {
+		doc = n.parsePolicyOf(r, id, model.PolicyResource, v)
 	}
-	n.b.AddPolicy(&model.AttachedPolicy{Target: key.ID(), Doc: n.parsePolicy(r, r.Address+".policy", model.PolicyResource, text, ok), Default: def})
+	n.b.AddPolicy(&model.AttachedPolicy{Target: key.ID(), Doc: doc, Default: def})
 }
 
 func defaultKeyPolicy(partition, account string) string {

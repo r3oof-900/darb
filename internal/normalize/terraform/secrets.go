@@ -53,8 +53,7 @@ func (n *norm) secretResources(rs []*tfraw.Resource) (map[string]*secretFacts, [
 		}
 		f := &secretFacts{r: r}
 		if v := attr(r, "policy"); v != nil && v.Kind != tfraw.KNull {
-			text, ok := n.policyText(r.Root, v)
-			f.policies = append(f.policies, n.parsePolicy(r, r.Address+".policy", model.PolicyResource, text, ok))
+			f.policies = append(f.policies, n.parsePolicyOf(r, r.Address+".policy", model.PolicyResource, v))
 		}
 		secrets[r.Root+"|"+r.Address] = f
 		order = append(order, f)
@@ -72,8 +71,7 @@ func (n *norm) secretPolicy(r *tfraw.Resource, secrets map[string]*secretFacts) 
 		n.gap(coverage.KindUnresolved, r, "the secret is not defined in the input; this policy is not attached")
 		return
 	}
-	text, ok := n.policyText(r.Root, attr(r, "policy"))
-	f.policies = append(f.policies, n.parsePolicy(r, r.Address, model.PolicyResource, text, ok))
+	f.policies = append(f.policies, n.parsePolicyOf(r, r.Address, model.PolicyResource, attr(r, "policy")))
 }
 
 // secretARN: Secrets Manager appends six random characters to the name in

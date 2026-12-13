@@ -6,8 +6,8 @@ package schema
 type Where struct {
 	// Resource: the resource whose policy it is; PolicyKind: trust,
 	// identity, resource or rbac; Policy: the policy's ID.
-	Resource   string `json:"resource"`
-	PolicyKind string `json:"policy_kind"`
+	Resource   string `json:"resource,omitempty"`
+	PolicyKind string `json:"policy_kind,omitempty"`
 	Policy     string `json:"policy,omitempty"`
 	// Statements: the statements that cause it.
 	Statements []WhereStatement `json:"statements,omitempty"`
@@ -21,6 +21,44 @@ type Where struct {
 	// Change: what each statement's After keeps, and whether darb
 	// evaluated it again.
 	Change *WhereChange `json:"change,omitempty"`
+	// Start: how the attacker starts, the entry's reason; Steps: the
+	// path's steps in order (DARB-PATH-001).
+	Start string      `json:"start,omitempty"`
+	Steps []WhereStep `json:"steps,omitempty"`
+}
+
+// WhereStep is one edge of a path: what it allows and where that is
+// written.
+type WhereStep struct {
+	Kind     string `json:"kind"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	FromKind string `json:"from_kind"`
+	ToKind   string `json:"to_kind"`
+	// Actions: the actions of the step's requests its statements grant.
+	Actions []string `json:"actions,omitempty"`
+	// Statements: the statements that grant it, each with its policy.
+	Statements []WhereStatement `json:"statements,omitempty"`
+	// Location: where a step of Kubernetes facts is written, when the
+	// files say; ReadCommands: read-only commands (argv) that show it
+	// when no file does.
+	Location     *Location  `json:"location,omitempty"`
+	ReadCommands [][]string `json:"read_commands,omitempty"`
+	// Cut: the change the finding's fix makes to this step.
+	Cut *WhereCut `json:"cut,omitempty"`
+}
+
+// WhereCut is the change a fix makes to a step: its side and kind, the
+// policy it changes, the actions it stops, the step's statements it
+// changes (indexes) and who uses the step's principal (Users), who may
+// lose these actions.
+type WhereCut struct {
+	Side       string   `json:"side,omitempty"`
+	Kind       string   `json:"fix_kind,omitempty"`
+	Policy     string   `json:"policy,omitempty"`
+	Actions    []string `json:"actions,omitempty"`
+	Statements []int    `json:"statements,omitempty"`
+	Users      []string `json:"users,omitempty"`
 }
 
 // WhereStatement is one statement of a Where.
@@ -44,6 +82,16 @@ type WhereStatement struct {
 	// HCL: the change as the Terraform file writes it, when the file says
 	// how.
 	HCL *WhereHCL `json:"hcl,omitempty"`
+	// Policy, PolicyKind: the statement's policy, on a path step;
+	// Console, ReadCommands: where to see it in an account when no file
+	// has it.
+	Policy       string     `json:"policy,omitempty"`
+	PolicyKind   string     `json:"policy_kind,omitempty"`
+	Console      []string   `json:"console,omitempty"`
+	ReadCommands [][]string `json:"read_commands,omitempty"`
+	// Default: the policy is a documented default the input does not
+	// state (a defaults_used key): it is written in no file.
+	Default string `json:"default,omitempty"`
 }
 
 // WhereHCL is a change as a Terraform condition block: Text; Location:

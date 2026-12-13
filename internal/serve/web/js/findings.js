@@ -16,6 +16,7 @@ import { HIDE } from "./newscan.js";
 import { gapsPlain, graphBlock, patchButtons } from "./pages.js";
 import { badge, glossed, mode, pathTerms, sentence, toggle as viewToggle } from "./simple.js";
 import { changeCard, whereCard } from "./where.js";
+import { pathCard } from "./wherepath.js";
 
 const PAGE = 25;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"];
@@ -437,8 +438,8 @@ export async function detail(fp) {
     // A setting whose report says where it is written: that card first,
     // then the change, before and after, full width (the JSON lines are
     // long, and their marked part is at their end).
-    const where = f.kind === "path" ? null : whereCard(f);
-    const change = where ? changeCard(f) : null;
+    const where = f.kind === "path" ? pathCard(f) : whereCard(f);
+    const change = where && f.kind !== "path" ? changeCard(f) : null;
     if (where && change) {
       root.replaceChildren(...present(back, head, where, change, el("aside", { cls: "detail-aside" }, aiBlock(f)), tech));
       return;

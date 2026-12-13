@@ -26,6 +26,22 @@ these.
   (who can do what and why, in one sentence, then the statement as it is)
   and the change after it, in HCL for Terraform, in the simple view, in English and
   Arabic (account IDs masked).
+- `DARB-PATH-001` states `where` too (additive, optional): `start`, how
+  the attacker starts (the entry's reason), and `steps`, each edge of the
+  path, a derived read drawn as the read, the decrypt and the key that
+  protects the data. A step has the actions it grants, its granting
+  statements (each with its policy and kind, and its file and lines, the
+  policy's own block, `default` for a documented default written in no
+  file, or for an account the Console page and read-only commands), where
+  a Kubernetes object starts, and `cut`: the change the fix makes to it
+  and who uses the principal that loses it. The serve card says where the
+  attacker starts and what data they reach, then each step and where it
+  is written; the step the fix cuts holds the engine's verified patch and
+  what may break.
+- Terraform: the statements of a role's inline policies, of
+  `aws_iam_role_policy`, `aws_iam_policy`, a bucket policy, a key policy
+  and a secret's policy keep where each is written, as a role's trust
+  already did (the findings, fingerprints and scores are unchanged).
 
 ### Fixed
 

@@ -74,7 +74,6 @@
     "where": {
       "description": "Where a finding's problem is written, as far as the inputs say (added after v0.3.0; optional).",
       "type": "object", "additionalProperties": false,
-      "required": ["resource", "policy_kind"],
       "properties": {
         "resource": {"type": "string"},
         "policy_kind": {"enum": ["trust", "identity", "resource", "rbac"]},
@@ -90,6 +89,35 @@
             "keeps": {"type": "array", "items": {"type": "string"}},
             "placeholder": {"type": "boolean"},
             "verified": {"type": "boolean"}
+          }
+        },
+        "start": {"description": "How the attacker starts: the entry's reason (DARB-PATH-001).", "type": "string"},
+        "steps": {"description": "The path's steps in order, each with where it is written (DARB-PATH-001).", "type": "array", "items": {"$ref": "#/$defs/whereStep"}}
+      }
+    },
+    "whereStep": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "from", "to", "from_kind", "to_kind"],
+      "properties": {
+        "kind": {"type": "string"},
+        "from": {"type": "string"},
+        "to": {"type": "string"},
+        "from_kind": {"type": "string"},
+        "to_kind": {"type": "string"},
+        "actions": {"description": "The actions of the step's requests its statements grant.", "type": "array", "items": {"type": "string"}},
+        "statements": {"type": "array", "items": {"$ref": "#/$defs/whereStatement"}},
+        "location": {"description": "Where a step of Kubernetes facts is written, when the files say.", "$ref": "#/$defs/location"},
+        "read_commands": {"description": "Read-only commands (argv) that show it when no file does.", "type": "array", "items": {"type": "array", "items": {"type": "string"}}},
+        "cut": {
+          "description": "The change the finding's fix makes to this step.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "side": {"type": "string"},
+            "fix_kind": {"type": "string"},
+            "policy": {"type": "string"},
+            "actions": {"type": "array", "items": {"type": "string"}},
+            "statements": {"description": "The step's statements it changes (indexes).", "type": "array", "items": {"type": "integer", "minimum": 0}},
+            "users": {"description": "Who uses the step's principal and may lose these actions.", "type": "array", "items": {"type": "string"}}
           }
         }
       }
@@ -117,7 +145,12 @@
             "location": {"$ref": "#/$defs/location"},
             "replace": {"type": "boolean"}
           }
-        }
+        },
+        "policy": {"description": "The statement's policy, on a path step.", "type": "string"},
+        "policy_kind": {"enum": ["trust", "identity", "resource", "rbac"]},
+        "console": {"description": "The AWS Console page that shows the policy, for one read from an account.", "type": "array", "items": {"type": "string"}},
+        "read_commands": {"description": "Read-only commands (argv) that show the policy, for one read from an account.", "type": "array", "items": {"type": "array", "items": {"type": "string"}}},
+        "default": {"description": "The policy is a documented default the input does not state (a defaults_used key): it is written in no file.", "type": "string"}
       }
     },
     "factors": {

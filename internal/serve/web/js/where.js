@@ -172,7 +172,7 @@ function statement(s) {
 }
 
 // code: JSON text, a line per element, the lines of marks (from 1) marked.
-function code(text, marks, kind) {
+export function code(text, marks, kind) {
   const hl = new Set(marks || []);
   const lines = String(text).split("\n");
   return el(
@@ -183,13 +183,13 @@ function code(text, marks, kind) {
 }
 
 // fileLine: a file and its lines, and the address, left to right.
-function fileLine(l) {
+export function fileLine(l) {
   const lines = l.start_line ? (l.end_line && l.end_line !== l.start_line ? t("whereLines", { a: l.start_line, b: l.end_line }) : t("whereLine", { a: l.start_line })) : "";
   return el("span", { cls: "where-file" }, ltr(l.file, "mono"), lines ? " · " + lines : "", l.address ? el("span", {}, " · ", ltr(l.address, "mono")) : null);
 }
 
 // quote: an argument as a shell reads it (single quotes when needed).
-function quote(a) {
+export function quote(a) {
   return /^[\w./:=@+,-]+$/.test(a) ? a : "'" + String(a).replaceAll("'", "'\\''") + "'";
 }
 
