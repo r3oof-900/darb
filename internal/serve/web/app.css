@@ -332,16 +332,6 @@ code.id {
   color: var(--text);
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .nav {
   display: flex;
   align-items: center;

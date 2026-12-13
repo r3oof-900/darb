@@ -49,7 +49,8 @@ var (
 
 // The page loads nothing from another server: no URL in its code but the
 // SVG namespace, every CSS url() and every src or href of index.html on
-// this server (or a view of this page: #/findings), and no @import. The binary works offline, and the CSP
+// this server (or a view of this page: #/findings), and no @import. The one
+// other url() is index.html's own #id: the logo's gradient, in the page. The binary works offline, and the CSP
 // (default-src 'self') would block anything else.
 func TestAssetsAreSelfContained(t *testing.T) {
 	for name, s := range textAssets(t) {
@@ -62,6 +63,9 @@ func TestAssetsAreSelfContained(t *testing.T) {
 			t.Errorf("%s has an @import", name)
 		}
 		for _, m := range cssURL.FindAllStringSubmatch(s, -1) {
+			if name == "index.html" && strings.HasPrefix(m[1], "#") {
+				continue // the logo's gradient: a part of this page, nothing loaded
+			}
 			if !strings.HasPrefix(m[1], "/fonts/") {
 				t.Errorf("%s: url(%s) is not a font of this server", name, m[1])
 			}
