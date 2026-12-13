@@ -5,6 +5,25 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
+## Unreleased
+
+### Fixed
+
+- `darb scan --terraform` and `--plan` read an absolute path (`C:\...` on
+  Windows, `/...` elsewhere) with the default root `.` (#71). It was joined
+  to the root (`.\C:\...`) and not found. An absolute path under the root
+  gives the report of its relative path, byte for byte: the same input
+  paths, digests and fingerprints. A Terraform directory outside the root
+  is read where it is, as one named by `../`; a plan stays confined to the
+  root and is refused with "outside the scan root". `--k8s` and
+  `--aws-snapshot` already read absolute paths and are unchanged. Relative
+  paths are unchanged.
+
+### Documentation
+
+- README: the darb serve screenshot shows the redesigned interface
+  (synthetic data).
+
 ## v0.3.0 (2026-12-13)
 
 Everything since `v0.2.0` (2026-12-07): bring your own model (phase 9,
