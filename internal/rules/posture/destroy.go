@@ -2,6 +2,7 @@ package posture
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/r3oof-900/darb/internal/eval"
 	"github.com/r3oof-900/darb/internal/graph"
@@ -40,46 +41,10 @@ func destroyable(in *rules.Input) []hit {
 	}
 	var out []hit
 	for n, jewel := range in.Jewels {
-		var ev, entries []string
-		decided := false // an Allow, or an UNKNOWN that only an unknown Deny may refuse
-		for _, id := range byJewel[n] {
-			e := in.Graph.Edge(id)
-			if len(reach[e.From]) == 0 {
-				continue
-			}
-			node := in.Graph.Node(e.From)
-			who := node.Identity
-			switch node.Kind {
-			case model.KindIAMRole, model.KindIAMUser, model.KindAccountRoot:
-			default:
-				// A synthetic principal: the identity after an escalation
-				// (its policy rewritten, a key minted) that the entry reaches.
-				who += " (after an escalation)"
-			}
-			line := who + " " + e.Evidence[0]
-			switch {
-			case e.Verdict == eval.Allow:
-				decided = true
-			case e.DenyOnly:
-				decided = true
-				line += " (unless an unknown Deny refuses it)"
-			default:
-				line += " (unknown: a condition or policy the input does not decide)"
-			}
-			if !slices.Contains(ev, line) {
-				ev = append(ev, line)
-			}
-			for _, r := range reach[e.From] {
-				if !slices.Contains(entries, r) {
-					entries = append(entries, r)
-				}
-			}
-		}
+		ev, entries, decided := destroyers(in.Graph, byJewel[n], reach)
 		if len(ev) == 0 {
 			continue
 		}
-		slices.Sort(ev)
-		slices.Sort(entries)
 		for _, r := range entries {
 			ev = append(ev, "reachable_from: "+r)
 		}
@@ -93,14 +58,48 @@ func destroyable(in *rules.Input) []hit {
 		}
 		out = append(out, h)
 	}
-	slices.SortFunc(out, func(a, b hit) int {
-		switch {
-		case a.resource < b.resource:
-			return -1
-		case a.resource > b.resource:
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(out, func(a, b hit) int { return strings.Compare(a.resource, b.resource) })
 	return out
+}
+
+// destroyers: one sorted line per reached destroyer of a jewel, the sorted
+// entries that reach them, and whether one is decided (an Allow, or an
+// UNKNOWN that only an unknown Deny may refuse).
+func destroyers(g *graph.Graph, ids []graph.EdgeID, reach map[graph.NodeID][]string) (ev, entries []string, decided bool) {
+	for _, id := range ids {
+		e := g.Edge(id)
+		if len(reach[e.From]) == 0 {
+			continue
+		}
+		line := destroyerName(g.Node(e.From)) + " " + e.Evidence[0]
+		switch {
+		case e.Verdict == eval.Allow:
+			decided = true
+		case e.DenyOnly:
+			decided = true
+			line += " (unless an unknown Deny refuses it)"
+		default:
+			line += " (unknown: a condition or policy the input does not decide)"
+		}
+		if !slices.Contains(ev, line) {
+			ev = append(ev, line)
+		}
+		for _, r := range reach[e.From] {
+			if !slices.Contains(entries, r) {
+				entries = append(entries, r)
+			}
+		}
+	}
+	slices.Sort(ev)
+	slices.Sort(entries)
+	return ev, entries, decided
+}
+
+// destroyerName: a real principal's identity; a synthetic one is the
+// identity after an escalation (its policy rewritten, a key minted).
+func destroyerName(n *graph.Node) string {
+	if n.Kind == model.KindIAMRole || n.Kind == model.KindIAMUser || n.Kind == model.KindAccountRoot {
+		return n.Identity
+	}
+	return n.Identity + " (after an escalation)"
 }

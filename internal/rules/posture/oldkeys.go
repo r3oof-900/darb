@@ -52,8 +52,8 @@ func oldKeys(in *rules.Input) []hit {
 		}
 		var ev []string
 		for _, k := range c.Keys {
-			created, err := time.Parse(time.RFC3339, k.Created)
-			if !k.Active || err != nil {
+			created, perr := time.Parse(time.RFC3339, k.Created)
+			if !k.Active || perr != nil {
 				continue
 			}
 			if days := int(at.Sub(created).Hours() / 24); days > MaxKeyAgeDays {
