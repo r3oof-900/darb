@@ -7,8 +7,9 @@ these.
 
 ## v0.5.0 (2026-12-18)
 
-Administrator takeover, host namespaces and data destruction: five
-posture rules and one edge kind, catalog 2.4.0 (18 rules), and scenario 40. Additive: existing findings, fingerprints, scores and exit
+Administrator takeover, host namespaces, data destruction and credential
+hygiene: seven posture rules and one edge kind, catalog 2.4.0 (20 rules),
+and scenario 40. Additive: existing findings, fingerprints, scores and exit
 codes are unchanged; a scan can report the new findings, which can raise
 its exit code under `--fail-on high`.
 
@@ -27,6 +28,10 @@ its exit code under `--fail-on high`.
 - `DARB-POST-015` (high): an IAM identity is a Kubernetes cluster
   administrator (`system:masters`, `AmazonEKSClusterAdminPolicy`, or a group
   bound to cluster-admin).
+- `DARB-POST-016` (high, critical for the root): console password without
+  MFA, from the credential report.
+- `DARB-POST-017` (medium): an active access key older than 90 days at the
+  credential report's generation time.
 
 ### Changed
 

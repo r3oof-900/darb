@@ -2,7 +2,16 @@
   "format": "darb-expected/v1",
   "derived_from": "item 39: kms_mismatch: no key is read in plaintext",
   "exit_code": 0,
-  "findings": [],
+  "findings": [
+    {
+      "rule": "DARB-POST-017",
+      "resource": "arn:aws:iam::111122223333:user/analyst",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "400f938998c0198cd97879abcc80e4f9868a0094b400653cf06c655eb0036dfd"
+    }
+  ],
   "absent": [
     {
       "rule": "DARB-PATH-001",

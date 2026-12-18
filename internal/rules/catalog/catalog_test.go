@@ -48,12 +48,14 @@ var pinned = map[string][]string{
 	// account bound to cluster-admin) and DARB-POST-013 (an entry point
 	// reaches an AWS administrator) and DARB-POST-014 (an entry point can
 	// delete crown-jewel data) and DARB-POST-015 (an IAM identity is a
-	// Kubernetes cluster administrator).
+	// Kubernetes cluster administrator), DARB-POST-016 (console password
+	// without MFA) and DARB-POST-017 (an access key older than 90 days).
 	"2.4.0": {
 		"DARB-PATH-001@1.1.0", "DARB-PATH-002@1.1.0", "DARB-PATH-003@1.1.0",
 		"DARB-POST-001@1.0.1", "DARB-POST-002@1.0.0", "DARB-POST-003@1.0.0", "DARB-POST-004@1.0.0",
 		"DARB-POST-005@1.0.0", "DARB-POST-006@1.0.0", "DARB-POST-007@1.0.0", "DARB-POST-008@1.2.0", "DARB-POST-009@1.0.0",
 		"DARB-POST-010@1.0.0", "DARB-POST-011@1.0.0", "DARB-POST-012@1.0.0", "DARB-POST-013@1.0.0", "DARB-POST-014@1.0.0", "DARB-POST-015@1.0.0",
+		"DARB-POST-016@1.0.0", "DARB-POST-017@1.0.0",
 	},
 }
 

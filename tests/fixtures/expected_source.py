@@ -2650,6 +2650,33 @@ E["40_iam_cluster_admin/vulnerable"] = {"derived_from": "catalog 2.4.0: IAM iden
 E["40_iam_cluster_admin/fixed"] = {"derived_from": "catalog 2.4.0: a view access policy and an unbound group", "exit_code": 0, "findings": [],
                                    "absent": [{"rule": "DARB-POST-015", "resource": f"arn:aws:iam::{ACCT}:role/{r}"} for r in ("deployer", "oncall")]}
 
+# Catalog 2.4.0: DARB-POST-017, an active access key older than 90 days at
+# the credential report's GeneratedTime (AWS Security Hub IAM.3), read here
+# from each snapshot's get-credential-report.json (access_key_N_active,
+# access_key_N_last_rotated): base medium 350 x confidence high = 350,
+# medium; one per user or root. The fixtures' keys were rotated in February
+# to April 2026 and the reports generated on 2026-11-27: every active key is
+# older than 90 days.
+def old_keys(variant):
+    import base64, csv, datetime, io
+    out = []
+    for rep in sorted((pathlib.Path(__file__).parent / variant).glob("snapshot/*/iam/get-credential-report.json")):
+        doc = json.loads(rep.read_text(encoding="utf-8"))
+        at = datetime.datetime.fromisoformat(doc["GeneratedTime"].replace("Z", "+00:00"))
+        for row in csv.DictReader(io.StringIO(base64.b64decode(doc["Content"]).decode())):
+            for n in ("1", "2"):
+                rotated = row[f"access_key_{n}_last_rotated"]
+                if row[f"access_key_{n}_active"] == "true" and rotated != "N/A" and \
+                        (at - datetime.datetime.fromisoformat(rotated)).days > 90:
+                    out.append(row["arn"])
+                    break
+    return sorted(set(out))
+
+
+for v in sorted(E):
+    for who in old_keys(v):
+        E[v]["findings"] = E[v]["findings"] + [posture("DARB-POST-017", who, 350, "medium")]
+
 if __name__ == "__main__":
     for variant, doc in sorted(E.items()):
         write(f"{variant}/expected.json", doc)

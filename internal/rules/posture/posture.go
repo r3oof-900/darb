@@ -84,7 +84,7 @@ func metaV(id, version, title, rationale string, base int, techniques []string, 
 
 // Rules returns the posture rules.
 func Rules() []rules.Rule {
-	return append(append(postureRules(), rootKeyRule(), accountBlockRule()), append(takeoverRules(), destroyRule())...)
+	return append(append(postureRules(), rootKeyRule(), accountBlockRule()), append(takeoverRules(), destroyRule(), consoleMFARule(), oldKeyRule())...)
 }
 
 func postureRules() []rules.Rule {
