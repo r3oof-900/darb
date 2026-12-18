@@ -14,7 +14,7 @@ import (
 // MaxKeyAgeDays (catalog 2.4.0).
 const OldAccessKey = "DARB-POST-017"
 
-// MaxKeyAgeDays: AWS Security Hub control IAM.3 ("IAM users' access keys
+// MaxKeyAgeDays is the oldest an active key may be: AWS Security Hub control IAM.3 ("IAM users' access keys
 // should be rotated every 90 days or less").
 const MaxKeyAgeDays = 90
 
@@ -63,10 +63,12 @@ func oldKeys(in *rules.Input) []hit {
 		if len(ev) == 0 {
 			continue
 		}
-		out = append(out, hit{resource: p.Identity(), id: p.ID(), location: *p.Source(), evidence: ev,
+		out = append(out, hit{
+			resource: p.Identity(), id: p.ID(), location: *p.Source(), evidence: ev,
 			where: &rules.Where{Resource: p.Identity(), Settings: []rules.WhereSetting{{
 				Name: "access key age", Value: "more than 90 days", Want: "rotated within 90 days, or replaced by a role", Block: c.Source,
-			}}}})
+			}}},
+		})
 	}
 	return out
 }

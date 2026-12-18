@@ -48,8 +48,10 @@ func destroyable(in *rules.Input) []hit {
 		for _, r := range entries {
 			ev = append(ev, "reachable_from: "+r)
 		}
-		h := hit{resource: jewel.ARN(), id: jewel.ID(), location: *jewel.Source(), evidence: ev,
-			where: &rules.Where{Resource: jewel.ARN(), Reach: entries}}
+		h := hit{
+			resource: jewel.ARN(), id: jewel.ID(), location: *jewel.Source(), evidence: ev,
+			where: &rules.Where{Resource: jewel.ARN(), Reach: entries},
+		}
 		if !decided {
 			// Only an unknown allow grants the delete (a policy the input
 			// lacks): medium, a lead to check, not a confirmed exposure. An

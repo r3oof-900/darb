@@ -68,34 +68,7 @@ func takeoverRules() []rules.Rule {
 // evidence names each cluster and how. A grant whose rules are unresolved
 // is not one (no guess).
 func iamClusterAdmin(in *rules.Input) []hit {
-	adminGroups := map[string]bool{} // cluster|group
-	for _, g := range in.Inventory.RBAC {
-		if g.Namespace == "" && g.Unresolved == "" && g.SubjectKind == "Group" && model.ClusterAdmin(g.Rules) {
-			adminGroups[g.Cluster+"|"+g.SubjectName] = true
-		}
-	}
-	why := map[string][]string{}
-	where := map[string]model.SourceLocation{}
-	add := func(arn, line string, src model.SourceLocation) {
-		if !slices.Contains(why[arn], line) {
-			why[arn] = append(why[arn], line)
-		}
-		if _, ok := where[arn]; !ok {
-			where[arn] = src
-		}
-	}
-	for _, m := range in.Inventory.Mappings {
-		for _, grp := range m.Groups {
-			if grp == "system:masters" || adminGroups[m.Cluster+"|"+grp] {
-				add(m.PrincipalARN, "mapped to group "+grp+" (cluster-admin) in "+m.Cluster+" at "+m.Source.String(), m.Source)
-			}
-		}
-	}
-	for _, g := range in.Inventory.RBAC {
-		if g.SubjectKind == model.SubjectIAMPrincipal && g.Namespace == "" && g.Unresolved == "" && model.ClusterAdmin(g.Rules) {
-			add(g.SubjectName, "holds a cluster-wide access policy with every verb on every resource in "+g.Cluster+" at "+g.Source.String(), g.Source)
-		}
-	}
+	why, where := clusterAdminIAM(in.Inventory)
 	var out []hit
 	for _, arn := range slices.Sorted(maps.Keys(why)) {
 		kind := model.KindIAMRole
@@ -103,10 +76,12 @@ func iamClusterAdmin(in *rules.Input) []hit {
 			kind = model.KindIAMUser
 		}
 		src := where[arn]
-		out = append(out, hit{resource: arn, id: model.NewID(kind, arn), location: src, evidence: why[arn],
+		out = append(out, hit{
+			resource: arn, id: model.NewID(kind, arn), location: src, evidence: why[arn],
 			where: &rules.Where{Resource: arn, Settings: []rules.WhereSetting{{
 				Name: "Kubernetes access", Value: "cluster-admin", Want: "only the namespaces and verbs the identity needs", Block: src,
-			}}}})
+			}}},
+		})
 	}
 	return out
 }
@@ -148,8 +123,10 @@ func clusterAdminSA(in *rules.Input) []hit {
 			role = "EKS access policy"
 		}
 		where := &rules.Where{Resource: id, RBAC: []rules.WhereGrant{{RoleKind: g.RoleKind, RoleName: g.RoleName, Location: g.Source}}}
-		out = append(out, hit{resource: id, id: model.NewID(model.KindK8sServiceAcct, id), location: g.Source,
-			evidence: []string{"bound cluster-wide to " + role + " (every verb on every resource) at " + g.Source.String()}, where: where})
+		out = append(out, hit{
+			resource: id, id: model.NewID(model.KindK8sServiceAcct, id), location: g.Source,
+			evidence: []string{"bound cluster-wide to " + role + " (every verb on every resource) at " + g.Source.String()}, where: where,
+		})
 	}
 	return out
 }
@@ -192,4 +169,39 @@ func reachableAdmin(in *rules.Input) []hit {
 		return 0
 	})
 	return out
+}
+
+// clusterAdminIAM: for each IAM principal ARN that is a cluster
+// administrator, how (one line per cluster and way) and the first source
+// that says so.
+func clusterAdminIAM(inv *model.Inventory) (why map[string][]string, where map[string]model.SourceLocation) {
+	why, where = map[string][]string{}, map[string]model.SourceLocation{}
+	add := func(arn, line string, src model.SourceLocation) {
+		if !slices.Contains(why[arn], line) {
+			why[arn] = append(why[arn], line)
+		}
+		if _, ok := where[arn]; !ok {
+			where[arn] = src
+		}
+	}
+	adminGroups := map[string]bool{} // cluster|group
+	for _, g := range inv.RBAC {
+		if g.Namespace != "" || g.Unresolved != "" || !model.ClusterAdmin(g.Rules) {
+			continue
+		}
+		switch g.SubjectKind {
+		case "Group":
+			adminGroups[g.Cluster+"|"+g.SubjectName] = true
+		case model.SubjectIAMPrincipal:
+			add(g.SubjectName, "holds a cluster-wide access policy with every verb on every resource in "+g.Cluster+" at "+g.Source.String(), g.Source)
+		}
+	}
+	for _, m := range inv.Mappings {
+		for _, grp := range m.Groups {
+			if grp == "system:masters" || adminGroups[m.Cluster+"|"+grp] {
+				add(m.PrincipalARN, "mapped to group "+grp+" (cluster-admin) in "+m.Cluster+" at "+m.Source.String(), m.Source)
+			}
+		}
+	}
+	return why, where
 }

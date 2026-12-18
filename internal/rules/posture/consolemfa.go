@@ -40,8 +40,10 @@ func consoleWithoutMFA(in *rules.Input) []hit {
 		if c.Generated != "" {
 			ev = append(ev, "credential report generated "+c.Generated)
 		}
-		h := hit{resource: p.Identity(), id: p.ID(), location: *p.Source(), evidence: ev,
-			where: &rules.Where{Resource: p.Identity(), Settings: []rules.WhereSetting{{Name: "mfa_active", Value: "false", Want: "true", Block: c.Source}}}}
+		h := hit{
+			resource: p.Identity(), id: p.ID(), location: *p.Source(), evidence: ev,
+			where: &rules.Where{Resource: p.Identity(), Settings: []rules.WhereSetting{{Name: "mfa_active", Value: "false", Want: "true", Block: c.Source}}},
+		}
 		if p.Kind() == model.KindAccountRoot {
 			h.base = scoring.BaseCritical
 		}
