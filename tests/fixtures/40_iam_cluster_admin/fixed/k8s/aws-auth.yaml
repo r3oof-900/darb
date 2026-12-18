@@ -1,0 +1,9 @@
+# oncall is mapped to the group oncall-viewers, which no binding names.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: aws-auth, namespace: kube-system}
+data:
+  mapRoles: |
+    - rolearn: arn:aws:iam::111122223333:role/oncall
+      username: oncall
+      groups: [oncall-viewers]

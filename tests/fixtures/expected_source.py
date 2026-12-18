@@ -2636,6 +2636,20 @@ for v, jewel in DESTROY.items():
 E["22_direct_and_escalation/dominance"]["exit_code"] = 1
 
 
+# 40 (catalog 2.4.0): IAM identities that are Kubernetes cluster
+# administrators, from reading the fixture: deployer holds
+# AmazonEKSClusterAdminPolicy with access_scope cluster (an access policy of
+# every verb on every resource); oncall is mapped to system:masters in
+# aws-auth. DARB-POST-015, base high 600 x confidence high = 600, high, one
+# per role. No workload, no jewel: no path, no other rule. Exit code 1.
+# fixed: AmazonEKSViewPolicy (get, list, watch) and a group no binding
+# names: nothing, exit code 0.
+E["40_iam_cluster_admin/vulnerable"] = {"derived_from": "catalog 2.4.0: IAM identities mapped to cluster-admin", "exit_code": 1, "findings": [
+    posture("DARB-POST-015", f"arn:aws:iam::{ACCT}:role/deployer", 600, "high"),
+    posture("DARB-POST-015", f"arn:aws:iam::{ACCT}:role/oncall", 600, "high")]}
+E["40_iam_cluster_admin/fixed"] = {"derived_from": "catalog 2.4.0: a view access policy and an unbound group", "exit_code": 0, "findings": [],
+                                   "absent": [{"rule": "DARB-POST-015", "resource": f"arn:aws:iam::{ACCT}:role/{r}"} for r in ("deployer", "oncall")]}
+
 if __name__ == "__main__":
     for variant, doc in sorted(E.items()):
         write(f"{variant}/expected.json", doc)

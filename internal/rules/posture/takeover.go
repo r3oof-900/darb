@@ -1,7 +1,9 @@
 package posture
 
 import (
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/r3oof-900/darb/internal/graph"
 	"github.com/r3oof-900/darb/internal/model"
@@ -14,6 +16,7 @@ const (
 	HostNetwork       = "DARB-POST-011"
 	ClusterAdminSA    = "DARB-POST-012"
 	ReachableAWSAdmin = "DARB-POST-013"
+	IAMClusterAdmin   = "DARB-POST-015"
 )
 
 // takeoverRules: rules about a workload leaving its own boundary (the
@@ -44,7 +47,68 @@ func takeoverRules() []rules.Rule {
 				[]string{"test:TestTakeoverRules/aws-admin"}, []string{"01_classic/vulnerable"}),
 			graph.High, reachableAdmin,
 		},
+		&rule{
+			meta(IAMClusterAdmin, "IAM identity is a Kubernetes cluster administrator",
+				"An IAM role or user is mapped to system:masters (aws-auth), holds the EKS access policy AmazonEKSClusterAdminPolicy cluster-wide, or is mapped to a group bound cluster-wide to every verb on every resource: whoever can act as that identity in AWS controls the cluster, its Secrets and every workload's identity.",
+				scoring.BaseHigh, []string{"T1078.004", "T1078.001"},
+				[]rules.Reference{
+					ref("Amazon EKS › Grant IAM users and roles access to Kubernetes APIs", "https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html"),
+					ref("Amazon EKS › Access policy permissions", "https://docs.aws.amazon.com/eks/latest/userguide/access-policy-permissions.html"),
+				},
+				[]string{"40_iam_cluster_admin/vulnerable"}, []string{"40_iam_cluster_admin/fixed"}),
+			graph.High, iamClusterAdmin,
+		},
 	}
+}
+
+// iamClusterAdmin: an IAM principal that is a cluster administrator through
+// a mapping (aws-auth or an access entry) to system:masters or to a group
+// bound cluster-wide to cluster-admin, or through a cluster-wide access
+// policy with every verb on every resource. One hit per principal; the
+// evidence names each cluster and how. A grant whose rules are unresolved
+// is not one (no guess).
+func iamClusterAdmin(in *rules.Input) []hit {
+	adminGroups := map[string]bool{} // cluster|group
+	for _, g := range in.Inventory.RBAC {
+		if g.Namespace == "" && g.Unresolved == "" && g.SubjectKind == "Group" && model.ClusterAdmin(g.Rules) {
+			adminGroups[g.Cluster+"|"+g.SubjectName] = true
+		}
+	}
+	why := map[string][]string{}
+	where := map[string]model.SourceLocation{}
+	add := func(arn, line string, src model.SourceLocation) {
+		if !slices.Contains(why[arn], line) {
+			why[arn] = append(why[arn], line)
+		}
+		if _, ok := where[arn]; !ok {
+			where[arn] = src
+		}
+	}
+	for _, m := range in.Inventory.Mappings {
+		for _, grp := range m.Groups {
+			if grp == "system:masters" || adminGroups[m.Cluster+"|"+grp] {
+				add(m.PrincipalARN, "mapped to group "+grp+" (cluster-admin) in "+m.Cluster+" at "+m.Source.String(), m.Source)
+			}
+		}
+	}
+	for _, g := range in.Inventory.RBAC {
+		if g.SubjectKind == model.SubjectIAMPrincipal && g.Namespace == "" && g.Unresolved == "" && model.ClusterAdmin(g.Rules) {
+			add(g.SubjectName, "holds a cluster-wide access policy with every verb on every resource in "+g.Cluster+" at "+g.Source.String(), g.Source)
+		}
+	}
+	var out []hit
+	for _, arn := range slices.Sorted(maps.Keys(why)) {
+		kind := model.KindIAMRole
+		if strings.Contains(arn, ":user/") {
+			kind = model.KindIAMUser
+		}
+		src := where[arn]
+		out = append(out, hit{resource: arn, id: model.NewID(kind, arn), location: src, evidence: why[arn],
+			where: &rules.Where{Resource: arn, Settings: []rules.WhereSetting{{
+				Name: "Kubernetes access", Value: "cluster-admin", Want: "only the namespaces and verbs the identity needs", Block: src,
+			}}}})
+	}
+	return out
 }
 
 func hostNetwork(in *rules.Input) []hit {

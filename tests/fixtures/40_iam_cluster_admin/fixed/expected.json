@@ -1,0 +1,18 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "catalog 2.4.0: a view access policy and an unbound group",
+  "exit_code": 0,
+  "findings": [],
+  "absent": [
+    {
+      "rule": "DARB-POST-015",
+      "resource": "arn:aws:iam::111122223333:role/deployer"
+    },
+    {
+      "rule": "DARB-POST-015",
+      "resource": "arn:aws:iam::111122223333:role/oncall"
+    }
+  ],
+  "intended_access": [],
+  "no_edges": []
+}

@@ -46,6 +46,7 @@ extend({
     "wsSum_DARB-POST-012": "The service account is bound cluster-wide to every verb on every resource: whoever holds its token controls the whole cluster.",
     "wsSum_DARB-POST-013": "This IAM identity allows every action on every resource, and an entry point reaches it: a compromise of that entry is a takeover of the account.",
     "wsSum_DARB-POST-014": "An identity that an entry point reaches can delete this data: a compromise of that entry destroys it, even without reading it.",
+    "wsSum_DARB-POST-015": "This IAM identity is a cluster administrator in Kubernetes: whoever can act as it in AWS controls the whole cluster.",
     "wsBreaks_DARB-POST-002": "Software that calls IMDS without a token (IMDSv1) gets an error. Current AWS SDKs use IMDSv2; check old agents and scripts first.",
     "wsBreaks_DARB-POST-003": "A container that really needs the host (a network, storage or monitoring agent) stops working: give it only the capabilities it needs (securityContext.capabilities) instead.",
     "wsBreaks_DARB-POST-004": "If the workload calls the Kubernetes API itself, its calls fail with 401: mount a token only where it does (a projected volume).",
@@ -59,6 +60,7 @@ extend({
     "wsBreaks_DARB-POST-012": "Whatever the account does in other namespaces or on cluster resources is refused: bind it only to the roles it uses.",
     "wsBreaks_DARB-POST-013": "Every action the identity uses outside the narrowed policy is refused: find them in CloudTrail (or IAM Access Analyzer's policy generation) first.",
     "wsBreaks_DARB-POST-014": "A job that cleans up old objects or secrets with this identity stops: give the delete to that job alone, and turn on S3 Versioning or Object Lock.",
+    "wsBreaks_DARB-POST-015": "What the identity does in the cluster beyond the narrower access is refused: a pipeline that deploys needs edit rights in its namespaces only.",
   },
   ar: {
     wsSetting: "الإعداد",
@@ -102,6 +104,7 @@ extend({
     "wsSum_DARB-POST-012": "حساب الخدمة مربوط على مستوى الكلستر بكل الأفعال على كل الموارد: من يملك رمزه يسيطر على الكلستر كله.",
     "wsSum_DARB-POST-013": "هذه الهوية في IAM تسمح بكل الإجراءات على كل الموارد، وتصل إليها نقطة دخول: اختراق نقطة الدخول يعني السيطرة على الحساب.",
     "wsSum_DARB-POST-014": "هوية تصل إليها نقطة دخول تستطيع حذف هذه البيانات: اختراق نقطة الدخول يُتلفها، حتى دون قراءتها.",
+    "wsSum_DARB-POST-015": "هذه الهوية في IAM مديرة للكلستر في Kubernetes: من يستطيع التصرف بها في AWS يسيطر على الكلستر كله.",
     "wsBreaks_DARB-POST-002": "أي برنامج يطلب IMDS بلا رمز (IMDSv1) سيتلقى خطأ. حِزم AWS الحديثة تستخدم IMDSv2؛ افحص الوكلاء والسكربتات القديمة أولاً.",
     "wsBreaks_DARB-POST-003": "الحاوية التي تحتاج العقدة فعلاً (وكيل شبكة أو تخزين أو مراقبة) ستتوقف: امنحها بدل ذلك القدرات التي تحتاجها فقط (securityContext.capabilities).",
     "wsBreaks_DARB-POST-004": "إن كان الحمل يستدعي Kubernetes API بنفسه فستفشل طلباته بخطأ 401: ركّب الرمز فقط حيث يحتاجه (projected volume).",
@@ -115,5 +118,6 @@ extend({
     "wsBreaks_DARB-POST-012": "يُرفض ما يفعله الحساب في مساحات الأسماء الأخرى أو على موارد الكلستر: اربطه فقط بالأدوار التي يستخدمها.",
     "wsBreaks_DARB-POST-013": "يُرفض كل إجراء تستخدمه الهوية خارج السياسة المضيّقة: اعرف إجراءاتها من CloudTrail (أو توليد السياسات في IAM Access Analyzer) أولاً.",
     "wsBreaks_DARB-POST-014": "تتوقف أي مهمة تنظّف الكائنات أو الأسرار القديمة بهذه الهوية: أعطِ صلاحية الحذف لتلك المهمة وحدها، وفعّل Versioning أو Object Lock في S3.",
+    "wsBreaks_DARB-POST-015": "يُرفض ما تفعله الهوية في الكلستر خارج الصلاحية الأضيق: خط النشر يحتاج صلاحية التعديل في مساحات أسمائه فقط.",
   },
 });
