@@ -44,6 +44,15 @@ var pinned = map[string][]string{
 		"DARB-POST-005@1.0.0", "DARB-POST-006@1.0.0", "DARB-POST-007@1.0.0", "DARB-POST-008@1.2.0", "DARB-POST-009@1.0.0",
 		"DARB-POST-010@1.0.0",
 	},
+	// 2.4.0 (v0.5.0): DARB-POST-011 (hostNetwork), DARB-POST-012 (a service
+	// account bound to cluster-admin) and DARB-POST-013 (an entry point
+	// reaches an AWS administrator).
+	"2.4.0": {
+		"DARB-PATH-001@1.1.0", "DARB-PATH-002@1.1.0", "DARB-PATH-003@1.1.0",
+		"DARB-POST-001@1.0.1", "DARB-POST-002@1.0.0", "DARB-POST-003@1.0.0", "DARB-POST-004@1.0.0",
+		"DARB-POST-005@1.0.0", "DARB-POST-006@1.0.0", "DARB-POST-007@1.0.0", "DARB-POST-008@1.2.0", "DARB-POST-009@1.0.0",
+		"DARB-POST-010@1.0.0", "DARB-POST-011@1.0.0", "DARB-POST-012@1.0.0", "DARB-POST-013@1.0.0",
+	},
 }
 
 func TestCatalogVersion(t *testing.T) {
