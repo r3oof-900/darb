@@ -51,8 +51,11 @@ func allowed(m mode, e *graph.Edge) bool {
 }
 
 // traversed: the read and decrypt edges are reached only through the
-// derived CAN_READ_PLAINTEXT, which needs both.
-func traversed(e *graph.Edge) bool { return e.Kind != graph.CanRead && e.Kind != graph.CanDecrypt }
+// derived CAN_READ_PLAINTEXT, which needs both; a destroy is an end, not a
+// way on (DARB-POST-014 reads it).
+func traversed(e *graph.Edge) bool {
+	return e.Kind != graph.CanRead && e.Kind != graph.CanDecrypt && e.Kind != graph.CanDestroy
+}
 
 type state struct {
 	node graph.NodeID

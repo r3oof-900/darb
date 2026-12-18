@@ -99,6 +99,14 @@
       "severity": "low",
       "defaults_used": [],
       "fingerprint": "fe1ae67f98c056f873685d2df3e72ae5def9ae84ccea894079e4f039a7565639"
+    },
+    {
+      "rule": "DARB-POST-014",
+      "resource": "arn:aws:secretsmanager:us-east-1:111122223333:secret:prod/db-aaaaaa",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "4cba3cd0fc233b72af1a292888ab27072fd7981a27bc3495dc63fb38c194c726"
     }
   ],
   "absent": [],

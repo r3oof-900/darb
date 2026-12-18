@@ -7,8 +7,8 @@ these.
 
 ## v0.5.0 (2026-12-18)
 
-Administrator takeover and host namespaces: three posture rules, catalog
-2.4.0 (16 rules). Additive: existing findings, fingerprints, scores and exit
+Administrator takeover, host namespaces and data destruction: four
+posture rules and one edge kind, catalog 2.4.0 (17 rules). Additive: existing findings, fingerprints, scores and exit
 codes are unchanged; a scan can report the new findings, which can raise
 its exit code under `--fail-on high`.
 
@@ -20,6 +20,10 @@ its exit code under `--fail-on high`.
   verb on every resource (cluster-admin).
 - `DARB-POST-013` (high): an entry point reaches an AWS administrator, an
   IAM role or user allowing `*` on `*` with no condition, Deny or boundary.
+- `DARB-POST-014` (high, medium when only an unknown grants it): an entry
+  point can delete crown-jewel data (`s3:DeleteObject`,
+  `secretsmanager:DeleteSecret`, `ssm:DeleteParameter`), through the new
+  edge kind `CAN_DESTROY`, which is never on a path.
 
 ### Changed
 

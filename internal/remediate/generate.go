@@ -34,7 +34,7 @@ func (x *context) generate() {
 			break
 		}
 		c.TODO = fmt.Sprintf("no generator for %s fixes yet (%s side: %s); change it by hand", e.Kind, fx.Side, fx.Policy)
-	case graph.MapsTo, graph.Protects:
+	case graph.MapsTo, graph.Protects, graph.CanDestroy:
 		c.TODO = fmt.Sprintf("no generator for %s fixes yet (%s side: %s); change it by hand", e.Kind, fx.Side, fx.Policy)
 	case graph.HoldsKey:
 		// Item 21: no file holds a key; darb shows the CLI and never runs it.

@@ -40,7 +40,7 @@ func TestCommands(t *testing.T) {
 	if code, out, _ := run(t, "version"); code != ExitOK || !strings.Contains(out, "rule catalog 2.4.0") {
 		t.Errorf("version: %q", out)
 	}
-	if code, out, _ := run(t, "rules", "list"); code != ExitOK || strings.Count(out, "DARB-") != 16 {
+	if code, out, _ := run(t, "rules", "list"); code != ExitOK || strings.Count(out, "DARB-") != 17 {
 		t.Errorf("rules list: %q", out)
 	}
 	if code, out, _ := run(t, "rules", "show", "DARB-PATH-001"); code != ExitOK || !strings.Contains(out, "T1530") || !strings.Contains(out, "https://") {

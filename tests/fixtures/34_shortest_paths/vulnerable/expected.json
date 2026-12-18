@@ -106,6 +106,14 @@
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "0e435d0cef34c9856753661f43296b04bdda6b2ded92da6adf379de23c44f33e"
+    },
+    {
+      "rule": "DARB-POST-014",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "79ea435118144ebed040549a35a703085758af6ed1b5d9e127abb188fac5027f"
     }
   ],
   "notes": [

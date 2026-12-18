@@ -122,6 +122,7 @@ func Build(inv *model.Inventory, opts *Options) *Result {
 	b.rewriteResources()
 	b.nodeRoles()
 	b.reads()
+	b.destroys()
 	b.markAdmins()
 	b.statements()
 	return &Result{Graph: b.g.Build(), Notes: b.notes}
@@ -218,7 +219,7 @@ func (b *builder) factFixes(e *graph.Edge, kind string) []graph.Fix {
 		if len(e.Evidence) > 0 {
 			label = e.Evidence[0]
 		}
-	case graph.RunsAs, graph.CanRead, graph.CanDecrypt, graph.CanReadPlaintext, graph.ExposedTo, graph.Protects, graph.HoldsKey:
+	case graph.RunsAs, graph.CanRead, graph.CanDecrypt, graph.CanReadPlaintext, graph.ExposedTo, graph.Protects, graph.HoldsKey, graph.CanDestroy:
 	}
 	fixes := defaultFixes(e, label, kind)
 	if e.Kind == graph.Assumes {

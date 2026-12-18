@@ -43,6 +43,14 @@
       "uncuttable": [],
       "remediation_status": "complete",
       "fingerprint": "327991d9ce7f877aa1ba7f533f23f1e278ba78910b5e2f0c35c88eff14e5b23c"
+    },
+    {
+      "rule": "DARB-POST-014",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "79ea435118144ebed040549a35a703085758af6ed1b5d9e127abb188fac5027f"
     }
   ],
   "absent": [],

@@ -2607,6 +2607,35 @@ for v, fs in TAKEOVER.items():
     E[v]["findings"] = E[v]["findings"] + fs
 
 
+# Catalog 2.4.0 (v0.5.0): data destruction. DARB-POST-014 reports a crown
+# jewel that a principal an entry reaches may delete (s3:DeleteObject on
+# bucket/*, secretsmanager:DeleteSecret, ssm:DeleteParameter), from reading
+# each fixture's policies: base high 600 x confidence high = 600, high; an
+# unknown grant is scored as the worst case, the same.
+#  - 06: analytics-admin allows "*" on "*"; api chains into it.
+#  - 19 unknown_managed_policy: payments-api holds the unknown managed
+#    policy (an unknown allow of anything).
+#  - 22 vulnerable and dominance: ops may write its own policy
+#    (iam:PutRolePolicy), so ops with any permission deletes; app reaches it.
+#  - 24 fixed: records-exporter only writes (s3:PutObject): no finding.
+#  - 29: ci reaches an identity with any permission (admin_user's
+#    break-glass, a policy it attaches or writes, an unknown managed policy,
+#    a version it sets as default), the root key reads and writes all.
+#  - 34 and 39: ci mints keys for the admin users and rewrites the readers.
+DESTROY = {v: "arn:aws:s3:::acme-customer-pii" for v in [
+    "06_role_chain_cross_account/vulnerable", "19_secrets_manager/unknown_managed_policy", "22_direct_and_escalation/dominance",
+    "22_direct_and_escalation/vulnerable", "29_credential_leak/admin_user",
+    "29_credential_leak/attach_user_policy", "29_credential_leak/put_group_policy", "29_credential_leak/rewrite_unknown_managed",
+    "29_credential_leak/root_key", "29_credential_leak/version_room", "34_shortest_paths/vulnerable", "39_rewrite_with_direct/vulnerable"]}
+DESTROY["06_role_chain_cross_account/vulnerable"] = "arn:aws:s3:::acme-analytics-warehouse"
+DESTROY["19_secrets_manager/unknown_managed_policy"] = f"arn:aws:secretsmanager:us-east-1:{ACCT}:secret:prod/db-aaaaaa"
+for v, jewel in DESTROY.items():
+    E[v]["findings"] = E[v]["findings"] + [posture("DARB-POST-014", jewel, 600, "high")]
+# 22 dominance: DARB-POST-014 is high, at --fail-on high: exit code 1 (a
+# finding at the threshold comes before the ownership gap's 3).
+E["22_direct_and_escalation/dominance"]["exit_code"] = 1
+
+
 if __name__ == "__main__":
     for variant, doc in sorted(E.items()):
         write(f"{variant}/expected.json", doc)

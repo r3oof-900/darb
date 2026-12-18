@@ -1247,7 +1247,10 @@ compute-create, `CreatePolicyVersion`, `Attach/PutRolePolicy`,
 `impersonate`, and `bind`/`escalate` since item 22), `CAN_READ`, `CAN_DECRYPT`, `PROTECTS`,
 `EXPOSED_TO`, plus `MAPS_TO` (IAM principal → K8s user/group via `aws-auth` or
 access entries), and `HOLDS_KEY` (a user's or the root's access keys → the
-principal: the entry of a credential-leak path, not a hop; item 21, §5).
+principal: the entry of a credential-leak path, not a hop; item 21, §5), and `CAN_DESTROY` (a principal → a crown jewel whose data it may
+delete: `s3:DeleteObject` on `bucket/*`, `secretsmanager:DeleteSecret`,
+`ssm:DeleteParameter(s)`, three-valued like a read; never a hop, never cut;
+`DARB-POST-014` reports it, catalog 2.4.0).
 
 **Service-linked roles are protected (item 33, after a live test).** IAM refuses
 to change a service-linked role's trust policy, permissions policies or
@@ -1645,6 +1648,7 @@ per rule only after they are checked against the benchmark text.
 | `DARB-POST-010` | posture | (item 12, catalog 2.3.0) an account's S3 Block Public Access is entirely off: all four settings known false, or none configured (`GetPublicAccessBlock` answers `NoSuchPublicAccessBlockConfiguration`). Not reported when the settings could not be read (unknown) or, in Terraform, when no `aws_s3_account_public_access_block` is in the input. The resource is the account, named by its root ARN | **medium**; **high** when a bucket of the account has a public policy (§6.1 "Public") that `RestrictPublicBuckets` does not stop, or a public ACL (`AllUsers`, `AuthenticatedUsers`) with ACLs enabled that `IgnorePublicAcls` does not ignore (an unknown counts) | T1530 |
 | `DARB-POST-011` | posture | (catalog 2.4.0) a workload sets `hostNetwork: true`: it shares the node's network namespace, reaches IMDS past the hop limit and is outside NetworkPolicy | high | T1611, T1552.005 |
 | `DARB-POST-012` | posture | (catalog 2.4.0) a service account is bound cluster-wide (ClusterRoleBinding or an EKS access policy) to every verb on every resource (`model.ClusterAdmin`); a grant whose rules are unresolved is not reported, groups and users are left to the takeover floor | high | T1078.001, T1528 |
+| `DARB-POST-014` | posture | (catalog 2.4.0) a crown jewel has a `CAN_DESTROY` edge (§7.3: `s3:DeleteObject` on `bucket/*`, `secretsmanager:DeleteSecret`, `ssm:DeleteParameter(s)`, evaluated three-valued like a read; writes are not counted) from a principal an entry point reaches. `CAN_DESTROY` is never a hop and has no cut | **high** when a delete is allowed or only an unknown Deny may refuse it; **medium** when only an unknown allow grants it | T1485 |
 | `DARB-POST-013` | posture | (catalog 2.4.0) an IAM role or user is an administrator (an Allow of `*` on `*` with no condition, no known Deny, no permissions boundary: §8 item 26; an unknown Deny is taken as denying nothing) and an entry point reaches it (multi-mode reachability, §7); the evidence and `where.reach` name the entries | high | T1078.004, T1098 |
 
 **Administrator takeover floor (item 26).** A path finding whose path takes
