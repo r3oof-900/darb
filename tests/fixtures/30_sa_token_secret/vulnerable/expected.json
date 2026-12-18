@@ -199,6 +199,14 @@
       "severity": "low",
       "defaults_used": [],
       "fingerprint": "fe1ae67f98c056f873685d2df3e72ae5def9ae84ccea894079e4f039a7565639"
+    },
+    {
+      "rule": "DARB-POST-012",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/ServiceAccount/scanner",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "303dc1970b07b118c7474da4e7c99b5d9cc34a5f48c0bc672262ec815a9e5ec6"
     }
   ],
   "absent": [],

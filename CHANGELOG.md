@@ -5,6 +5,40 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
+## v0.5.0 (2026-12-18)
+
+Administrator takeover, host namespaces, data destruction and credential
+hygiene: seven posture rules and one edge kind, catalog 2.4.0 (20 rules),
+and scenario 40. Additive: existing findings, fingerprints, scores and exit
+codes are unchanged; a scan can report the new findings, which can raise
+its exit code under `--fail-on high`.
+
+### Added
+
+- `DARB-POST-011` (high): a workload uses the node's network namespace
+  (`hostNetwork: true`).
+- `DARB-POST-012` (high): a service account is bound cluster-wide to every
+  verb on every resource (cluster-admin).
+- `DARB-POST-013` (high): an entry point reaches an AWS administrator, an
+  IAM role or user allowing `*` on `*` with no condition, Deny or boundary.
+- `DARB-POST-014` (high, medium when only an unknown grants it): an entry
+  point can delete crown-jewel data (`s3:DeleteObject`,
+  `secretsmanager:DeleteSecret`, `ssm:DeleteParameter`), through the new
+  edge kind `CAN_DESTROY`, which is never on a path.
+- `DARB-POST-015` (high): an IAM identity is a Kubernetes cluster
+  administrator (`system:masters`, `AmazonEKSClusterAdminPolicy`, or a group
+  bound to cluster-admin).
+- `DARB-POST-016` (high, critical for the root): console password without
+  MFA, from the credential report.
+- `DARB-POST-017` (medium): an active access key older than 90 days at the
+  credential report's generation time.
+
+### Changed
+
+- An unknown Deny (a managed policy missing from the snapshot) no longer
+  removes an administrator: it is taken as denying nothing, the worst case
+  (DESIGN.md 6.2). This can only raise a path's score to the takeover floor.
+
 ## v0.4.0 (2026-12-14)
 
 "Where is the problem" for every rule, a risk matrix of the paths, and an

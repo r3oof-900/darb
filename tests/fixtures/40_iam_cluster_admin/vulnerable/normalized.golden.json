@@ -1,0 +1,102 @@
+{
+  "addons": [],
+  "boundaries": [],
+  "clusters": [
+    {
+      "account": "111122223333",
+      "arn": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "name": "prod",
+      "oidc_issuer": "https://oidc.eks.us-east-1.amazonaws.com/id/EXAMPLED539D4633E53DE1B716D3041E",
+      "region": "us-east-1",
+      "source": "darb.yaml (clusters.prod)"
+    }
+  ],
+  "collected": 5,
+  "entry_points": [],
+  "exposures": [],
+  "gaps": [],
+  "mappings": [
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "groups": null,
+      "principal": "arn:aws:iam::111122223333:role/deployer",
+      "source": "terraform/main.tf:21-24 (aws_eks_access_entry.deployer)",
+      "username": ""
+    },
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "groups": [
+        "system:masters"
+      ],
+      "principal": "arn:aws:iam::111122223333:role/oncall",
+      "source": "k8s/aws-auth.yaml:2 (ConfigMap/kube-system/aws-auth)",
+      "username": "oncall"
+    }
+  ],
+  "network_policies": [],
+  "node_groups": [],
+  "pod_identity": [],
+  "policies": [],
+  "principals": [
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/deployer",
+      "kind": "aws:iam:role",
+      "source": "terraform/main.tf:3-9 (aws_iam_role.deployer)"
+    },
+    {
+      "account": "111122223333",
+      "identity": "arn:aws:iam::111122223333:role/oncall",
+      "kind": "aws:iam:role",
+      "source": "terraform/main.tf:11-17 (aws_iam_role.oncall)"
+    }
+  ],
+  "rbac": [
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            "*"
+          ],
+          "Resources": [
+            "*"
+          ],
+          "Verbs": [
+            "*"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "terraform/main.tf:26-33 (aws_eks_access_policy_association.deployer)",
+      "subject": "IAMPrincipal:/arn:aws:iam::111122223333:role/deployer",
+      "unresolved": ""
+    }
+  ],
+  "resources": [],
+  "service_accounts": [],
+  "trusts": [
+    {
+      "kind": "resource",
+      "policy": "aws_iam_role.deployer.assume_role_policy",
+      "source": "terraform/main.tf:3-9 (aws_iam_role.deployer)",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/deployer",
+      "unresolved_statements": 0
+    },
+    {
+      "kind": "resource",
+      "policy": "aws_iam_role.oncall.assume_role_policy",
+      "source": "terraform/main.tf:11-17 (aws_iam_role.oncall)",
+      "statements": [
+        "Allow sts:AssumeRole on \u003cno Resource element\u003e (0 conditions)"
+      ],
+      "target": "arn:aws:iam::111122223333:role/oncall",
+      "unresolved_statements": 0
+    }
+  ],
+  "workloads": []
+}

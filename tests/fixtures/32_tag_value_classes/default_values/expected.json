@@ -85,6 +85,14 @@
       "uncuttable": [],
       "remediation_status": "complete",
       "fingerprint": "e238abbc976066e0469b2132de93c6386f6781f98beaa87b87bfbc474324dda0"
+    },
+    {
+      "rule": "DARB-POST-017",
+      "resource": "arn:aws:iam::111122223333:user/reports",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "f268743ab29a06dfa158c677ea77284a0a61d0a433007272d57b0c37ed9f55fb"
     }
   ],
   "notes": [

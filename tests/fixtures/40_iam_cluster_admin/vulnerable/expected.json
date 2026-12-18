@@ -1,0 +1,26 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "catalog 2.4.0: IAM identities mapped to cluster-admin",
+  "exit_code": 1,
+  "findings": [
+    {
+      "rule": "DARB-POST-015",
+      "resource": "arn:aws:iam::111122223333:role/deployer",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "3b90a20b3d6584ca300b58d1f342dc0199b6df51ab5b23c0d029711ed066ba15"
+    },
+    {
+      "rule": "DARB-POST-015",
+      "resource": "arn:aws:iam::111122223333:role/oncall",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "68603d91ae44a94900fadf2f7e054a0a8b98887ce5324774b800e5c0b642413a"
+    }
+  ],
+  "absent": [],
+  "intended_access": [],
+  "no_edges": []
+}

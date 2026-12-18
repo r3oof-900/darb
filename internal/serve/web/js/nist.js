@@ -23,4 +23,11 @@ export const NIST = {
   "DARB-POST-008": ["AC-6"],
   "DARB-POST-009": ["AC-6(5)", "IA-5"],
   "DARB-POST-010": ["AC-3", "CM-6"],
+  "DARB-POST-011": ["SC-7", "CM-7"],
+  "DARB-POST-012": ["AC-6", "AC-6(1)"],
+  "DARB-POST-013": ["AC-6", "AC-6(5)"],
+  "DARB-POST-014": ["AC-6", "CP-9"],
+  "DARB-POST-015": ["AC-6", "AC-6(5)"],
+  "DARB-POST-016": ["IA-2(1)", "IA-2(2)"],
+  "DARB-POST-017": ["IA-5(1)", "AC-2"],
 };

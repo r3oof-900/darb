@@ -1,0 +1,9 @@
+# oncall is mapped to system:masters: cluster-admin without any binding.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: aws-auth, namespace: kube-system}
+data:
+  mapRoles: |
+    - rolearn: arn:aws:iam::111122223333:role/oncall
+      username: oncall
+      groups: [system:masters]

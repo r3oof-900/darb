@@ -2539,6 +2539,8 @@ def kind_of(identity):
             return "k8s:namespace"
         if "/Secret/" in identity:
             return "k8s:secret"
+        if "/ServiceAccount/" in identity:
+            return "k8s:serviceaccount"
         return "k8s:workload"
     if identity.startswith("arn:aws:s3:::"):
         return "aws:s3:bucket"
@@ -2575,6 +2577,105 @@ def write(name, doc):
     p = pathlib.Path(__file__).parent / name
     p.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
 
+
+# Catalog 2.4.0 (v0.5.0): administrator takeover and host namespaces, from
+# reading the fixture files. Each is a posture rule, base high 600 x
+# confidence high 1000 = 600, high (SCORING.md 2).
+#  - DARB-POST-011: a workload with hostNetwork: true. Only 09's
+#    node-monitor DaemonSet sets it (vulnerable); the fixed variant drops it.
+#  - DARB-POST-012: a service account bound cluster-wide to every verb on
+#    every resource. 30's kube-system/scanner (cluster-admin) in every
+#    variant that keeps the binding; 31's namespace_to_admin and 34's
+#    k8s_escalate bind the same account.
+#  - DARB-POST-013: an IAM role or user allowing "*" on "*" with no
+#    condition, Deny or boundary, that an entry reaches: 06's
+#    analytics-admin (api chains into it), 29 admin_user's break-glass and
+#    34/39's admin users (ci mints a key for them).
+SCANNER = f"k8s:{PROD}/kube-system/ServiceAccount/scanner"
+TAKEOVER = {
+    "06_role_chain_cross_account/vulnerable": [posture("DARB-POST-013", "arn:aws:iam::444455556666:role/analytics-admin", 600, "high")],
+    "09_hostnetwork_imds/vulnerable": [posture("DARB-POST-011", f"k8s:{PROD}/monitoring/DaemonSet/node-monitor", 600, "high")],
+    "29_credential_leak/admin_user": [posture("DARB-POST-013", f"arn:aws:iam::{ACCT}:user/break-glass", 600, "high")],
+    "34_shortest_paths/vulnerable": [posture("DARB-POST-013", f"arn:aws:iam::{ACCT}:user/admin{i}", 600, "high") for i in (1, 2, 3)],
+    "39_rewrite_with_direct/vulnerable": [posture("DARB-POST-013", f"arn:aws:iam::{ACCT}:user/admin{i}", 600, "high") for i in (1, 2)],
+}
+for v in ["30_sa_token_secret/annotation_only", "30_sa_token_secret/explicit_internal", "30_sa_token_secret/other_namespace",
+          "30_sa_token_secret/secret_through_token", "30_sa_token_secret/vulnerable", "31_rbac_bind_escalate/namespace_to_admin",
+          "34_shortest_paths/k8s_escalate"]:
+    TAKEOVER.setdefault(v, []).append(posture("DARB-POST-012", SCANNER, 600, "high"))
+for v, fs in TAKEOVER.items():
+    E[v]["findings"] = E[v]["findings"] + fs
+
+
+# Catalog 2.4.0 (v0.5.0): data destruction. DARB-POST-014 reports a crown
+# jewel that a principal an entry reaches may delete (s3:DeleteObject on
+# bucket/*, secretsmanager:DeleteSecret, ssm:DeleteParameter), from reading
+# each fixture's policies: base high 600 x confidence high = 600, high; an
+# unknown grant is scored as the worst case, the same.
+#  - 06: analytics-admin allows "*" on "*"; api chains into it.
+#  - 19 unknown_managed_policy: payments-api holds the unknown managed
+#    policy (an unknown allow of anything).
+#  - 22 vulnerable and dominance: ops may write its own policy
+#    (iam:PutRolePolicy), so ops with any permission deletes; app reaches it.
+#  - 24 fixed: records-exporter only writes (s3:PutObject): no finding.
+#  - 29: ci reaches an identity with any permission (admin_user's
+#    break-glass, a policy it attaches or writes, an unknown managed policy,
+#    a version it sets as default), the root key reads and writes all.
+#  - 34 and 39: ci mints keys for the admin users and rewrites the readers.
+DESTROY = {v: "arn:aws:s3:::acme-customer-pii" for v in [
+    "06_role_chain_cross_account/vulnerable", "19_secrets_manager/unknown_managed_policy", "22_direct_and_escalation/dominance",
+    "22_direct_and_escalation/vulnerable", "29_credential_leak/admin_user",
+    "29_credential_leak/attach_user_policy", "29_credential_leak/put_group_policy", "29_credential_leak/rewrite_unknown_managed",
+    "29_credential_leak/root_key", "29_credential_leak/version_room", "34_shortest_paths/vulnerable", "39_rewrite_with_direct/vulnerable"]}
+DESTROY["06_role_chain_cross_account/vulnerable"] = "arn:aws:s3:::acme-analytics-warehouse"
+DESTROY["19_secrets_manager/unknown_managed_policy"] = f"arn:aws:secretsmanager:us-east-1:{ACCT}:secret:prod/db-aaaaaa"
+for v, jewel in DESTROY.items():
+    E[v]["findings"] = E[v]["findings"] + [posture("DARB-POST-014", jewel, 600, "high")]
+# 22 dominance: DARB-POST-014 is high, at --fail-on high: exit code 1 (a
+# finding at the threshold comes before the ownership gap's 3).
+E["22_direct_and_escalation/dominance"]["exit_code"] = 1
+
+
+# 40 (catalog 2.4.0): IAM identities that are Kubernetes cluster
+# administrators, from reading the fixture: deployer holds
+# AmazonEKSClusterAdminPolicy with access_scope cluster (an access policy of
+# every verb on every resource); oncall is mapped to system:masters in
+# aws-auth. DARB-POST-015, base high 600 x confidence high = 600, high, one
+# per role. No workload, no jewel: no path, no other rule. Exit code 1.
+# fixed: AmazonEKSViewPolicy (get, list, watch) and a group no binding
+# names: nothing, exit code 0.
+E["40_iam_cluster_admin/vulnerable"] = {"derived_from": "catalog 2.4.0: IAM identities mapped to cluster-admin", "exit_code": 1, "findings": [
+    posture("DARB-POST-015", f"arn:aws:iam::{ACCT}:role/deployer", 600, "high"),
+    posture("DARB-POST-015", f"arn:aws:iam::{ACCT}:role/oncall", 600, "high")]}
+E["40_iam_cluster_admin/fixed"] = {"derived_from": "catalog 2.4.0: a view access policy and an unbound group", "exit_code": 0, "findings": [],
+                                   "absent": [{"rule": "DARB-POST-015", "resource": f"arn:aws:iam::{ACCT}:role/{r}"} for r in ("deployer", "oncall")]}
+
+# Catalog 2.4.0: DARB-POST-017, an active access key older than 90 days at
+# the credential report's GeneratedTime (AWS Security Hub IAM.3), read here
+# from each snapshot's get-credential-report.json (access_key_N_active,
+# access_key_N_last_rotated): base medium 350 x confidence high = 350,
+# medium; one per user or root. The fixtures' keys were rotated in February
+# to April 2026 and the reports generated on 2026-11-27: every active key is
+# older than 90 days.
+def old_keys(variant):
+    import base64, csv, datetime, io
+    out = []
+    for rep in sorted((pathlib.Path(__file__).parent / variant).glob("snapshot/*/iam/get-credential-report.json")):
+        doc = json.loads(rep.read_text(encoding="utf-8"))
+        at = datetime.datetime.fromisoformat(doc["GeneratedTime"].replace("Z", "+00:00"))
+        for row in csv.DictReader(io.StringIO(base64.b64decode(doc["Content"]).decode())):
+            for n in ("1", "2"):
+                rotated = row[f"access_key_{n}_last_rotated"]
+                if row[f"access_key_{n}_active"] == "true" and rotated != "N/A" and \
+                        (at - datetime.datetime.fromisoformat(rotated)).days > 90:
+                    out.append(row["arn"])
+                    break
+    return sorted(set(out))
+
+
+for v in sorted(E):
+    for who in old_keys(v):
+        E[v]["findings"] = E[v]["findings"] + [posture("DARB-POST-017", who, 350, "medium")]
 
 if __name__ == "__main__":
     for variant, doc in sorted(E.items()):

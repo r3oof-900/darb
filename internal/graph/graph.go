@@ -32,7 +32,8 @@ const (
 	MapsTo           Kind = "MAPS_TO"
 	ExposedTo        Kind = "EXPOSED_TO"
 	Protects         Kind = "PROTECTS"
-	HoldsKey         Kind = "HOLDS_KEY" // access keys -> their user or root (item 21): the entry, not a hop
+	HoldsKey         Kind = "HOLDS_KEY"   // access keys -> their user or root (item 21): the entry, not a hop
+	CanDestroy       Kind = "CAN_DESTROY" // deletes a jewel's data (catalog 2.4.0): never a hop; DARB-POST-014
 )
 
 // Confidence of an edge or path.

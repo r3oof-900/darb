@@ -108,6 +108,22 @@
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "0ea3ada095c3ac41768aa068e837212eae9bd656ef058a11af2c5933118aebcb"
+    },
+    {
+      "rule": "DARB-POST-013",
+      "resource": "arn:aws:iam::444455556666:role/analytics-admin",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "7087cea0a42cc83207f472eece6ab964b974c77b4bc7e7a380043141e55689a4"
+    },
+    {
+      "rule": "DARB-POST-014",
+      "resource": "arn:aws:s3:::acme-analytics-warehouse",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "b0cb7a7a90982021386db19b6d49b245a394de8e679812b7a0153dbe5b4e54d5"
     }
   ],
   "absent": [],

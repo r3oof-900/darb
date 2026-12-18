@@ -62,6 +62,30 @@
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "83539d3c0ec60937f045f9ece3087c61351b18d727a12c9ec5fd9387a845e546"
+    },
+    {
+      "rule": "DARB-POST-013",
+      "resource": "arn:aws:iam::111122223333:user/break-glass",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "f1c1f1532f2d291897ce47cc00e275fcf7f717891c7bd7fbd9efdad348fea665"
+    },
+    {
+      "rule": "DARB-POST-014",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "79ea435118144ebed040549a35a703085758af6ed1b5d9e127abb188fac5027f"
+    },
+    {
+      "rule": "DARB-POST-017",
+      "resource": "arn:aws:iam::111122223333:user/ci",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "6bc4ece035ff09b67701f05d609ef75a0e81b2bc8a0352b8d03ec13cdc087983"
     }
   ],
   "absent": [],
