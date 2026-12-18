@@ -39,18 +39,25 @@ func (b *builder) markAdmins() {
 	}
 }
 
-// allowsEverything: an Allow of "*" on "*" with no condition, and no Deny
-// in any of the documents (a Deny limits the administrator; an unresolved
+// allowsEverything: an Allow of "*" on "*" with no condition, and no known
+// Deny in any of the documents (a Deny limits the administrator; an unknown
+// one is taken as the worst case, denying nothing; an unresolved Allow
 // value is no "*").
 func allowsEverything(docs []*model.PolicyDocument) bool {
 	all := false
 	for _, d := range docs {
 		for _, s := range d.Statements() {
-			if s.Effect() == model.EffectDeny {
-				return false
-			}
 			actions, notAction := s.Actions()
 			resources, notResource := s.Resources()
+			if s.Effect() == model.EffectDeny {
+				// An unknown Deny (a managed policy missing from the
+				// snapshot) is scored as the worst case: it may deny
+				// nothing, so the administrator stands (DESIGN.md 6.2).
+				if model.AnyUnresolved(actions) || model.AnyUnresolved(resources) {
+					continue
+				}
+				return false
+			}
 			if !notAction && !notResource && len(s.Conditions()) == 0 &&
 				slices.Contains(actions, "*") && slices.Contains(resources, "*") {
 				all = true

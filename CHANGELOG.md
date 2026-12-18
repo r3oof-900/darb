@@ -5,6 +5,28 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
+## v0.5.0 (2026-12-18)
+
+Administrator takeover and host namespaces: three posture rules, catalog
+2.4.0 (16 rules). Additive: existing findings, fingerprints, scores and exit
+codes are unchanged; a scan can report the new findings, which can raise
+its exit code under `--fail-on high`.
+
+### Added
+
+- `DARB-POST-011` (high): a workload uses the node's network namespace
+  (`hostNetwork: true`).
+- `DARB-POST-012` (high): a service account is bound cluster-wide to every
+  verb on every resource (cluster-admin).
+- `DARB-POST-013` (high): an entry point reaches an AWS administrator, an
+  IAM role or user allowing `*` on `*` with no condition, Deny or boundary.
+
+### Changed
+
+- An unknown Deny (a managed policy missing from the snapshot) no longer
+  removes an administrator: it is taken as denying nothing, the worst case
+  (DESIGN.md 6.2). This can only raise a path's score to the takeover floor.
+
 ## v0.4.0 (2026-12-14)
 
 "Where is the problem" for every rule, a risk matrix of the paths, and an

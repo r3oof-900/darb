@@ -2539,6 +2539,8 @@ def kind_of(identity):
             return "k8s:namespace"
         if "/Secret/" in identity:
             return "k8s:secret"
+        if "/ServiceAccount/" in identity:
+            return "k8s:serviceaccount"
         return "k8s:workload"
     if identity.startswith("arn:aws:s3:::"):
         return "aws:s3:bucket"
@@ -2574,6 +2576,35 @@ def write(name, doc):
     out.setdefault("no_edges", [])
     p = pathlib.Path(__file__).parent / name
     p.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+# Catalog 2.4.0 (v0.5.0): administrator takeover and host namespaces, from
+# reading the fixture files. Each is a posture rule, base high 600 x
+# confidence high 1000 = 600, high (SCORING.md 2).
+#  - DARB-POST-011: a workload with hostNetwork: true. Only 09's
+#    node-monitor DaemonSet sets it (vulnerable); the fixed variant drops it.
+#  - DARB-POST-012: a service account bound cluster-wide to every verb on
+#    every resource. 30's kube-system/scanner (cluster-admin) in every
+#    variant that keeps the binding; 31's namespace_to_admin and 34's
+#    k8s_escalate bind the same account.
+#  - DARB-POST-013: an IAM role or user allowing "*" on "*" with no
+#    condition, Deny or boundary, that an entry reaches: 06's
+#    analytics-admin (api chains into it), 29 admin_user's break-glass and
+#    34/39's admin users (ci mints a key for them).
+SCANNER = f"k8s:{PROD}/kube-system/ServiceAccount/scanner"
+TAKEOVER = {
+    "06_role_chain_cross_account/vulnerable": [posture("DARB-POST-013", "arn:aws:iam::444455556666:role/analytics-admin", 600, "high")],
+    "09_hostnetwork_imds/vulnerable": [posture("DARB-POST-011", f"k8s:{PROD}/monitoring/DaemonSet/node-monitor", 600, "high")],
+    "29_credential_leak/admin_user": [posture("DARB-POST-013", f"arn:aws:iam::{ACCT}:user/break-glass", 600, "high")],
+    "34_shortest_paths/vulnerable": [posture("DARB-POST-013", f"arn:aws:iam::{ACCT}:user/admin{i}", 600, "high") for i in (1, 2, 3)],
+    "39_rewrite_with_direct/vulnerable": [posture("DARB-POST-013", f"arn:aws:iam::{ACCT}:user/admin{i}", 600, "high") for i in (1, 2)],
+}
+for v in ["30_sa_token_secret/annotation_only", "30_sa_token_secret/explicit_internal", "30_sa_token_secret/other_namespace",
+          "30_sa_token_secret/secret_through_token", "30_sa_token_secret/vulnerable", "31_rbac_bind_escalate/namespace_to_admin",
+          "34_shortest_paths/k8s_escalate"]:
+    TAKEOVER.setdefault(v, []).append(posture("DARB-POST-012", SCANNER, 600, "high"))
+for v, fs in TAKEOVER.items():
+    E[v]["findings"] = E[v]["findings"] + fs
 
 
 if __name__ == "__main__":

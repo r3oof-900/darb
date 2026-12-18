@@ -176,7 +176,7 @@ func TestPanelScansLocalFilesAndDownloadsReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Rules) != len(reg.Rules()) || len(listed.Rules) != 13 {
+	if len(listed.Rules) != len(reg.Rules()) || len(listed.Rules) != 16 {
 		t.Fatalf("%d rules, the catalog has %d", len(listed.Rules), len(reg.Rules()))
 	}
 	for _, r := range listed.Rules {

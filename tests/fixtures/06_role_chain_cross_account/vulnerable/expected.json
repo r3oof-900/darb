@@ -108,6 +108,14 @@
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "0ea3ada095c3ac41768aa068e837212eae9bd656ef058a11af2c5933118aebcb"
+    },
+    {
+      "rule": "DARB-POST-013",
+      "resource": "arn:aws:iam::444455556666:role/analytics-admin",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "7087cea0a42cc83207f472eece6ab964b974c77b4bc7e7a380043141e55689a4"
     }
   ],
   "absent": [],

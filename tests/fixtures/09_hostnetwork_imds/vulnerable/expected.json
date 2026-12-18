@@ -69,6 +69,14 @@
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "87ed9ed54f5df0c41e00a25c6a9315284fb68eddc5b9b604104dde3a20c6f253"
+    },
+    {
+      "rule": "DARB-POST-011",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/monitoring/DaemonSet/node-monitor",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "7fd606ef490df6264cf0b694d4622b9f19c0882615b6902a3e012303ff0458f2"
     }
   ],
   "absent": [],

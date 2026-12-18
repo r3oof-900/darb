@@ -80,6 +80,22 @@
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "46f7a99b5e0af154e826fc68a95e2e6849be76c02c4b761ecb3d3057223e0225"
+    },
+    {
+      "rule": "DARB-POST-013",
+      "resource": "arn:aws:iam::111122223333:user/admin1",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "70506901791bc0e16d426d706a4e8d5d2d02cc5fcd584ecab16a1f4f9237c922"
+    },
+    {
+      "rule": "DARB-POST-013",
+      "resource": "arn:aws:iam::111122223333:user/admin2",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "e08891295862c11927e3899a52d8dca0701b4e3c50183adb465f0f3c08fc729c"
     }
   ],
   "absent": [],
