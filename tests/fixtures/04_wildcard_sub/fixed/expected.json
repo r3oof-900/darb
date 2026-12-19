@@ -70,6 +70,30 @@
       "severity": "low",
       "defaults_used": [],
       "fingerprint": "65c3cbff75819fbf308a6f9a1eac6188f3edf3b7a6dddba0a1047d039b3abce2"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "1ad5031f12f884cbe32038f390e5e2a7cc8c215a406df4c0e119f7250084f524"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/tools/Deployment/debug",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "0c1ab91d09b230c1ffe91c1897314b7c9d95d6ef19ea43c56fe6858c4a5e2dff"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/api",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "27025e96ba50e7383fd58de046139632ccb830b5aa585ff153b644b5b817b982"
     }
   ],
   "absent": [

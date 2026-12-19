@@ -2,7 +2,26 @@
   "format": "darb-expected/v1",
   "derived_from": "phase 2: ACLs enabled and a public-read bucket ACL",
   "exit_code": 3,
-  "findings": [],
+  "findings": [
+    {
+      "rule": "DARB-POST-018",
+      "resource": "arn:aws:s3:::acme-partner-exports",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [
+        "s3.default-encryption"
+      ],
+      "fingerprint": "e77b071ac75177918a9ab17a1dd615a10cd01527846871cd9b1e02d21c7e19af"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-partner-exports",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "ff1bb24aedc311ebf890dc2b4cb3c8856c1bed06e1971fc82ea2e6f3cfba3bd1"
+    }
+  ],
   "absent": [
     {
       "rule": "DARB-PATH-003",

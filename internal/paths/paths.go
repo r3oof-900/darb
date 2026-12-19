@@ -160,3 +160,62 @@ func TruncationDetail(maxPaths, maxDepth int) string {
 	return fmt.Sprintf("the path search for this pair stopped at %d paths or %d edges (paths.max_per_pair, paths.max_depth in darb.yaml raise them); "+
 		"no finding is hidden: the cut covers every path, and the paths listed, the worst case and the score are from the shortest ones found", maxPaths, maxDepth)
 }
+
+// Tree is the multi-mode BFS of Reachable from one entry, kept as parent
+// links: WalkTo gives the fewest-edge walk to a node.
+type Tree struct {
+	start  state
+	parent map[state]link
+	first  map[graph.NodeID]state
+}
+
+type link struct {
+	from state
+	edge graph.EdgeID
+}
+
+// Shortest walks every node reachable from entry once (the multi-mode BFS
+// of Reachable); ties keep the edge order of the graph, so a walk is
+// deterministic.
+func Shortest(g *graph.Graph, entry graph.NodeID) *Tree {
+	t := &Tree{start: state{entry, full}, parent: map[state]link{}, first: map[graph.NodeID]state{}}
+	t.first[entry] = t.start
+	seen := map[state]bool{t.start: true}
+	queue := []state{t.start}
+	for len(queue) > 0 {
+		s := queue[0]
+		queue = queue[1:]
+		for _, id := range g.Out(s.node) {
+			e := g.Edge(id)
+			if !traversed(e) || !allowed(s.mode, e) {
+				continue
+			}
+			next := state{e.To, target(e)}
+			if seen[next] {
+				continue
+			}
+			seen[next], t.parent[next] = true, link{s, id}
+			if _, ok := t.first[e.To]; !ok {
+				t.first[e.To] = next
+			}
+			queue = append(queue, next)
+		}
+	}
+	return t
+}
+
+// WalkTo returns the edges of the fewest-edge walk to n (empty for the
+// entry itself); ok is false when n is not reached.
+func (t *Tree) WalkTo(n graph.NodeID) (walk []graph.EdgeID, ok bool) {
+	s, ok := t.first[n]
+	if !ok {
+		return nil, false
+	}
+	for s != t.start {
+		l := t.parent[s]
+		walk = append(walk, l.edge)
+		s = l.from
+	}
+	slices.Reverse(walk)
+	return walk, true
+}

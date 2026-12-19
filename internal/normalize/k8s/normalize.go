@@ -172,7 +172,7 @@ func (n *norm) addWorkload(o *k8sraw.Object, spec *corev1.PodSpec, labels map[st
 	w := model.NewWorkload(&model.WorkloadInput{
 		Cluster: n.cluster, Namespace: o.Namespace, Kind: o.Kind, Name: o.Name, ServiceAccount: sa,
 		HostNetwork: spec.HostNetwork, PrivilegedContainers: privileged(spec), AutomountToken: automount, AutomountFrom: from, Defaulted: defaulted,
-		ProjectedAudiences: projectedAudiences(spec), SecretRefs: secretRefs(spec), Source: loc(o),
+		ProjectedAudiences: projectedAudiences(spec), SecretRefs: secretRefs(spec), Security: podSecurity(spec), Source: loc(o),
 	})
 	n.b.AddWorkload(w)
 	n.workloads = append(n.workloads, &workload{node: w, labels: labels, spec: spec})

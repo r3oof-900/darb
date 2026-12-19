@@ -1,0 +1,83 @@
+# catalog 2.5.0, fixed: the agent keeps to its container and meets the
+# Restricted profile, the report job reads its key from a Secret, the backup
+# account reads one named Secret, and no binding names unauthenticated
+# requests.
+apiVersion: v1
+kind: Namespace
+metadata: {name: ops}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: agent, namespace: ops}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: node-agent, namespace: ops}
+spec:
+  selector: {matchLabels: {app: node-agent}}
+  template:
+    metadata: {labels: {app: node-agent}}
+    spec:
+      serviceAccountName: agent
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - name: logs
+          emptyDir: {}
+      containers:
+        - name: agent
+          image: registry.example.com/ops/agent:2.0.1
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL], add: [NET_BIND_SERVICE]}
+          volumeMounts:
+            - {name: logs, mountPath: /var/log/agent}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: reporter, namespace: ops}
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: nightly-report, namespace: ops}
+spec:
+  template:
+    spec:
+      serviceAccountName: reporter
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: report
+          image: registry.example.com/ops/report:1.4.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: {secretKeyRef: {name: report-aws, key: id}}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: report-aws, key: secret}}
+            - {name: REPORT_BUCKET, value: acme-reports}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: backup, namespace: ops}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: secret-reader, namespace: ops}
+rules:
+  - {apiGroups: [""], resources: [secrets], resourceNames: [backup-target], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: backup-secrets, namespace: ops}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: secret-reader}
+subjects:
+  - {kind: ServiceAccount, name: backup, namespace: ops}

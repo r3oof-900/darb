@@ -87,7 +87,7 @@
     {
       "rule": "DARB-POST-008",
       "resource": "arn:aws:iam::111122223333:role/payments-api",
-      "score": 600,
+      "score": 630,
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "e81515b217b99141d89ed1cf5b3528e18f5e8891a35b669a764993427a35bd67"
@@ -103,10 +103,18 @@
     {
       "rule": "DARB-POST-014",
       "resource": "arn:aws:secretsmanager:us-east-1:111122223333:secret:prod/db-aaaaaa",
-      "score": 600,
-      "severity": "high",
+      "score": 900,
+      "severity": "critical",
       "defaults_used": [],
       "fingerprint": "4cba3cd0fc233b72af1a292888ab27072fd7981a27bc3495dc63fb38c194c726"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/api",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "27025e96ba50e7383fd58de046139632ccb830b5aa585ff153b644b5b817b982"
     }
   ],
   "absent": [],

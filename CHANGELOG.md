@@ -5,6 +5,51 @@ contract (`darb-report/v1`, `schemas/report.v1.schema.json`), the rule
 catalog and exit codes. Release notes list every change; this file lists
 these.
 
+## v0.6.0 (2026-12-20)
+
+Key management, authenticators and container isolation: eleven posture
+rules, catalog 2.5.0 (31 rules), scenario 41, weighted scores for the
+takeover rules, and an advisory NIST SP 800-190 column on the rules page.
+Existing findings and fingerprints are unchanged. Five rules' scores can
+rise (never fall) with the path weights; a scan can report the new findings,
+which can raise its exit code under `--fail-on high`.
+
+### Added
+
+- `DARB-POST-018` (medium, high when not encrypted): crown-jewel data not
+  encrypted with a customer managed KMS key (SSE-S3 or an AWS managed key).
+- `DARB-POST-019` (medium): a crown-jewel bucket accepts requests without
+  TLS (no Deny on `aws:SecureTransport` false).
+- `DARB-POST-020` (medium, high when the account has RBAC): a long-lived
+  service account token Secret.
+- `DARB-POST-021` (high): a credential written in a pod spec's env (the
+  value is never shown).
+- `DARB-POST-022` (medium): an active access key unused for more than 90
+  days at the credential report's time, or never used.
+- `DARB-POST-023` (high): `hostPID` or `hostIPC`.
+- `DARB-POST-024` (high, critical for the node's root, configuration,
+  runtime socket or kubelet directory): a `hostPath` volume.
+- `DARB-POST-025` (high): a dangerous added capability (SYS_ADMIN, ALL,
+  SYS_MODULE, SYS_PTRACE, ...).
+- `DARB-POST-026` (low): a container misses Restricted Pod Security
+  Standard controls.
+- `DARB-POST-027` (high): a service account reads every Secret of a
+  namespace or the cluster.
+- `DARB-POST-028` (critical): RBAC grants to `system:anonymous` or
+  `system:unauthenticated`.
+- A pod that leaves its container (privileged, a sensitive `hostPath`,
+  SYS_ADMIN or ALL) reaches its node's role like a `hostNetwork` pod
+  (`NODE_ROLE`), with a workload fix that removes what lets it out.
+
+### Changed
+
+- `DARB-POST-008` (1.3.0) and `DARB-POST-012` to `DARB-POST-015` (1.1.0)
+  are weighted (SCORING.md 2.1): the path formula over the fewest-edge walk
+  from the best entry, never below high 600. In the fixtures 35 scores rise,
+  9 of them to critical; no exit code changes.
+- The console's exit line counts the findings at or above `--fail-on`
+  (it counted from the threshold down).
+
 ## v0.5.0 (2026-12-18)
 
 Administrator takeover, host namespaces, data destruction and credential

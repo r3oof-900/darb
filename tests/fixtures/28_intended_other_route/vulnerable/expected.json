@@ -62,6 +62,30 @@
       "severity": "low",
       "defaults_used": [],
       "fingerprint": "f404e1f3ecff729d9e7708c636395f2c99057834d1ae2ce19edf063eefe5d45f"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "1ad5031f12f884cbe32038f390e5e2a7cc8c215a406df4c0e119f7250084f524"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/etl/Deployment/etl-job",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "4d655740fdeb021753f0c30214450a912ad03580db66e1a88df2fed2113c16a4"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/api",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "27025e96ba50e7383fd58de046139632ccb830b5aa585ff153b644b5b817b982"
     }
   ],
   "absent": [

@@ -9,6 +9,46 @@
       "severity": "low",
       "defaults_used": [],
       "fingerprint": "df7b113507c09e56eb19c0e1f186d2046d67f84c02ca64b736480db249578fec"
+    },
+    {
+      "rule": "DARB-POST-018",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "25ed497c18f58cf8caf59ad9b828caf70d6f81dbf381ca42ae9ab2fea094b366"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "1ad5031f12f884cbe32038f390e5e2a7cc8c215a406df4c0e119f7250084f524"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/analytics/CronJob/ml",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "22e55b23c5ce34f31abdaae2603ee875d9d3f0bca82061d7ed0e96535d54d3f0"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/analytics/CronJob/bi",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "a50d89adaec219abde5ee6cb36eb5e2662409443faa0b6c387b708619795f132"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/analytics/CronJob/etl",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "93dbe98bdb5682ed5ad2e54189409223e0c771794aedcc90cb811fc7895e2e71"
     }
   ],
   "absent": [

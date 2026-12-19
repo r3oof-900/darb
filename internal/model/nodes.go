@@ -225,8 +225,11 @@ type WorkloadInput struct {
 	// and projected volumes, env secretKeyRef, envFrom secretRef); the
 	// kubelet gives them to the pod without any RBAC check (DESIGN.md 7.2).
 	SecretRefs []string
-	Defaulted  []string
-	Source     SourceLocation
+	// Security: host namespaces, hostPath, capabilities, the Restricted
+	// profile and credentials written in the spec (catalog 2.5.0).
+	Security  PodSecurity
+	Defaulted []string
+	Source    SourceLocation
 }
 
 // Workload is a Kubernetes workload.
@@ -245,6 +248,7 @@ type Workload struct {
 	automountFrom   string
 	projected       []string
 	secretRefs      []string
+	security        PodSecurity
 	automountToken  Tri
 	defaulted       []string
 	source          SourceLocation
@@ -257,7 +261,7 @@ func NewWorkload(in *WorkloadInput) *Workload {
 		id: NewID(KindK8sWorkload, identity), cluster: in.Cluster, namespace: in.Namespace, kind: in.Kind,
 		name: in.Name, serviceAccount: in.ServiceAccount, hostNetwork: in.HostNetwork, privileged: in.Privileged || len(in.PrivilegedContainers) > 0,
 		privilegedNames: slices.Clone(in.PrivilegedContainers), automountFrom: in.AutomountFrom,
-		projected: sortedSet(in.ProjectedAudiences), secretRefs: sortedSet(in.SecretRefs), automountToken: in.AutomountToken, defaulted: sortedSet(in.Defaulted), source: in.Source,
+		projected: sortedSet(in.ProjectedAudiences), secretRefs: sortedSet(in.SecretRefs), security: in.Security.clone(), automountToken: in.AutomountToken, defaulted: sortedSet(in.Defaulted), source: in.Source,
 	}
 }
 

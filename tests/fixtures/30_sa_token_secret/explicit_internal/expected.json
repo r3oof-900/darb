@@ -207,6 +207,46 @@
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "303dc1970b07b118c7474da4e7c99b5d9cc34a5f48c0bc672262ec815a9e5ec6"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "1ad5031f12f884cbe32038f390e5e2a7cc8c215a406df4c0e119f7250084f524"
+    },
+    {
+      "rule": "DARB-POST-020",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/kube-system/Secret/scanner-admin-token",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "b2dfe062c7f2a7cddcdfa916b07c2e7728f54fa5a571df7f454514e5e93be342"
+    },
+    {
+      "rule": "DARB-POST-027",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/ServiceAccount/runner",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "2820901e81edba9b4b9f12ea67b7a6f3a78113ed5f77536ee190757ec4136050"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/api",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "27025e96ba50e7383fd58de046139632ccb830b5aa585ff153b644b5b817b982"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ci/Deployment/runner",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "fd59053ffb8e4f2482b4728b92c58db0163e60672a2431252a68c6f86b0fc172"
     }
   ],
   "notes": [

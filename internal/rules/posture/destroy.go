@@ -16,8 +16,8 @@ const JewelDestroyable = "DARB-POST-014"
 
 func destroyRule() rules.Rule {
 	return &rule{
-		meta(JewelDestroyable, "An entry point can delete crown-jewel data",
-			"A principal an entry point reaches may delete the data (s3:DeleteObject on every object, secretsmanager:DeleteSecret, ssm:DeleteParameter): a compromise of the entry destroys the data, the ransomware case, even without reading it. Without S3 Versioning or Object Lock the deleted objects cannot be recovered.",
+		metaV(JewelDestroyable, "1.1.0", "An entry point can delete crown-jewel data",
+			"A principal an entry point reaches may delete the data (s3:DeleteObject on every object, secretsmanager:DeleteSecret, ssm:DeleteParameter): a compromise of the entry destroys the data, the ransomware case, even without reading it. Without S3 Versioning or Object Lock the deleted objects cannot be recovered. Weighted (rule 1.1.0, SCORING.md 2.1): a decided delete is scored with the path formula over the fewest-edge walk from the best entry to a destroyer, at the jewel's classification, never below high 600.",
 			scoring.BaseHigh, []string{"T1485"},
 			[]rules.Reference{
 				ref("Amazon S3 › Protecting data from accidental deletion (Versioning, Object Lock)", "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"),
@@ -33,6 +33,7 @@ func destroyRule() rules.Rule {
 // do, and the entries that reach it.
 func destroyable(in *rules.Input) []hit {
 	reach := reachedFrom(in)
+	w := walksOf(in)
 	byJewel := map[graph.NodeID][]graph.EdgeID{}
 	for id := range in.Graph.NumEdges() {
 		if e := in.Graph.Edge(graph.EdgeID(id)); e.Kind == graph.CanDestroy {
@@ -57,6 +58,17 @@ func destroyable(in *rules.Input) []hit {
 			// lacks): medium, a lead to check, not a confirmed exposure. An
 			// unknown Deny never lowers a decided one (DESIGN.md 6.2).
 			h.base = scoring.BaseMedium
+		} else {
+			// Decided: weighted from the destroyers an entry reaches, at the
+			// jewel's classification (SCORING.md 2.1).
+			class, _ := jewel.Classification()
+			var from []graph.NodeID
+			for _, id := range byJewel[n] {
+				if e := in.Graph.Edge(id); len(reach[e.From]) > 0 && !slices.Contains(from, e.From) {
+					from = append(from, e.From)
+				}
+			}
+			weighHit(in, w, &h, from, scoring.Classification(class), scoring.BaseHigh)
 		}
 		out = append(out, h)
 	}

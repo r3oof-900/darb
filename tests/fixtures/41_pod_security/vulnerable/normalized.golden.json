@@ -1,0 +1,151 @@
+{
+  "addons": [],
+  "boundaries": [],
+  "clusters": [
+    {
+      "account": "111122223333",
+      "arn": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "name": "prod",
+      "oidc_issuer": "https://oidc.eks.us-east-1.amazonaws.com/id/EXAMPLED539D4633E53DE1B716D3041E",
+      "region": "us-east-1",
+      "source": "darb.yaml (clusters.prod)"
+    }
+  ],
+  "collected": 10,
+  "entry_points": [
+    {
+      "public": "unknown",
+      "reason": "assume-compromised",
+      "workload": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent"
+    },
+    {
+      "public": "unknown",
+      "reason": "assume-compromised",
+      "workload": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/Job/nightly-report"
+    }
+  ],
+  "exposures": [],
+  "gaps": [],
+  "mappings": [],
+  "network_policies": [],
+  "node_groups": [],
+  "pod_identity": [],
+  "policies": [],
+  "principals": [],
+  "rbac": [
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            ""
+          ],
+          "Resources": [
+            "pods"
+          ],
+          "Verbs": [
+            "get",
+            "list"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/agent.yaml:88 (ClusterRoleBinding//public-status)",
+      "subject": "Group:/system:unauthenticated",
+      "unresolved": ""
+    },
+    {
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "namespace": "",
+      "rules": [
+        {
+          "APIGroups": [
+            ""
+          ],
+          "Resources": [
+            "secrets"
+          ],
+          "Verbs": [
+            "get",
+            "list"
+          ],
+          "ResourceNames": null
+        }
+      ],
+      "source": "k8s/agent.yaml:75 (ClusterRoleBinding//backup-secrets)",
+      "subject": "ServiceAccount:ops/backup",
+      "unresolved": ""
+    }
+  ],
+  "resources": [],
+  "service_accounts": [
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "false",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience"
+      ],
+      "role_arn": "",
+      "source": "k8s/agent.yaml:37 (ServiceAccount/ops/reporter)",
+      "subject": "system:serviceaccount:ops:reporter"
+    },
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "false",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience"
+      ],
+      "role_arn": "",
+      "source": "k8s/agent.yaml:8 (ServiceAccount/ops/agent)",
+      "subject": "system:serviceaccount:ops:agent"
+    },
+    {
+      "audience": "sts.amazonaws.com",
+      "automount_token": "false",
+      "cluster": "arn:aws:eks:us-east-1:111122223333:cluster/prod",
+      "defaulted": [
+        "eks.irsa.audience"
+      ],
+      "role_arn": "",
+      "source": "k8s/agent.yaml:64 (ServiceAccount/ops/backup)",
+      "subject": "system:serviceaccount:ops:backup"
+    }
+  ],
+  "trusts": [],
+  "workloads": [
+    {
+      "automount_token": "false",
+      "capabilities": [
+        "agent:SYS_ADMIN",
+        "agent:NET_BIND_SERVICE"
+      ],
+      "defaulted": [],
+      "host_network": false,
+      "host_paths": [
+        "runtime=/run/containerd/containerd.sock",
+        "logs=/var/log/agent"
+      ],
+      "host_pid": true,
+      "identity": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent",
+      "privileged": false,
+      "service_account": "agent",
+      "source": "k8s/agent.yaml:13 (DaemonSet/ops/node-agent)"
+    },
+    {
+      "automount_token": "false",
+      "defaulted": [],
+      "env_credentials": [
+        "report/AWS_ACCESS_KEY_ID",
+        "report/AWS_SECRET_ACCESS_KEY"
+      ],
+      "host_network": false,
+      "identity": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/Job/nightly-report",
+      "privileged": false,
+      "service_account": "reporter",
+      "source": "k8s/agent.yaml:42 (Job/ops/nightly-report)"
+    }
+  ]
+}

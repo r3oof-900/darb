@@ -66,8 +66,8 @@
     {
       "rule": "DARB-POST-013",
       "resource": "arn:aws:iam::111122223333:user/break-glass",
-      "score": 600,
-      "severity": "high",
+      "score": 700,
+      "severity": "critical",
       "defaults_used": [],
       "fingerprint": "f1c1f1532f2d291897ce47cc00e275fcf7f717891c7bd7fbd9efdad348fea665"
     },

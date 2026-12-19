@@ -175,6 +175,8 @@ func kubernetesSummary(s map[string]any, inv *model.Inventory, names map[model.I
 		if refs := w.SecretRefs(); len(refs) > 0 {
 			out["secret_refs"] = refs
 		}
+		sec := w.Security()
+		podSecuritySummary(out, &sec)
 		return out
 	})
 	s["service_accounts"] = mapSlice(inv.ServiceAccounts, func(sa *model.ServiceAccount) any {
@@ -209,5 +211,22 @@ func bucketSummary(m map[string]any, r *model.Resource) {
 	m["restrict_public_buckets"] = r.S3().RestrictPublicBuckets.String()
 	if v := r.S3().IgnorePublicAcls; v != model.Unknown {
 		m["ignore_public_acls"] = v.String()
+	}
+}
+
+// podSecuritySummary: catalog 2.5.0, only what the pod spec sets, so the
+// goldens of workloads that set none are unchanged (the Restricted gaps,
+// which nearly every workload has, are left to the findings).
+func podSecuritySummary(out map[string]any, sec *model.PodSecurity) {
+	if sec.HostPID {
+		out["host_pid"] = true
+	}
+	if sec.HostIPC {
+		out["host_ipc"] = true
+	}
+	for k, v := range map[string][]string{"host_paths": sec.HostPaths, "capabilities": sec.Capabilities, "env_credentials": sec.EnvCredentials} {
+		if len(v) > 0 {
+			out[k] = v
+		}
 	}
 }

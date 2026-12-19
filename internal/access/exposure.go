@@ -1,6 +1,9 @@
 package access
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/r3oof-900/darb/internal/eval"
 	"github.com/r3oof-900/darb/internal/graph"
 	"github.com/r3oof-900/darb/internal/model"
@@ -60,7 +63,14 @@ func (b *builder) exposures() {
 // from the first two: it makes no extra network hop).
 func nodeRoleFixes(w *model.Workload, ng *model.NodeGroup) []graph.Fix {
 	label := "node group " + ng.Name
-	if !w.HostNetwork() {
+	// A pod that leaves its container (catalog 2.5.0: privileged, a
+	// sensitive hostPath, SYS_ADMIN) acts from the node like a hostNetwork
+	// pod; removing what lets it out is the workload fix.
+	host := slices.Clone(w.Escapes())
+	if w.HostNetwork() {
+		host = append([]string{"hostNetwork"}, host...)
+	}
+	if len(host) == 0 {
 		return []graph.Fix{{
 			Side: graph.SideNode, Kind: graph.FixNarrow, Policy: label + ": http_tokens = required, hop limit 1",
 			Cost: scoring.FixCost(graph.NodeRole, "", graph.SideNode, graph.FixNarrow),
@@ -75,7 +85,7 @@ func nodeRoleFixes(w *model.Workload, ng *model.NodeGroup) []graph.Fix {
 	// IMDS through the pod network too.
 	if imdsReachable(false, ng) == model.False {
 		fixes = append(fixes, graph.Fix{
-			Side: graph.SideWorkload, Kind: graph.FixRevoke, Policy: w.Identity() + ": hostNetwork removed",
+			Side: graph.SideWorkload, Kind: graph.FixRevoke, Policy: w.Identity() + ": " + strings.Join(host, ", ") + " removed",
 			Cost: scoring.FixCost(graph.NodeRole, "", graph.SideWorkload, graph.FixRevoke),
 		})
 	}

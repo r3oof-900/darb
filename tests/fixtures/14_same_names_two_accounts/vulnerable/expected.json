@@ -102,6 +102,54 @@
       "severity": "low",
       "defaults_used": [],
       "fingerprint": "86bf50d5ca80fbc6bc4af5637d94bf52b7da9dc9c55316b7221c58456545849d"
+    },
+    {
+      "rule": "DARB-POST-018",
+      "resource": "arn:aws:s3:::data-444455556666",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "8d12a453272e34139815bfa3ddd720dfa0dba9779f8f465b8d3ff576d05a8a66"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::data-444455556666",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "f7bd76bbd83fb9030aa166ff3e905bd2abf20203a39d7d5de8563549ee9cb841"
+    },
+    {
+      "rule": "DARB-POST-018",
+      "resource": "arn:aws:s3:::data-111122223333",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "f074de0a01ef8f62230a8a8f070cd0f702564b3f186abf8f2bf01619688e010a"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::data-111122223333",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "593a95ec1cc362f3d95c4c9f3d1e29e9636558e647e58d5da180e2d061f7736e"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/apps/Deployment/app-a",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "eab4d6a080bf23c238365e5459232e847ba38c9823b4b0a7ed014a48fc581774"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/apps/Deployment/app-b",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "4908d92c7a19f8ef14b8a114cf08623c0eeec748fe523d0c03a9ec678e93e577"
     }
   ],
   "absent": [
