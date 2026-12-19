@@ -17,8 +17,8 @@ import (
 const (
 	NoCustomerKey   = "DARB-POST-018"
 	NoTLSOnly       = "DARB-POST-019"
-	LegacySAToken   = "DARB-POST-020"
-	EnvCredential   = "DARB-POST-021"
+	LegacySAToken   = "DARB-POST-020" //nolint:gosec // G101: a rule ID, not a credential.
+	EnvCredential   = "DARB-POST-021" //nolint:gosec // G101: a rule ID, not a credential.
 	UnusedAccessKey = "DARB-POST-022"
 )
 
@@ -167,6 +167,7 @@ func tlsDenied(inv *model.Inventory, bucket model.ID) (denied, known bool) {
 				return true, true
 			case model.Unknown:
 				known = false
+			case model.False:
 			}
 		}
 	}

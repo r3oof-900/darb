@@ -17,7 +17,7 @@ const (
 	HostPathMount     = "DARB-POST-024"
 	DangerousCaps     = "DARB-POST-025"
 	NotRestricted     = "DARB-POST-026"
-	ReadsAllSecrets   = "DARB-POST-027"
+	ReadsAllSecrets   = "DARB-POST-027" //nolint:gosec // G101: a rule ID, not a credential.
 	AnonymousRBAC     = "DARB-POST-028"
 	podSecurityStdURL = "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
 )

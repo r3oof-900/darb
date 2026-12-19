@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,8 +35,8 @@ func TestEscapeReachesNodeRole(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				i := strings.Index(string(data), "      containers:")
-				if werr := os.WriteFile(file, []byte(string(data[:i])+spec), 0o600); werr != nil {
+				i := bytes.Index(data, []byte("      containers:"))
+				if werr := os.WriteFile(file, append(data[:i:i], spec...), 0o600); werr != nil { //nolint:gosec // G703: a test copy of a fixture.
 					t.Fatal(werr)
 				}
 			})
