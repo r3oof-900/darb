@@ -2537,6 +2537,10 @@ def kind_of(identity):
     if identity.startswith("k8s:"):
         if "//Namespace/" in identity:
             return "k8s:namespace"
+        if "//Group/" in identity:
+            return "k8s:group"
+        if "//User/" in identity:
+            return "k8s:user"
         if "/Secret/" in identity:
             return "k8s:secret"
         if "/ServiceAccount/" in identity:
@@ -2676,6 +2680,248 @@ def old_keys(variant):
 for v in sorted(E):
     for who in old_keys(v):
         E[v]["findings"] = E[v]["findings"] + [posture("DARB-POST-017", who, 350, "medium")]
+
+
+# ---------------------------------------------------------------------------
+# Catalog 2.5.0 (v0.6.0). Every score below is a posture score: base x
+# confidence high 1000 (SCORING.md 2): critical 850, high 600, medium 350,
+# low 150.
+#
+# Key management, TLS and the Restricted profile are read from each
+# variant's normalized inventory golden (normalized*.golden.json, itself
+# checked against the inputs by TestGolden), never from the rules engine,
+# and from the variant's Kubernetes manifests.
+FIXTURES = pathlib.Path(__file__).parent
+
+
+def golden_of(variant, static=False):
+    name = "normalized.static.golden.json" if static else "normalized.golden.json"
+    return json.loads((FIXTURES / variant / name).read_text(encoding="utf-8"))
+
+
+#  - DARB-POST-018: a classified S3 bucket, Secrets Manager secret or SSM
+#    parameter encrypted with SSE-S3 (AES256) or an AWS managed key (aws:kms
+#    with no key ARN): medium 350; not encrypted ("none"): high 600. The
+#    S3 default (no encryption configuration) is listed in defaults_used.
+#  - DARB-POST-019: a classified S3 bucket whose policies hold no Deny of
+#    s3:GetObject when aws:SecureTransport is false: no fixture writes one,
+#    so every classified bucket but one whose bucket policy is unknown (an
+#    unresolved statement could be that Deny): medium 350.
+DATA_KINDS = ("aws:s3:bucket", "aws:secretsmanager:secret", "aws:ssm:parameter")
+
+
+def key_and_tls(variant, static=False):
+    g = golden_of(variant, static)
+    out = []
+    for r in g["resources"]:
+        cls = r.get("classification") or ""
+        if not cls or cls == "unclassified" or r["kind"] not in DATA_KINDS:
+            continue
+        enc = r.get("encryption") or {}
+        typ, key = enc.get("Type", ""), enc.get("KeyARN", "")
+        if typ == "none":
+            out.append(posture("DARB-POST-018", r["arn"], 600, "high"))
+        elif typ == "AES256" or (typ.startswith("aws:kms") and not key):
+            d = [x for x in r.get("defaulted") or [] if x == "s3.default-encryption"]
+            out.append(posture("DARB-POST-018", r["arn"], 350, "medium", d))
+        if r["kind"] == "aws:s3:bucket":
+            unknown = any(p["target"] == r["arn"] and p["kind"] == "resource" and p.get("unresolved_statements", 0) > 0
+                          for p in g["policies"])
+            if not unknown:
+                out.append(posture("DARB-POST-019", r["arn"], 350, "medium"))
+    return out
+
+
+#  - DARB-POST-026: each workload of the golden whose containers (init
+#    first) leave a Restricted Pod Security Standard control unmet:
+#    allowPrivilegeEscalation not false, runAsNonRoot not true (the
+#    container's or the pod's), capabilities not dropping ALL, seccompProfile
+#    not RuntimeDefault or Localhost (the container's or the pod's): low 150.
+def manifests(variant):
+    import yaml
+    for f in sorted((FIXTURES / variant).rglob("*")):
+        if f.suffix not in (".yaml", ".yml") or f.name == "darb.yaml":
+            continue
+        try:
+            docs = list(yaml.safe_load_all(f.read_text(encoding="utf-8")))
+        except yaml.YAMLError:
+            continue  # a malformed file (16): the scan reports it as a gap, no workload
+        for doc in docs:
+            if isinstance(doc, dict):
+                for o in (doc.get("items") if doc.get("kind", "").endswith("List") else [doc]) or []:
+                    yield o
+
+
+def pod_spec(o):
+    spec = o.get("spec") or {}
+    kind = o.get("kind")
+    if kind == "Pod":
+        return spec
+    if kind == "CronJob":
+        return (((spec.get("jobTemplate") or {}).get("spec") or {}).get("template") or {}).get("spec") or {}
+    return ((spec.get("template") or {}).get("spec")) or {}
+
+
+def restricted_gaps(spec):
+    pod = spec.get("securityContext") or {}
+    gaps = False
+    for c in (spec.get("initContainers") or []) + (spec.get("containers") or []):
+        sc = c.get("securityContext") or {}
+        non_root = sc.get("runAsNonRoot", pod.get("runAsNonRoot"))
+        seccomp = (sc.get("seccompProfile") or pod.get("seccompProfile") or {}).get("type")
+        drop = [str(x).upper() for x in ((sc.get("capabilities") or {}).get("drop") or [])]
+        if sc.get("allowPrivilegeEscalation") is not False or non_root is not True or "ALL" not in drop or \
+                seccomp not in ("RuntimeDefault", "Localhost"):
+            gaps = True
+    return gaps
+
+
+def restricted(variant, static=False):
+    objs = {}
+    for o in manifests(variant):
+        md = o.get("metadata") or {}
+        objs[(o.get("kind"), md.get("namespace") or "default", md.get("name"))] = o
+    out = []
+    for w in golden_of(variant, static)["workloads"]:
+        kind, name = w["identity"].split("/")[-2:]
+        ns = w["identity"].split("/")[-3]
+        o = objs.get((kind, ns, name))
+        assert o is not None, (variant, w["identity"])
+        if restricted_gaps(pod_spec(o)):
+            out.append(posture("DARB-POST-026", w["identity"], 150, "low"))
+    return out
+
+
+#  - DARB-POST-020: a Secret of type kubernetes.io/service-account-token:
+#    30's kube-system/scanner-admin-token in every variant that keeps it
+#    typed (annotation_only has the annotation alone), and 34 k8s_escalate's;
+#    the scanner account is bound to cluster-admin, so high 600.
+#  - DARB-POST-027: get or list on every Secret, no resourceNames, for a
+#    service account (cluster-admin grants are DARB-POST-012's): 21's
+#    payments/ci (a Role reading secrets), 30's ci/runner (a ClusterRole
+#    with get on secrets) and 41's ops/backup: high 600.
+TOKEN_SECRET = f"k8s:{PROD}/kube-system/Secret/scanner-admin-token"
+SA = lambda ns, n: f"k8s:{PROD}/{ns}/ServiceAccount/{n}"
+RBAC_V06 = {}
+for v in ["30_sa_token_secret/explicit_internal", "30_sa_token_secret/fixed", "30_sa_token_secret/group_grant",
+          "30_sa_token_secret/other_namespace", "30_sa_token_secret/secret_through_token", "30_sa_token_secret/vulnerable",
+          "34_shortest_paths/k8s_escalate"]:
+    RBAC_V06.setdefault(v, []).append(posture("DARB-POST-020", TOKEN_SECRET, 600, "high"))
+for v in ["21_k8s_secret/fixed", "21_k8s_secret/vulnerable"]:
+    RBAC_V06.setdefault(v, []).append(posture("DARB-POST-027", SA("payments", "ci"), 600, "high"))
+for v in ["30_sa_token_secret/annotation_only", "30_sa_token_secret/explicit_internal", "30_sa_token_secret/fixed",
+          "30_sa_token_secret/group_grant", "30_sa_token_secret/other_namespace", "30_sa_token_secret/secret_through_token",
+          "30_sa_token_secret/vulnerable"]:
+    RBAC_V06.setdefault(v, []).append(posture("DARB-POST-027", SA("ci", "runner"), 600, "high"))
+
+
+# Weighted takeover rules (DARB-POST-008 1.3.0, DARB-POST-012 to 015
+# 1.1.0, SCORING.md 2.1): the path formula over the fewest-edge walk from
+# the best entry, never below the fixed high 600. likelihood = exposure x
+# hops (1000 for one hop edge, x 900 for each more; an EXPOSED_TO or
+# HOLDS_KEY edge is the exposure, not a hop), then x impact (an
+# administrator 1000, a grant on every resource 700, a deletion the jewel's
+# classification).
+def hops_w(n):
+    h = 1000
+    for _ in range(1, n):
+        h = h * 900 // 1000
+    return h
+
+
+def weighted(exposure, hops, impact):
+    return max(600, (exposure * hops_w(hops) // 1000) * impact // 1000)
+
+
+def band(score):
+    return "critical" if score >= 700 else "high" if score >= 450 else "medium" if score >= 250 else "low"
+
+
+ROLE_ARN = f"arn:aws:iam::{ACCT}:role/payments-api"
+#  - POST-008 payments-api: api behind an internet-facing load balancer
+#    (exposure 1000), RUNS_AS then ASSUMES (2 hops), impact 700: 630.
+#  - 06: api (1000) -> RUNS_AS -> ASSUMES payments-api -> ASSUMES
+#    analytics-admin (3 hops): POST-013 at 1000 is 810; POST-014 on the
+#    warehouse (pii 900) is 729.
+#  - 19 unknown_managed_policy: payments-api (2 hops) deletes the secret
+#    (secret 1000): 900.
+#  - 29 admin_user: break-glass's own leaked key (exposure 700, no hop):
+#    700. 29's deletions and 34's: ci's leaked key (700), one hop to the
+#    identity that deletes the pii bucket (900): 630. 34 and 39's admin
+#    users: ci mints their keys, one hop (700 x 1000): 700. 39's deletion
+#    is 29's: 630.
+WEIGHTED = {}
+for v in ["01_classic/key_outside_input", "01_classic/vulnerable", "01b_classic_intended/vulnerable",
+          "06_role_chain_cross_account/vulnerable", "07_passrole_lambda/vulnerable", "11_boundary_deny/vulnerable",
+          "16_malformed_inputs/fixed", "16_malformed_inputs/vulnerable", "17_pod_identity_classic/vulnerable",
+          "19_secrets_manager/rewrite_beside_read", "19_secrets_manager/rewrite_only", "19_secrets_manager/unknown_managed_policy",
+          "19_secrets_manager/vulnerable", "20_ssm_securestring/rewrite_only", "20_ssm_securestring/vulnerable",
+          "33_likely_intended/declared", "33_likely_intended/other_role", "33_likely_intended/route_uncuttable",
+          "33_likely_intended/vulnerable"]:
+    WEIGHTED[(v, "DARB-POST-008", ROLE_ARN)] = weighted(1000, 2, 700)
+WEIGHTED[("06_role_chain_cross_account/vulnerable", "DARB-POST-013", "arn:aws:iam::444455556666:role/analytics-admin")] = weighted(1000, 3, 1000)
+WEIGHTED[("06_role_chain_cross_account/vulnerable", "DARB-POST-014", "arn:aws:s3:::acme-analytics-warehouse")] = weighted(1000, 3, 900)
+WEIGHTED[("19_secrets_manager/unknown_managed_policy", "DARB-POST-014", f"arn:aws:secretsmanager:us-east-1:{ACCT}:secret:prod/db-aaaaaa")] = weighted(1000, 2, 1000)
+WEIGHTED[("29_credential_leak/admin_user", "DARB-POST-013", f"arn:aws:iam::{ACCT}:user/break-glass")] = weighted(700, 0, 1000)
+for v in ["29_credential_leak/attach_user_policy", "29_credential_leak/put_group_policy", "29_credential_leak/rewrite_unknown_managed",
+          "29_credential_leak/root_key", "29_credential_leak/version_room", "34_shortest_paths/vulnerable",
+          "39_rewrite_with_direct/vulnerable"]:
+    WEIGHTED[(v, "DARB-POST-014", "arn:aws:s3:::acme-customer-pii")] = weighted(700, 1, 900)
+for v, n in [("34_shortest_paths/vulnerable", 3), ("39_rewrite_with_direct/vulnerable", 2)]:
+    for i in range(1, n + 1):
+        WEIGHTED[(v, "DARB-POST-013", f"arn:aws:iam::{ACCT}:user/admin{i}")] = weighted(700, 1, 1000)
+
+# 41 (catalog 2.5.0): pod isolation and RBAC, from reading the fixture. The
+# node-agent DaemonSet: hostPID (DARB-POST-023, high 600), the containerd
+# socket and a log directory as hostPath (DARB-POST-024, the socket makes it
+# critical 850), SYS_ADMIN (DARB-POST-025, high 600; NET_BIND_SERVICE is not
+# dangerous), and no Restricted control (DARB-POST-026, low). The report
+# Job: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY written in its env
+# (DARB-POST-021, high 600); it meets the Restricted profile. ops/backup
+# reads every Secret of the cluster (DARB-POST-027). system:unauthenticated
+# is bound to a pod viewer (DARB-POST-028, critical 850). The ops namespace
+# has no default-deny NetworkPolicy (DARB-POST-007, base medium 350 x
+# confidence medium 700 = 245, low). No AWS input: no path. Exit code 1.
+# fixed: the agent keeps to its container and meets Restricted, the job
+# reads a Secret, backup reads one named Secret, no anonymous binding:
+# DARB-POST-007 alone, exit code 0.
+NS41 = lambda kind, name: f"k8s:{PROD}/ops/{kind}/{name}"
+E["41_pod_security/vulnerable"] = {"derived_from": "catalog 2.5.0: pod isolation, credentials in a spec, RBAC", "exit_code": 1, "findings": [
+    posture("DARB-POST-023", NS41("DaemonSet", "node-agent"), 600, "high"),
+    posture("DARB-POST-024", NS41("DaemonSet", "node-agent"), 850, "critical"),
+    posture("DARB-POST-025", NS41("DaemonSet", "node-agent"), 600, "high"),
+    posture("DARB-POST-021", NS41("Job", "nightly-report"), 600, "high"),
+    posture("DARB-POST-027", SA("ops", "backup"), 600, "high"),
+    posture("DARB-POST-028", f"k8s:{PROD}//Group/system:unauthenticated", 850, "critical"),
+    posture("DARB-POST-007", f"k8s:{PROD}//Namespace/ops", 245, "low")]}
+E["41_pod_security/fixed"] = {"derived_from": "catalog 2.5.0: Restricted pods, a Secret reference, a named Secret, no anonymous binding",
+                              "exit_code": 0, "findings": [posture("DARB-POST-007", f"k8s:{PROD}//Namespace/ops", 245, "low")],
+                              "absent": [{"rule": r, "resource": NS41("DaemonSet", "node-agent")} for r in
+                                         ("DARB-POST-023", "DARB-POST-024", "DARB-POST-025", "DARB-POST-026")] +
+                                        [{"rule": "DARB-POST-021", "resource": NS41("Job", "nightly-report")},
+                                         {"rule": "DARB-POST-027", "resource": SA("ops", "backup")}]}
+
+
+def catalog_250(variant, doc, static=False):
+    fs = []
+    for f in doc["findings"]:
+        k = (variant, f["rule"], f.get("resource"))
+        if k in WEIGHTED:
+            f = {**f, "score": WEIGHTED[k], "severity": band(WEIGHTED[k])}
+        fs.append(f)
+    if not variant.startswith("41_"):
+        fs += key_and_tls(variant, static) + RBAC_V06.get(variant, [])
+    fs += restricted(variant, static)
+    doc["findings"] = fs
+    if any(f["severity"] in ("critical", "high") for f in fs) and doc.get("exit_code") in (0, 3):
+        doc["exit_code"] = 1  # a finding at --fail-on high comes before a gap's 3
+    return doc
+
+
+for v in sorted(E):
+    E[v] = catalog_250(v, E[v])
+for v in sorted(STATIC):
+    STATIC[v] = catalog_250(v, STATIC[v], static=True)
 
 if __name__ == "__main__":
     for variant, doc in sorted(E.items()):

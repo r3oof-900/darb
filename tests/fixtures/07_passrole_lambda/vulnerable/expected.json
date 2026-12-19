@@ -67,10 +67,26 @@
     {
       "rule": "DARB-POST-008",
       "resource": "arn:aws:iam::111122223333:role/payments-api",
-      "score": 600,
+      "score": 630,
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "e81515b217b99141d89ed1cf5b3528e18f5e8891a35b669a764993427a35bd67"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "1ad5031f12f884cbe32038f390e5e2a7cc8c215a406df4c0e119f7250084f524"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/api",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "27025e96ba50e7383fd58de046139632ccb830b5aa585ff153b644b5b817b982"
     }
   ],
   "absent": [],

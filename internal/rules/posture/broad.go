@@ -213,6 +213,7 @@ func broadGrants(in *rules.Input) []hit {
 	}
 	slices.Sort(ids)
 	reach := reachedFrom(in)
+	w := walksOf(in)
 	out := make([]hit, 0, len(ids))
 	for _, id := range ids {
 		h := set[id]
@@ -221,7 +222,11 @@ func broadGrants(in *rules.Input) []hit {
 		if len(from) == 0 {
 			base, ev = scoring.BaseMedium, "reachable_from: none"
 		}
-		out = append(out, hit{base: base, resource: names[id], id: id, location: h.location, evidence: append(h.evidence, ev), where: broadWhere(names[id], h, from)})
+		bh := hit{base: base, resource: names[id], id: id, location: h.location, evidence: append(h.evidence, ev), where: broadWhere(names[id], h, from)}
+		if n, ok := node(in, id); ok && len(from) > 0 && !h.toEveryone {
+			weighHit(in, w, &bh, []graph.NodeID{n}, ImpactBroad, scoring.BaseHigh)
+		}
+		out = append(out, bh)
 	}
 	return out
 }

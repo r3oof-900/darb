@@ -77,6 +77,32 @@
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "7fd606ef490df6264cf0b694d4622b9f19c0882615b6902a3e012303ff0458f2"
+    },
+    {
+      "rule": "DARB-POST-018",
+      "resource": "arn:aws:s3:::acme-customer-exports",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [
+        "s3.default-encryption"
+      ],
+      "fingerprint": "b875a5af3cb61b95274b006344b6991b934ca5636d962997dc63089677801d56"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-customer-exports",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "f87495a427dcd0f573e19aee6bfc02dd4740b8d8510b069d35211967de36ee96"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/monitoring/DaemonSet/node-monitor",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "03bc5c814390d3f28dfb4ee3cb1badc0969a9bcc17c777c74e9550a25cce2e56"
     }
   ],
   "absent": [],

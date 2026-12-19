@@ -50,11 +50,12 @@ func TestSuppressionsThroughTheCLI(t *testing.T) {
 		return "suppressions:\n  - {fingerprint: " + fp + ", reason: accepted until the migration, owner: payments-team, expires: \"" + expires + "\"}\n"
 	}
 
-	// In force: the critical path is silenced; the high DARB-POST-008 and
-	// the low DARB-POST-007 remain, so the exit code is still 1.
+	// In force: the critical path is silenced; the high DARB-POST-008, the
+	// medium DARB-POST-019 and the low DARB-POST-007 and DARB-POST-026
+	// remain, so the exit code is still 1.
 	writeFile(t, root, ".darb-ignore.yaml", suppression("2099-12-31"))
 	code, r, _ = scanJSON(t, root)
-	if code != ExitFindings || len(r.Suppressed) != 1 || r.Suppressed[0].Fingerprint != fp || r.Suppressed[0].Owner != "payments-team" || len(r.Findings) != 2 {
+	if code != ExitFindings || len(r.Suppressed) != 1 || r.Suppressed[0].Fingerprint != fp || r.Suppressed[0].Owner != "payments-team" || len(r.Findings) != 4 {
 		t.Fatalf("suppressed: exit %d %+v findings %d", code, r.Suppressed, len(r.Findings))
 	}
 	for _, f := range r.Findings {
@@ -68,9 +69,10 @@ func TestSuppressionsThroughTheCLI(t *testing.T) {
 			broad = f.Fingerprint
 		}
 	}
-	// Both high findings suppressed: only the low one is left, exit 0.
+	// Both high findings suppressed: the medium and the two low ones are
+	// left, exit 0.
 	writeFile(t, root, ".darb-ignore.yaml", suppression("2099-12-31")+"  - {fingerprint: "+broad+", reason: legacy key, owner: platform, expires: \"2099-12-31\"}"+"\n")
-	if code, r, _ = scanJSON(t, root); code != ExitOK || len(r.Suppressed) != 2 || len(r.Findings) != 1 {
+	if code, r, _ = scanJSON(t, root); code != ExitOK || len(r.Suppressed) != 2 || len(r.Findings) != 3 {
 		t.Fatalf("both suppressed: exit %d findings %d", code, len(r.Findings))
 	}
 	if _, out, _ := run(t, "scan", "--root", root, "--terraform", "terraform", "--k8s", "k8s"); !strings.Contains(out, "suppressed 2 finding(s)") {
@@ -111,11 +113,11 @@ func TestBaselineThroughTheCLI(t *testing.T) {
 	if code != ExitFindings || r.Baseline == nil || r.Baseline.File != "previous.json" {
 		t.Fatalf("exit %d baseline %+v", code, r.Baseline)
 	}
-	// Only the new findings are listed: the path is new; the namespace
-	// finding of both scans is unchanged; the fixed scan's rotation finding
+	// Only the new findings are listed: the path is new; the namespace,
+	// TLS and Restricted findings of both scans are unchanged; the fixed scan's rotation finding
 	// on the receipts key and its path to the unclassified receipts bucket
 	// are resolved.
-	if len(r.Findings) != r.Baseline.New || pathFinding(t, r) == nil || r.Baseline.Unchanged != 1 || len(r.Baseline.Resolved) != 2 ||
+	if len(r.Findings) != r.Baseline.New || pathFinding(t, r) == nil || r.Baseline.Unchanged != 3 || len(r.Baseline.Resolved) != 2 ||
 		r.Baseline.Resolved[0].Rule != "DARB-POST-006" || r.Baseline.Resolved[1].Jewel != "arn:aws:s3:::acme-payment-receipts" {
 		t.Fatalf("findings %d baseline %+v", len(r.Findings), r.Baseline)
 	}

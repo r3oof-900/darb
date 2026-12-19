@@ -199,6 +199,35 @@ block, KMS rotation off, wildcard OIDC `sub`, no default-deny NetworkPolicy) car
 a **base severity** declared in the rule's metadata with a rationale. The score is
 `base ⊗ confidence`, with base `critical 850, high 600, medium 350, low 150`.
 
+### 2.1 Weighted takeover rules (catalog 2.5.0)
+
+Five posture rules are about a target an entry point reaches: an AWS
+administrator (`DARB-POST-013`), a cluster-admin service account
+(`DARB-POST-012`), an IAM identity that is a cluster administrator
+(`DARB-POST-015`), an identity that deletes a crown jewel (`DARB-POST-014`,
+decided deletes only) and an identity holding a sensitive action on every
+resource (`DARB-POST-008`, identity grants an entry reaches). Their score is
+the path formula of §1 over the fewest-edge walk (`paths.Shortest`, the
+multi-mode BFS of reachability) from each entry to the target, and the best
+is kept:
+
+```
+score = max(base, exposure ⊗ hops ⊗ preconditions ⊗ impact)
+impact: administrator 1000; grant on every resource 700; deletion: the jewel's classification (§1.2)
+```
+
+with a blast radius of 1 and the administrator floor of §1.5. The base (high
+600) is a floor: the weights raise a takeover that is easy to reach (an
+internet-facing workload, a leaked key, one hop) to critical; they never lower
+the fixed severity, so the exit code at `--fail-on high` is the same as
+before. The evidence gives the line, for example `weighted: likelihood 900
+(exposure 1000, 2 edges) ⊗ impact 700 = 630 from <entry>; floor 600`.
+Fixture 06: `api` (1000) reaches `analytics-admin` in 3 hops: 810, critical.
+
+The other posture rules keep a fixed base: a setting of one resource (a
+privileged container, a key without rotation, a token Secret) is a weakness
+whether or not an entry reaches it today.
+
 ## 3. Configuration
 
 ```yaml

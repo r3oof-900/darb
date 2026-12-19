@@ -32,24 +32,24 @@ func takeoverRules() []rules.Rule {
 			graph.High, hostNetwork,
 		},
 		&rule{
-			meta(ClusterAdminSA, "Service account is bound to cluster-admin",
-				"A ClusterRoleBinding gives a service account every verb on every resource in the cluster: whoever gets its token, from a pod that mounts it or a token Secret, controls the cluster, its Secrets and every workload's identity.",
+			metaV(ClusterAdminSA, "1.1.0", "Service account is bound to cluster-admin",
+				"A ClusterRoleBinding gives a service account every verb on every resource in the cluster: whoever gets its token, from a pod that mounts it or a token Secret, controls the cluster, its Secrets and every workload's identity. Weighted (rule 1.1.0, SCORING.md 2.1): when an entry point reaches it, the score is the path formula over the fewest-edge walk from the best entry at impact 1000, never below high 600.",
 				scoring.BaseHigh, []string{"T1078.001", "T1528"},
 				[]rules.Reference{ref("Kubernetes › RBAC good practices (least privilege)", "https://kubernetes.io/docs/concepts/security/rbac-good-practices/")},
 				[]string{"30_sa_token_secret/vulnerable"}, []string{"01_classic/vulnerable"}),
 			graph.High, clusterAdminSA,
 		},
 		&rule{
-			meta(ReachableAWSAdmin, "An entry point reaches an AWS administrator",
-				"An IAM role or user that allows every action on every resource, with no permissions boundary, is reachable from an entry point (a workload's identity, role chaining, escalation or leaked keys): a compromise of the entry is a takeover of the account, data or not.",
+			metaV(ReachableAWSAdmin, "1.1.0", "An entry point reaches an AWS administrator",
+				"An IAM role or user that allows every action on every resource, with no permissions boundary, is reachable from an entry point (a workload's identity, role chaining, escalation or leaked keys): a compromise of the entry is a takeover of the account, data or not. Weighted (rule 1.1.0, SCORING.md 2.1): when an entry point reaches it, the score is the path formula over the fewest-edge walk from the best entry at impact 1000, never below high 600.",
 				scoring.BaseHigh, []string{"T1078.004", "T1098"},
 				[]rules.Reference{ref("IAM › Security best practices: apply least-privilege permissions", "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html")},
 				[]string{"test:TestTakeoverRules/aws-admin"}, []string{"01_classic/vulnerable"}),
 			graph.High, reachableAdmin,
 		},
 		&rule{
-			meta(IAMClusterAdmin, "IAM identity is a Kubernetes cluster administrator",
-				"An IAM role or user is mapped to system:masters (aws-auth), holds the EKS access policy AmazonEKSClusterAdminPolicy cluster-wide, or is mapped to a group bound cluster-wide to every verb on every resource: whoever can act as that identity in AWS controls the cluster, its Secrets and every workload's identity.",
+			metaV(IAMClusterAdmin, "1.1.0", "IAM identity is a Kubernetes cluster administrator",
+				"An IAM role or user is mapped to system:masters (aws-auth), holds the EKS access policy AmazonEKSClusterAdminPolicy cluster-wide, or is mapped to a group bound cluster-wide to every verb on every resource: whoever can act as that identity in AWS controls the cluster, its Secrets and every workload's identity. Weighted (rule 1.1.0, SCORING.md 2.1): when an entry point reaches it, the score is the path formula over the fewest-edge walk from the best entry at impact 1000, never below high 600.",
 				scoring.BaseHigh, []string{"T1078.004", "T1078.001"},
 				[]rules.Reference{
 					ref("Amazon EKS › Grant IAM users and roles access to Kubernetes APIs", "https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html"),
@@ -69,6 +69,7 @@ func takeoverRules() []rules.Rule {
 // is not one (no guess).
 func iamClusterAdmin(in *rules.Input) []hit {
 	why, where := clusterAdminIAM(in.Inventory)
+	w := walksOf(in)
 	var out []hit
 	for _, arn := range slices.Sorted(maps.Keys(why)) {
 		kind := model.KindIAMRole
@@ -76,12 +77,16 @@ func iamClusterAdmin(in *rules.Input) []hit {
 			kind = model.KindIAMUser
 		}
 		src := where[arn]
-		out = append(out, hit{
+		h := hit{
 			resource: arn, id: model.NewID(kind, arn), location: src, evidence: why[arn],
 			where: &rules.Where{Resource: arn, Settings: []rules.WhereSetting{{
 				Name: "Kubernetes access", Value: "cluster-admin", Want: "only the namespaces and verbs the identity needs", Block: src,
 			}}},
-		})
+		}
+		if n, ok := node(in, h.id); ok {
+			weighHit(in, w, &h, []graph.NodeID{n}, ImpactAdmin, scoring.BaseHigh)
+		}
+		out = append(out, h)
 	}
 	return out
 }
@@ -108,6 +113,7 @@ func hostNetwork(in *rules.Input) []hit {
 // administrators who hold them.
 func clusterAdminSA(in *rules.Input) []hit {
 	var out []hit
+	w := walksOf(in)
 	seen := map[string]bool{}
 	for _, g := range in.Inventory.RBAC {
 		if g.Namespace != "" || g.Unresolved != "" || g.SubjectKind != "ServiceAccount" || !model.ClusterAdmin(g.Rules) {
@@ -123,10 +129,14 @@ func clusterAdminSA(in *rules.Input) []hit {
 			role = "EKS access policy"
 		}
 		where := &rules.Where{Resource: id, RBAC: []rules.WhereGrant{{RoleKind: g.RoleKind, RoleName: g.RoleName, Location: g.Source}}}
-		out = append(out, hit{
+		h := hit{
 			resource: id, id: model.NewID(model.KindK8sServiceAcct, id), location: g.Source,
 			evidence: []string{"bound cluster-wide to " + role + " (every verb on every resource) at " + g.Source.String()}, where: where,
-		})
+		}
+		if n, ok := node(in, h.id); ok {
+			weighHit(in, w, &h, []graph.NodeID{n}, ImpactAdmin, scoring.BaseHigh)
+		}
+		out = append(out, h)
 	}
 	return out
 }
@@ -136,6 +146,7 @@ func clusterAdminSA(in *rules.Input) []hit {
 // an entry point reaches; the evidence names the entries.
 func reachableAdmin(in *rules.Input) []hit {
 	reach := reachedFrom(in)
+	w := walksOf(in)
 	var out []hit
 	for n := range in.Graph.NumNodes() {
 		node := in.Graph.Node(graph.NodeID(n))
@@ -157,7 +168,9 @@ func reachableAdmin(in *rules.Input) []hit {
 		where := &rules.Where{Resource: node.Identity, Reach: entries, Settings: []rules.WhereSetting{{
 			Name: "Action / Resource", Value: "* / *", Want: "only the actions and resources the role needs", Block: *p.Source(),
 		}}}
-		out = append(out, hit{resource: node.Identity, id: node.ID, location: *p.Source(), evidence: ev, where: where})
+		h := hit{resource: node.Identity, id: node.ID, location: *p.Source(), evidence: ev, where: where}
+		weighHit(in, w, &h, []graph.NodeID{graph.NodeID(n)}, ImpactAdmin, scoring.BaseHigh)
+		out = append(out, h)
 	}
 	slices.SortFunc(out, func(a, b hit) int {
 		if a.resource < b.resource {

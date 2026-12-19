@@ -9,6 +9,14 @@
       "severity": "low",
       "defaults_used": [],
       "fingerprint": "e3aeca9c87b565ebd979690d5245f8b507acdfe51901c85cb2ad557d4d5f2ae4"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/records/Deployment/exporter",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "6b98b9f1be073cffc70288302b3a318767a9892f4b27ba665a2170998820748f"
     }
   ],
   "absent": [

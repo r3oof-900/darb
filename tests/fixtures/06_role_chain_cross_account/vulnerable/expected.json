@@ -96,7 +96,7 @@
     {
       "rule": "DARB-POST-008",
       "resource": "arn:aws:iam::111122223333:role/payments-api",
-      "score": 600,
+      "score": 630,
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "e81515b217b99141d89ed1cf5b3528e18f5e8891a35b669a764993427a35bd67"
@@ -112,18 +112,34 @@
     {
       "rule": "DARB-POST-013",
       "resource": "arn:aws:iam::444455556666:role/analytics-admin",
-      "score": 600,
-      "severity": "high",
+      "score": 810,
+      "severity": "critical",
       "defaults_used": [],
       "fingerprint": "7087cea0a42cc83207f472eece6ab964b974c77b4bc7e7a380043141e55689a4"
     },
     {
       "rule": "DARB-POST-014",
       "resource": "arn:aws:s3:::acme-analytics-warehouse",
-      "score": 600,
-      "severity": "high",
+      "score": 729,
+      "severity": "critical",
       "defaults_used": [],
       "fingerprint": "b0cb7a7a90982021386db19b6d49b245a394de8e679812b7a0153dbe5b4e54d5"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-analytics-warehouse",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "3cf4bdbcf3f3835b9f396ab8f8574a21f40463575e941aaf3d40a2db48e3d0c5"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/api",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "27025e96ba50e7383fd58de046139632ccb830b5aa585ff153b644b5b817b982"
     }
   ],
   "absent": [],

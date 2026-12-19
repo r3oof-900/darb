@@ -2,6 +2,7 @@ package access
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/r3oof-900/darb/internal/eval"
 	"github.com/r3oof-900/darb/internal/eval/match"
@@ -20,7 +21,8 @@ func (b *builder) nodeRoles() {
 			if ng.Cluster != w.Cluster() || !ok {
 				continue
 			}
-			state := imdsReachable(w.HostNetwork(), ng)
+			escapes := w.Escapes()
+			state := imdsReachable(w.HostNetwork() || len(escapes) > 0, ng)
 			if state == model.False {
 				continue
 			}
@@ -32,6 +34,9 @@ func (b *builder) nodeRoles() {
 				e.Confidence = conf
 				e.Precondition = &graph.Precondition{Reason: "IMDS reachable from the pod (node group " + ng.Name + ")", State: state}
 				e.Evidence = []string{"node group " + ng.Source.String()}
+				if len(escapes) > 0 {
+					e.Evidence = append(e.Evidence, "the pod leaves its container for the node: "+strings.Join(escapes, ", "))
+				}
 				e.Fixes = nodeRoleFixes(w, ng)
 			})
 		}

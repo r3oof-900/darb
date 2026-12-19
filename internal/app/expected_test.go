@@ -140,6 +140,10 @@ func kindOf(identity string) model.NodeKind {
 		return model.KindEKSNodeGroup
 	case strings.Contains(identity, "//Namespace/"):
 		return model.KindK8sNamespace
+	case strings.Contains(identity, "//Group/"):
+		return model.KindK8sGroup
+	case strings.Contains(identity, "//User/"):
+		return model.KindK8sUser
 	case strings.HasPrefix(identity, "k8s:") && strings.Contains(identity, "/Secret/"):
 		return model.KindK8sSecret
 	case strings.HasPrefix(identity, "k8s:") && strings.Contains(identity, "/ServiceAccount/"):

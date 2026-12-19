@@ -52,6 +52,22 @@
       "severity": "medium",
       "defaults_used": [],
       "fingerprint": "400f938998c0198cd97879abcc80e4f9868a0094b400653cf06c655eb0036dfd"
+    },
+    {
+      "rule": "DARB-POST-018",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "25ed497c18f58cf8caf59ad9b828caf70d6f81dbf381ca42ae9ab2fea094b366"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "1ad5031f12f884cbe32038f390e5e2a7cc8c215a406df4c0e119f7250084f524"
     }
   ],
   "absent": [],

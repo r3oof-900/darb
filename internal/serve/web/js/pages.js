@@ -9,7 +9,7 @@ import { el, free, ltr } from "./dom.js";
 import { currentLang, num, ruleTitle, t, tx } from "./i18n.js";
 import { ask } from "./newscan.js";
 import { verb } from "./overview.js";
-import { NIST } from "./nist.js";
+import { NIST, SP800190 } from "./nist.js";
 import { shortName } from "./pathmap.js";
 import { badge, copyButton, gapText, pathTerms, problem, sentence, term } from "./simple.js";
 
@@ -124,6 +124,7 @@ export async function rules(box) {
       el("td", { text: x.base ? t("sevWord_" + baseWord(x.base)) : t("rulesComputed") }),
       el("td", { cls: "mono", attrs: { dir: "ltr" }, text: x.attack_techniques.join(", ") }),
       el("td", {}, el("span", { cls: "mono", attrs: { dir: "ltr" }, text: (NIST[x.id] || []).join(", ") || "—" }), NIST[x.id] ? el("span", { cls: "tag nist-tag", text: t("nistNote") }) : null),
+      el("td", { cls: "mono", attrs: { dir: "ltr" }, text: (SP800190[x.id] || []).join(", ") || "—" }),
       el("td", { cls: "mono", attrs: { dir: "ltr" }, text: x.version }),
     ),
   );
@@ -137,7 +138,7 @@ export async function rules(box) {
         el(
           "table",
           { cls: "table" },
-          el("thead", {}, el("tr", {}, ["ID", t("rulesTitle"), t("kindPath") + " / " + t("kindPosture"), t("rulesSeverity"), t("rulesTechniques"), t("nistHead") + " · " + t("nistNote"), t("rulesVersion")].map((h) => el("th", { text: h })))),
+          el("thead", {}, el("tr", {}, ["ID", t("rulesTitle"), t("kindPath") + " / " + t("kindPosture"), t("rulesSeverity"), t("rulesTechniques"), t("nistHead") + " · " + t("nistNote"), t("sp190Head"), t("rulesVersion")].map((h) => el("th", { text: h })))),
           el("tbody", {}, rows),
         ),
       ),

@@ -57,6 +57,19 @@ var pinned = map[string][]string{
 		"DARB-POST-010@1.0.0", "DARB-POST-011@1.0.0", "DARB-POST-012@1.0.0", "DARB-POST-013@1.0.0", "DARB-POST-014@1.0.0", "DARB-POST-015@1.0.0",
 		"DARB-POST-016@1.0.0", "DARB-POST-017@1.0.0",
 	},
+	// 2.5.0 (v0.6.0): key management and authenticators (DARB-POST-018 to
+	// 022: SC-12, SC-13, IA-5), container isolation and RBAC (DARB-POST-023
+	// to 028: NIST SP 800-190 3.3, 3.4), and the weighted takeover rules
+	// (DARB-POST-008 1.3.0, DARB-POST-012 to 015 1.1.0).
+	"2.5.0": {
+		"DARB-PATH-001@1.1.0", "DARB-PATH-002@1.1.0", "DARB-PATH-003@1.1.0",
+		"DARB-POST-001@1.0.1", "DARB-POST-002@1.0.0", "DARB-POST-003@1.0.0", "DARB-POST-004@1.0.0",
+		"DARB-POST-005@1.0.0", "DARB-POST-006@1.0.0", "DARB-POST-007@1.0.0", "DARB-POST-008@1.3.0", "DARB-POST-009@1.0.0",
+		"DARB-POST-010@1.0.0", "DARB-POST-011@1.0.0", "DARB-POST-012@1.1.0", "DARB-POST-013@1.1.0", "DARB-POST-014@1.1.0", "DARB-POST-015@1.1.0",
+		"DARB-POST-016@1.0.0", "DARB-POST-017@1.0.0", "DARB-POST-018@1.0.0", "DARB-POST-019@1.0.0", "DARB-POST-020@1.0.0",
+		"DARB-POST-021@1.0.0", "DARB-POST-022@1.0.0", "DARB-POST-023@1.0.0", "DARB-POST-024@1.0.0", "DARB-POST-025@1.0.0",
+		"DARB-POST-026@1.0.0", "DARB-POST-027@1.0.0", "DARB-POST-028@1.0.0",
+	},
 }
 
 func TestCatalogVersion(t *testing.T) {

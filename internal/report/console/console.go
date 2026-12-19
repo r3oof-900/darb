@@ -248,16 +248,15 @@ func (p *printer) gaps(gs []schema.Gap) {
 
 // exitLine: the exit code and why.
 func exitLine(r *schema.Report) string {
+	// severities runs from critical down: count until the threshold,
+	// inclusive (the loop used to count from the threshold down, which
+	// matched only while no finding was below it but low).
 	at := 0
-	reached := false
 	for _, sev := range severities {
-		if sev == r.ThreatModel.FailOn {
-			reached = true
-		}
-		if !reached || sev == "" {
-			continue
-		}
 		at += r.Summary.BySeverity[sev]
+		if sev == r.ThreatModel.FailOn {
+			break
+		}
 	}
 	switch r.ExitCode {
 	case 0:

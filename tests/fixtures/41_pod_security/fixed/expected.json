@@ -1,0 +1,43 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "catalog 2.5.0: Restricted pods, a Secret reference, a named Secret, no anonymous binding",
+  "exit_code": 0,
+  "findings": [
+    {
+      "rule": "DARB-POST-007",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod//Namespace/ops",
+      "score": 245,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "6f85df46c3f0f62335222d077ffc18508cd45b37091acc3ef18015463db577d7"
+    }
+  ],
+  "absent": [
+    {
+      "rule": "DARB-POST-023",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent"
+    },
+    {
+      "rule": "DARB-POST-024",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent"
+    },
+    {
+      "rule": "DARB-POST-025",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent"
+    },
+    {
+      "rule": "DARB-POST-021",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/Job/nightly-report"
+    },
+    {
+      "rule": "DARB-POST-027",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/ServiceAccount/backup"
+    }
+  ],
+  "intended_access": [],
+  "no_edges": []
+}

@@ -63,6 +63,22 @@
       "severity": "low",
       "defaults_used": [],
       "fingerprint": "fe1ae67f98c056f873685d2df3e72ae5def9ae84ccea894079e4f039a7565639"
+    },
+    {
+      "rule": "DARB-POST-027",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/ServiceAccount/ci",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "52375b76a6a57d7ff63e0d8e77d06dbc6b79804ece3eb0b69832d48dd7261727"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/payments/Deployment/ci-runner",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "63dc47a4803db09bbc3fd4100eaf50fe97540eade5f1be1d8bd0525c330c1e40"
     }
   ],
   "absent": [],

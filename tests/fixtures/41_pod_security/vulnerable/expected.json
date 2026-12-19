@@ -1,0 +1,74 @@
+{
+  "format": "darb-expected/v1",
+  "derived_from": "catalog 2.5.0: pod isolation, credentials in a spec, RBAC",
+  "exit_code": 1,
+  "findings": [
+    {
+      "rule": "DARB-POST-023",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "be3cabefbe69275a8224d6c4b3187c905e329c0147ce525021e87152b73ec14c"
+    },
+    {
+      "rule": "DARB-POST-024",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent",
+      "score": 850,
+      "severity": "critical",
+      "defaults_used": [],
+      "fingerprint": "7fc0fd433cc9f584845b85532d7284338a93951b73f5fe935da9f5f12befa69e"
+    },
+    {
+      "rule": "DARB-POST-025",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "dd0fab2271268eef95f2f18464a37948f78f9e96788b9cf65821880d3c7d40ec"
+    },
+    {
+      "rule": "DARB-POST-021",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/Job/nightly-report",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "efb09ce6bbe066cb947305c4fe420333b2f38ff59c1b552377c7f764304e2ed8"
+    },
+    {
+      "rule": "DARB-POST-027",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/ServiceAccount/backup",
+      "score": 600,
+      "severity": "high",
+      "defaults_used": [],
+      "fingerprint": "6114f2d72aaec36857280f3b359863aa2e765e7f4180dde81b9af33f069b966a"
+    },
+    {
+      "rule": "DARB-POST-028",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod//Group/system:unauthenticated",
+      "score": 850,
+      "severity": "critical",
+      "defaults_used": [],
+      "fingerprint": "42059d889eb67ea0a5bebe9c5e3fcff9494621ee783c4a94832959fbffc3a6c3"
+    },
+    {
+      "rule": "DARB-POST-007",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod//Namespace/ops",
+      "score": 245,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "6f85df46c3f0f62335222d077ffc18508cd45b37091acc3ef18015463db577d7"
+    },
+    {
+      "rule": "DARB-POST-026",
+      "resource": "k8s:arn:aws:eks:us-east-1:111122223333:cluster/prod/ops/DaemonSet/node-agent",
+      "score": 150,
+      "severity": "low",
+      "defaults_used": [],
+      "fingerprint": "1a18f55ebdece35fe4d2ebbccc7890dff88d08811b547fafa9c784ae1bc7fa7b"
+    }
+  ],
+  "absent": [],
+  "intended_access": [],
+  "no_edges": []
+}

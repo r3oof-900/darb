@@ -48,7 +48,7 @@
     {
       "rule": "DARB-POST-014",
       "resource": "arn:aws:s3:::acme-customer-pii",
-      "score": 600,
+      "score": 630,
       "severity": "high",
       "defaults_used": [],
       "fingerprint": "79ea435118144ebed040549a35a703085758af6ed1b5d9e127abb188fac5027f"
@@ -60,6 +60,22 @@
       "severity": "medium",
       "defaults_used": [],
       "fingerprint": "6bc4ece035ff09b67701f05d609ef75a0e81b2bc8a0352b8d03ec13cdc087983"
+    },
+    {
+      "rule": "DARB-POST-018",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "25ed497c18f58cf8caf59ad9b828caf70d6f81dbf381ca42ae9ab2fea094b366"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::acme-customer-pii",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "1ad5031f12f884cbe32038f390e5e2a7cc8c215a406df4c0e119f7250084f524"
     }
   ],
   "absent": [],

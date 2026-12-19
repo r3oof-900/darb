@@ -51,6 +51,22 @@
       "severity": "medium",
       "defaults_used": [],
       "fingerprint": "f268743ab29a06dfa158c677ea77284a0a61d0a433007272d57b0c37ed9f55fb"
+    },
+    {
+      "rule": "DARB-POST-018",
+      "resource": "arn:aws:s3:::example-data",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "93c99014eaa3fd4d5aa069fcdc46aa06a6d8a4068afc4cea09afe94b9f8f4319"
+    },
+    {
+      "rule": "DARB-POST-019",
+      "resource": "arn:aws:s3:::example-data",
+      "score": 350,
+      "severity": "medium",
+      "defaults_used": [],
+      "fingerprint": "5f77d9acaece78c71d7abfa83b340988d18c5a6ee83412d027b5cf72fdeade8f"
     }
   ],
   "absent": [],

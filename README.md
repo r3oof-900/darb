@@ -145,8 +145,8 @@ it (or the Console page and read-only commands for an account), and only
 the line or block to add. Copy buttons copy the full values; the page
 shows account IDs masked. The overview's risk matrix places each path by
 the engine's own likelihood and impact over the severity bands, and the
-rules page maps each rule to NIST SP 800-53 controls (an advisory
-mapping, not a compliance assessment).
+rules page maps each rule to NIST SP 800-53 controls and to the container
+risks of NIST SP 800-190 (advisory mappings, not a compliance assessment).
 
 ![darb serve: where a node group allows IMDSv1, and the line to change (synthetic data)](docs/images/serve-where.png)
 
